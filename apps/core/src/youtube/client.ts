@@ -167,6 +167,185 @@ function parseRssFeedXml(
   return { feedTitle, videos };
 }
 
+function extractTracksFromYtData(
+  root: unknown,
+  options: {
+    excludeIds?: string[];
+    maxItems?: number;
+    forceLive?: boolean;
+  } = {},
+): VideoTrack[] {
+  const { excludeIds = [], maxItems = 24, forceLive = false } = options;
+  const seen = new Set<string>(excludeIds);
+  const tracks: VideoTrack[] = [];
+
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== 'object' || tracks.length >= maxItems) return;
+    const obj = node as Record<string, unknown>;
+
+    const lv = obj.lockupViewModel as Record<string, unknown> | undefined;
+    if (
+      lv &&
+      lv.contentType === 'LOCKUP_CONTENT_TYPE_VIDEO' &&
+      typeof lv.contentId === 'string' &&
+      /^[A-Za-z0-9_-]{11}$/.test(lv.contentId) &&
+      !seen.has(lv.contentId)
+    ) {
+      const vid = lv.contentId;
+      seen.add(vid);
+
+      const meta = lv.metadata as
+        | {
+            lockupMetadataViewModel?: {
+              title?: { content?: string };
+              image?: {
+                decoratedAvatarViewModel?: {
+                  rendererContext?: {
+                    commandContext?: {
+                      onTap?: {
+                        innertubeCommand?: {
+                          browseEndpoint?: { browseId?: string };
+                        };
+                      };
+                    };
+                  };
+                };
+              };
+              metadata?: {
+                contentMetadataViewModel?: {
+                  metadataRows?: Array<{
+                    metadataParts?: Array<{ text?: { content?: string } }>;
+                  }>;
+                };
+              };
+            };
+          }
+        | undefined;
+      const lmv = meta?.lockupMetadataViewModel;
+      const title = lmv?.title?.content?.trim() || 'Untitled Video';
+      const channelTitle =
+        lmv?.metadata?.contentMetadataViewModel?.metadataRows?.[0]
+          ?.metadataParts?.[0]?.text?.content?.trim() || 'YouTube';
+      const channelId =
+        lmv?.image?.decoratedAvatarViewModel?.rendererContext?.commandContext
+          ?.onTap?.innertubeCommand?.browseEndpoint?.browseId;
+
+      const thumbVm = (
+        lv.contentImage as
+          | {
+              thumbnailViewModel?: {
+                image?: { sources?: Array<{ url?: string }> };
+                overlays?: Array<{
+                  thumbnailBottomOverlayViewModel?: {
+                    badges?: Array<{
+                      thumbnailBadgeViewModel?: {
+                        text?: string;
+                        badgeStyle?: string;
+                      };
+                    }>;
+                  };
+                }>;
+              };
+            }
+          | undefined
+      )?.thumbnailViewModel;
+
+      const sources = thumbVm?.image?.sources;
+      const thumbUrl =
+        sources?.[sources.length - 1]?.url ||
+        `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`;
+      const badge = thumbVm?.overlays?.[0]?.thumbnailBottomOverlayViewModel?.badges?.[0]
+        ?.thumbnailBadgeViewModel;
+      const badgeText = badge?.text?.trim();
+      const isLive =
+        forceLive ||
+        badge?.badgeStyle === 'THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE' ||
+        badgeText?.toUpperCase() === 'LIVE';
+      const durationSec = isLive ? null : parseHumanDurationSec(badgeText);
+
+      tracks.push({
+        videoId: vid,
+        source: 'youtube',
+        title,
+        channelTitle,
+        channelId,
+        thumbnailUrl: thumbUrl,
+        durationSec,
+        isLive,
+        embeddable: true,
+      });
+      return;
+    }
+
+    const vr = (obj.videoRenderer ?? obj.compactVideoRenderer) as
+      | Record<string, unknown>
+      | undefined;
+    if (vr && typeof vr.videoId === 'string' && !seen.has(vr.videoId)) {
+      const videoId = vr.videoId;
+      seen.add(videoId);
+
+      const titleObj = vr.title as
+        | { runs?: Array<{ text?: string }>; simpleText?: string }
+        | undefined;
+      const title =
+        titleObj?.runs?.map((r) => r.text ?? '').join('') ||
+        titleObj?.simpleText ||
+        'Untitled Video';
+
+      const bylineObj = (vr.longBylineText ?? vr.shortBylineText ?? vr.ownerText) as
+        | {
+            runs?: Array<{
+              text?: string;
+              navigationEndpoint?: { browseEndpoint?: { browseId?: string } };
+            }>;
+          }
+        | undefined;
+      const bylineRun = bylineObj?.runs?.[0];
+      const channelTitle = bylineRun?.text?.trim() || 'YouTube';
+      const channelId = bylineRun?.navigationEndpoint?.browseEndpoint?.browseId;
+
+      const lengthObj = vr.lengthText as { simpleText?: string } | undefined;
+      const durationSec = forceLive ? null : parseHumanDurationSec(lengthObj?.simpleText);
+      const badges = Array.isArray(vr.badges) ? vr.badges : [];
+      const hasLiveBadge = badges.some(
+        (b) =>
+          (b as { metadataBadgeRenderer?: { style?: string } })?.metadataBadgeRenderer
+            ?.style === 'BADGE_STYLE_TYPE_LIVE_NOW',
+      );
+      const isLive = forceLive || hasLiveBadge || durationSec === null;
+
+      const thumbs = (
+        vr.thumbnail as { thumbnails?: Array<{ url?: string }> } | undefined
+      )?.thumbnails;
+      const thumbUrl =
+        thumbs?.[thumbs.length - 1]?.url ||
+        `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+
+      tracks.push({
+        videoId,
+        source: 'youtube',
+        title,
+        channelTitle,
+        channelId,
+        thumbnailUrl: thumbUrl,
+        durationSec: isLive ? null : durationSec,
+        isLive,
+        embeddable: true,
+      });
+      return;
+    }
+
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item);
+    } else {
+      for (const val of Object.values(obj)) walk(val);
+    }
+  };
+
+  walk(root);
+  return tracks;
+}
+
 export class YouTubeClient {
   private apiKey: string | null;
   private searchCache = new TtlCache<VideoTrack[]>({ maxEntries: 150, ttlMs: 20 * 60 * 1000 });
@@ -184,6 +363,10 @@ export class YouTubeClient {
   }
 
   public isSearchEnabled(): boolean {
+    return true;
+  }
+
+  public hasApiKey(): boolean {
     return Boolean(this.apiKey);
   }
 
@@ -262,50 +445,92 @@ export class YouTubeClient {
     const query = rawQuery.trim();
     if (!query) return [];
 
-    if (!this.apiKey) {
-      throw new YouTubeServiceError(
-        'API_KEY_MISSING',
-        'Keyword search requires a free YouTube Data API v3 key in .env (YOUTUBE_API_KEY). You can still paste any YouTube link directly.',
-        503,
-      );
-    }
-
     const cacheKey = query.toLowerCase();
     const cached = this.searchCache.get(cacheKey);
     if (cached) return cached;
 
-    const searchUrl = new URL('https://www.googleapis.com/youtube/v3/search');
-    searchUrl.searchParams.set('part', 'snippet');
-    searchUrl.searchParams.set('type', 'video');
-    searchUrl.searchParams.set('videoEmbeddable', 'true');
-    searchUrl.searchParams.set('maxResults', '20');
-    searchUrl.searchParams.set('q', query);
-    searchUrl.searchParams.set('key', this.apiKey);
+    if (this.apiKey) {
+      try {
+        const searchUrl = new URL('https://www.googleapis.com/youtube/v3/search');
+        searchUrl.searchParams.set('part', 'snippet');
+        searchUrl.searchParams.set('type', 'video');
+        searchUrl.searchParams.set('videoEmbeddable', 'true');
+        searchUrl.searchParams.set('maxResults', '20');
+        searchUrl.searchParams.set('q', query);
+        searchUrl.searchParams.set('key', this.apiKey);
 
-    const searchRes = await fetch(searchUrl);
-    if (!searchRes.ok) {
-      await this.throwApiError(searchRes);
+        const searchRes = await fetch(searchUrl);
+        if (!searchRes.ok) {
+          await this.throwApiError(searchRes);
+        }
+
+        const searchData = (await searchRes.json()) as {
+          items?: Array<{ id?: { videoId?: string } }>;
+        };
+        const ids = (searchData.items ?? [])
+          .map((i) => i.id?.videoId)
+          .filter((id): id is string => Boolean(id));
+
+        if (ids.length === 0) {
+          this.searchCache.set(cacheKey, []);
+          return [];
+        }
+
+        const detailed = await this.fetchVideoDetailsBatch(ids);
+        const embeddableOnly = detailed.filter((t) => t.embeddable);
+        for (const track of embeddableOnly) {
+          this.videoCache.set(track.videoId, track);
+        }
+        this.searchCache.set(cacheKey, embeddableOnly);
+        return embeddableOnly;
+      } catch {
+        // Fall back seamlessly to YouTube Guest Search on API error / quota limit
+      }
     }
 
-    const searchData = (await searchRes.json()) as {
-      items?: Array<{ id?: { videoId?: string } }>;
-    };
-    const ids = (searchData.items ?? [])
-      .map((i) => i.id?.videoId)
-      .filter((id): id is string => Boolean(id));
+    const guestResults = await this.searchVideosGuest(query);
+    for (const track of guestResults) {
+      this.videoCache.set(track.videoId, track);
+    }
+    this.searchCache.set(cacheKey, guestResults);
+    return guestResults;
+  }
 
-    if (ids.length === 0) {
-      this.searchCache.set(cacheKey, []);
+  private async searchVideosGuest(
+    query: string,
+    regionCode = 'VN',
+  ): Promise<VideoTrack[]> {
+    const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(
+      query,
+    )}&hl=vi&gl=${encodeURIComponent(regionCode)}`;
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': GUEST_UA,
+        'Accept-Language': 'vi-VN,vi;q=0.9,en;q=0.8',
+      },
+    });
+    if (!res.ok) {
+      throw new YouTubeServiceError(
+        'UPSTREAM_ERROR',
+        `YouTube guest search returned HTTP ${res.status}.`,
+        502,
+      );
+    }
+    const html = await res.text();
+    const match = /var ytInitialData = (\{.*?\});<\/script>/.exec(html);
+    if (!match) return [];
+
+    let data: Record<string, unknown>;
+    try {
+      data = JSON.parse(match[1]) as Record<string, unknown>;
+    } catch {
       return [];
     }
 
-    const detailed = await this.fetchVideoDetailsBatch(ids);
-    const embeddableOnly = detailed.filter((t) => t.embeddable);
-    for (const track of embeddableOnly) {
-      this.videoCache.set(track.videoId, track);
-    }
-    this.searchCache.set(cacheKey, embeddableOnly);
-    return embeddableOnly;
+    const root =
+      (data.contents as Record<string, unknown> | undefined)
+        ?.twoColumnSearchResultsRenderer ?? data;
+    return extractTracksFromYtData(root, { maxItems: 20 });
   }
 
   public async getPopularVideos(

@@ -313,14 +313,6 @@ export function DiscoverView({
       {/* Home Feed (YouTube Guest Mode: Category chips + Guest Feed, zero API quota) */}
       {!showingSearchOrLink && (
         <>
-          {apiKeyMissing && (
-            <div className="rounded-2xl border border-white/10 bg-[#141418] px-4 py-2.5 text-xs text-zinc-400">
-              YouTube Guest Mode active — Home, Live &amp; Channels work free. Add{' '}
-              <code className="text-zinc-200">YOUTUBE_API_KEY</code> in{' '}
-              <code className="text-zinc-200">.env</code> for keyword search.
-            </div>
-          )}
-
           {/* Category Chips */}
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar">
             {CATEGORIES.map((cat) => {

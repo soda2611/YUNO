@@ -51,15 +51,15 @@ YUNO/
 
 > You can still run `npm start` or `npm run start:tv` from a terminal anytime if you prefer.
 
-### Optional — Keyword Search
+### Optional — YouTube Data API v3 Key
 
-To also enable keyword search, copy `.env.example` to `.env` and add a free YouTube Data API v3 key:
+YUNO works **100% out of the box without any API key** (including keyword search, Home feed, TV Home Sync, Live, Channels, Related videos, and link pasting via YouTube Guest Mode).
+
+If you optionally want to prioritize the official YouTube Data API v3 for keyword search (with automatic Guest Search fallback), copy `.env.example` to `.env` and add:
 
 ```env
 YOUTUBE_API_KEY=your_api_key_here
 ```
-
-*(YUNO reserves `YOUTUBE_API_KEY` strictly for keyword search to preserve daily quota.)*
 
 ### Manual Extension Load (Optional)
 

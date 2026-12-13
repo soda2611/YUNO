@@ -85,7 +85,7 @@ async function main(): Promise<void> {
   }
   console.log(`  Pair Code : ${pairInfo.code}`);
   console.log(
-    `  Search API: ${youtube.isSearchEnabled() ? `Enabled (search-only · YouTube Data API v3 · ${config.regionCode})` : 'Guest Mode (set YOUTUBE_API_KEY in .env for keyword search; Guest Home, Live & Channels active)'}`,
+    `  Search API: ${youtube.hasApiKey() ? `YouTube Data API v3 + Guest fallback (${config.regionCode})` : `YouTube Guest Search (${config.regionCode} · zero API key)`}`,
   );
   console.log(`  Local Media: ${localMedia.getMediaDir()}`);
   console.log('');
