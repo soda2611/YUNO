@@ -11,6 +11,7 @@ if [ -z "$NODE_BIN" ]; then
 fi
 
 chmod +x "$SCRIPT_DIR/yuno-screen.sh"
+"$NODE_BIN" "$YUNO_ROOT/scripts/install-native-host.mjs" || true
 
 SYSTEMD_USER_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 AUTOSTART_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/autostart"

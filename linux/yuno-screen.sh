@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 YUNO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 EXT_DIR="$YUNO_ROOT/apps/extension"
-YUNO_URL="${YUNO_SCREEN_URL:-http://127.0.0.1:7420/screen/}"
+YUNO_URL="${YUNO_SCREEN_URL:-https://www.youtube.com/}"
 PROFILE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/yuno/chromium-profile"
 mkdir -p "$PROFILE_DIR"
 
@@ -14,7 +14,7 @@ if [ -f "$EXT_DIR/manifest.json" ] && [ "${YUNO_DISABLE_EXTENSION:-0}" != "1" ];
 fi
 
 BROWSER_BIN=""
-for candidate in chromium chromium-browser google-chrome; do
+for candidate in chromium chromium-browser google-chrome microsoft-edge brave-browser; do
   if command -v "$candidate" >/dev/null 2>&1; then
     BROWSER_BIN="$candidate"
     break
