@@ -27,8 +27,17 @@ if [ -z "$BROWSER_BIN" ]; then
   exit 1
 fi
 
+# Start YUNO Core automatically if not already running
+if ! curl -fsS "http://127.0.0.1:7420/api/health" >/dev/null 2>&1; then
+  NODE_BIN="$(command -v node || true)"
+  if [ -n "$NODE_BIN" ] && [ -f "$YUNO_ROOT/scripts/start.mjs" ]; then
+    mkdir -p "$YUNO_ROOT/data"
+    nohup "$NODE_BIN" "$YUNO_ROOT/scripts/start.mjs" >> "$YUNO_ROOT/data/yuno-core.log" 2>&1 &
+  fi
+fi
+
 # Wait briefly for YUNO Core to become reachable
-for _ in $(seq 1 20); do
+for _ in $(seq 1 30); do
   if curl -fsS "http://127.0.0.1:7420/api/health" >/dev/null 2>&1; then
     break
   fi
