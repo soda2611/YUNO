@@ -40,19 +40,16 @@ YUNO/
 
 ---
 
-## Quick Start (Zero-Config)
+## Quick Start (One-Click from Browser Extension)
 
-```bash
-npm install
-npm start
-```
+1. Install once (automatically builds & registers the Native Messaging host for Chrome / Edge):
+   ```bash
+   npm install
+   ```
+2. Load `apps/extension/` once in `chrome://extensions` or `edge://extensions` (**Developer mode → Load unpacked**).
+3. **Click the YUNO Extension icon → `Start Server & Launch TV`** — YUNO Core starts automatically in the background and opens `https://www.youtube.com/` in TV Mode with **one click** (no terminal needed!).
 
-- `npm start` **automatically builds** all workspaces on first run if needed and starts YUNO Core — **no `.env` required** (YouTube Guest Mode, TV Home Sync, Live, Channels, and Up Next suggestions work out of the box).
-- Want to open the TV browser automatically with the extension pre-loaded and autoplay enabled? Run:
-
-```bash
-npm run start:tv
-```
+> You can still run `npm start` or `npm run start:tv` from a terminal anytime if you prefer.
 
 ### Optional — Keyword Search
 

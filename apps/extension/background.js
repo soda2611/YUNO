@@ -2,6 +2,26 @@ const CORE_HTTP_BASE = 'http://127.0.0.1:7420';
 const CORE_WS_BASE = 'ws://127.0.0.1:7420';
 const IDLE_SCREEN_URL = 'https://www.youtube.com/';
 const LOCAL_MEDIA_SCREEN_URL = `${CORE_HTTP_BASE}/screen/?ext=1`;
+const NATIVE_HOST_NAME = 'com.hanova.yuno';
+
+function sendNativeAction(action) {
+  return new Promise((resolve) => {
+    try {
+      chrome.runtime.sendNativeMessage(NATIVE_HOST_NAME, { action }, (resp) => {
+        if (chrome.runtime.lastError) {
+          resolve({
+            ok: false,
+            error: chrome.runtime.lastError.message || 'Native host unavailable.',
+          });
+          return;
+        }
+        resolve(resp || { ok: false, error: 'Empty native host response.' });
+      });
+    } catch (err) {
+      resolve({ ok: false, error: err?.message || 'Native messaging failed.' });
+    }
+  });
+}
 
 let tvModeEnabled = false;
 let autoAttach = true;
@@ -461,8 +481,46 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === 'yuno.start_core') {
+    void (async () => {
+      const res = await sendNativeAction('start');
+      if (res?.ok) {
+        await connectCoreWs();
+      }
+      sendResponse(res);
+    })();
+    return true;
+  }
+
+  if (message.type === 'yuno.stop_core') {
+    void (async () => {
+      tvModeEnabled = false;
+      pendingLoad = null;
+      disconnectCoreWs();
+      await sendToTvTab({ type: 'yuno.deactivate' });
+      tvTabId = null;
+      await saveState();
+      const res = await sendNativeAction('stop');
+      sendResponse(res);
+    })();
+    return true;
+  }
+
   if (message.type === 'yuno.start_tv') {
     void (async () => {
+      const online = await isCoreOnline();
+      if (!online) {
+        const started = await sendNativeAction('start');
+        if (!started?.ok) {
+          sendResponse({
+            ok: false,
+            error:
+              started?.error ||
+              'Could not start YUNO Server. Run "npm install" once in the project folder.',
+          });
+          return;
+        }
+      }
       suppressedTabId = null;
       tvModeEnabled = true;
       await ensureTvTab(IDLE_SCREEN_URL, true);
