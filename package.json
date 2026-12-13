@@ -9,7 +9,8 @@
   ],
   "scripts": {
     "build": "npm --workspace=@yuno/protocol run build && npm --workspace=@yuno/core run build && npm --workspace=@yuno/screen run build && npm --workspace=@yuno/mobile run build",
-    "start": "node apps/core/dist/index.js",
+    "start": "node scripts/start.mjs",
+    "start:tv": "node scripts/start.mjs --tv",
     "dev:core": "npm --workspace=@yuno/core run dev",
     "dev:screen": "npm --workspace=@yuno/screen run dev",
     "dev:mobile": "npm --workspace=@yuno/mobile run dev",

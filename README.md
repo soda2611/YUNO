@@ -40,20 +40,23 @@ YUNO/
 
 ---
 
-## Quick Start
-
-### 1. Install & Build
+## Quick Start (Zero-Config)
 
 ```bash
 npm install
-npm run build
+npm start
 ```
 
-### 2. Optional — Enable Keyword Search
+- `npm start` **automatically builds** all workspaces on first run if needed and starts YUNO Core — **no `.env` required** (YouTube Guest Mode, TV Home Sync, Live, Channels, and Up Next suggestions work out of the box).
+- Want to open the TV browser automatically with the extension pre-loaded and autoplay enabled? Run:
 
-YUNO works out of the box in **YouTube Guest Mode** (Home feed, Live, Channels, Related videos, and direct link-pasting require **no API key**).
+```bash
+npm run start:tv
+```
 
-To also enable keyword search, copy `.env.example` to `.env` and set a free YouTube Data API v3 key:
+### Optional — Keyword Search
+
+To also enable keyword search, copy `.env.example` to `.env` and add a free YouTube Data API v3 key:
 
 ```env
 YOUTUBE_API_KEY=your_api_key_here
@@ -61,19 +64,15 @@ YOUTUBE_API_KEY=your_api_key_here
 
 *(YUNO reserves `YOUTUBE_API_KEY` strictly for keyword search to preserve daily quota.)*
 
-### 3. Start YUNO Core
+### Manual Extension Load (Optional)
 
-```bash
-npm start
-```
-
-### 4. Activate TV Mode (Chrome / Edge Extension)
+If you prefer using your existing Chrome/Edge browser instead of `npm run start:tv`:
 
 1. Open `chrome://extensions` or `edge://extensions` and enable **Developer mode**.
 2. Click **Load unpacked** and select `apps/extension/`.
 3. Open `https://www.youtube.com/` on the TV browser — YUNO activates automatically when Core is running.
 
-### 5. Pair Your Phone
+### Pair Your Phone
 
 Scan the QR code displayed on the TV screen (or open the LAN URL printed in the terminal and enter the 6-character pairing code).
 
