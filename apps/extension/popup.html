@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>YUNO TV Mode</title>
+    <style>
+      body {
+        width: 300px;
+        margin: 0;
+        padding: 16px;
+        background: #0a0a0c;
+        color: #ffffff;
+        font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        font-size: 16px;
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 9999px;
+        background: #ff0033;
+      }
+      .card {
+        margin-top: 14px;
+        padding: 12px;
+        border-radius: 14px;
+        background: #141418;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        font-size: 12px;
+        color: #a1a1aa;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+      .row:last-child { margin-bottom: 0; }
+      .val {
+        color: #ffffff;
+        font-weight: 600;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .toggle-row {
+        margin-top: 12px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: #141418;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        color: #e4e4e7;
+        cursor: pointer;
+      }
+      .toggle-row input {
+        accent-color: #ff0033;
+        width: 16px;
+        height: 16px;
+        cursor: pointer;
+      }
+      button {
+        margin-top: 12px;
+        width: 100%;
+        border: 0;
+        border-radius: 12px;
+        padding: 11px 14px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        color: #fff;
+      }
+      .btn-primary { background: #ff0033; }
+      .btn-secondary {
+        background: #1e1e24;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .credit {
+        margin-top: 12px;
+        text-align: center;
+        font-size: 11px;
+        color: #71717a;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="brand">
+      <span class="dot"></span>
+      <span>YUNO TV Mode</span>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <span>YUNO Core</span>
+        <span class="val" id="coreStatus">Checking…</span>
+      </div>
+      <div class="row">
+        <span>TV Mode</span>
+        <span class="val" id="tvStatus">Off</span>
+      </div>
+      <div class="row">
+        <span>Pair Code</span>
+        <span class="val" id="pairCode">------</span>
+      </div>
+      <div class="row">
+        <span>Mobile URL</span>
+        <span class="val" id="lanUrl">-</span>
+      </div>
+    </div>
+
+    <label class="toggle-row">
+      <span>Auto-activate on YouTube</span>
+      <input type="checkbox" id="autoAttachToggle" checked />
+    </label>
+
+    <button id="toggleBtn" class="btn-primary">Launch YUNO TV Mode</button>
+    <div class="credit">Made with care by Hanova.</div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -1,0 +1,411 @@
+import { useEffect, useRef, useState } from 'react';
+import { Home, Library } from 'lucide-react';
+import { ChannelSheet } from './components/ChannelSheet';
+import { MiniPlayerBar } from './components/MiniPlayerBar';
+import {
+  measureMorphRect,
+  PlayerMorphOverlay,
+  type PlayerMorphState,
+} from './components/PlayerMorphOverlay';
+import { StatusModal } from './components/StatusModal';
+import { useAnimatedPresence } from './hooks/useAnimatedPresence';
+import { useYunoSession } from './store/useYunoSession';
+import { DiscoverView } from './views/DiscoverView';
+import { LibraryView } from './views/LibraryView';
+import { NowPlayingSheet } from './views/NowPlayingSheet';
+import { PairView } from './views/PairView';
+
+type Tab = 'home' | 'library';
+
+const TAB_ORDER: Record<Tab, number> = {
+  home: 0,
+  library: 1,
+};
+
+export function App() {
+  const yuno = useYunoSession();
+  const [tab, setTab] = useState<Tab>('home');
+  const [tabDir, setTabDir] = useState<'left' | 'right' | null>(null);
+
+  const switchTab = (next: Tab) => {
+    if (next === tab) return;
+    setTabDir(TAB_ORDER[next] > TAB_ORDER[tab] ? 'right' : 'left');
+    setTab(next);
+  };
+  const [nowPlayingOpen, setNowPlayingOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [activeChannel, setActiveChannel] = useState<{
+    channelId: string;
+    title: string;
+  } | null>(null);
+  const lastToastRef = useRef(yuno.toast);
+  if (yuno.toast) lastToastRef.current = yuno.toast;
+  const toastPresence = useAnimatedPresence(Boolean(yuno.toast), 220);
+  const activeToast = yuno.toast ?? lastToastRef.current;
+
+  const miniBarRef = useRef<HTMLDivElement | null>(null);
+  const miniArtRef = useRef<HTMLDivElement | null>(null);
+  const sheetArtRef = useRef<HTMLDivElement | null>(null);
+  const morphTimerRef = useRef<number | null>(null);
+  const expandRafRef = useRef<number | null>(null);
+  const [morphState, setMorphState] = useState<PlayerMorphState | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (morphTimerRef.current !== null) {
+        window.clearTimeout(morphTimerRef.current);
+      }
+      if (expandRafRef.current !== null) {
+        window.cancelAnimationFrame(expandRafRef.current);
+      }
+    };
+  }, []);
+
+  const startMorph = (nextMorph: PlayerMorphState | null) => {
+    if (morphTimerRef.current !== null) {
+      window.clearTimeout(morphTimerRef.current);
+      morphTimerRef.current = null;
+    }
+    if (!nextMorph) {
+      setMorphState(null);
+      return;
+    }
+    setMorphState(nextMorph);
+    morphTimerRef.current = window.setTimeout(() => {
+      morphTimerRef.current = null;
+      setMorphState(null);
+    }, 420);
+  };
+
+  const prefersReducedMotion = () =>
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  const getFullScreenRect = () => ({
+    top: 0,
+    left: 0,
+    width: window.innerWidth,
+    height: window.innerHeight,
+    borderRadius: 0,
+  });
+
+  const handleExpandPlayer = () => {
+    const track = yuno.session?.playback.currentItem?.track;
+    const artFrom = measureMorphRect(miniArtRef.current, 12);
+    const cardFrom = measureMorphRect(miniBarRef.current, 16) ?? undefined;
+    setNowPlayingOpen(true);
+
+    if (!track || !artFrom || prefersReducedMotion()) return;
+
+    if (expandRafRef.current !== null) {
+      window.cancelAnimationFrame(expandRafRef.current);
+    }
+
+    let attempts = 0;
+    const waitForSheetArt = () => {
+      const artTo = measureMorphRect(sheetArtRef.current, 24);
+      if (artTo) {
+        expandRafRef.current = null;
+        startMorph({
+          track,
+          artFrom,
+          artTo,
+          cardFrom,
+          cardTo: getFullScreenRect(),
+          direction: 'expand',
+        });
+        return;
+      }
+      attempts += 1;
+      if (attempts < 8) {
+        expandRafRef.current = window.requestAnimationFrame(waitForSheetArt);
+      }
+    };
+
+    expandRafRef.current = window.requestAnimationFrame(waitForSheetArt);
+  };
+
+  const handleMinimizePlayer = () => {
+    if (expandRafRef.current !== null) {
+      window.cancelAnimationFrame(expandRafRef.current);
+      expandRafRef.current = null;
+    }
+    const track = yuno.session?.playback.currentItem?.track;
+    const artFrom = measureMorphRect(sheetArtRef.current, 24);
+    const artTo = measureMorphRect(miniArtRef.current, 12);
+    const cardTo = measureMorphRect(miniBarRef.current, 16) ?? undefined;
+
+    if (track && artFrom && artTo && !prefersReducedMotion()) {
+      startMorph({
+        track,
+        artFrom,
+        artTo,
+        cardFrom: getFullScreenRect(),
+        cardTo,
+        direction: 'collapse',
+      });
+    }
+    setNowPlayingOpen(false);
+  };
+
+  if (!yuno.isPaired) {
+    return (
+      <PairView
+        busy={yuno.pairingBusy}
+        error={yuno.pairError}
+        onPair={yuno.pairWithCode}
+      />
+    );
+  }
+
+  const screenOnline = yuno.session?.screenConnected ?? false;
+  const currentVideoId =
+    yuno.session?.playback.currentItem?.track.videoId ?? null;
+
+  const statusDot = !yuno.wsConnected
+    ? 'bg-amber-400'
+    : screenOnline
+      ? yuno.session?.playback.status === 'PLAYING'
+        ? 'bg-[#FF0033]'
+        : 'bg-emerald-400'
+      : 'bg-zinc-500';
+
+  const statusLabel = !yuno.wsConnected
+    ? 'Reconnecting'
+    : screenOnline
+      ? yuno.session?.playback.status === 'PLAYING'
+        ? 'Playing on TV'
+        : 'TV Ready'
+      : 'TV Offline';
+
+  return (
+    <div className="mx-auto flex h-full w-full max-w-lg flex-col bg-[#0A0A0C]">
+      {/* Top Minimal Sticky Header */}
+      <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between bg-[#0A0A0C]/90 px-4 pb-2.5 pt-4 backdrop-blur-md">
+        <div className="flex items-center gap-2">
+          <svg
+            viewBox="0 0 28 20"
+            className="h-5 w-7 shrink-0"
+            aria-hidden="true"
+          >
+            <rect width="28" height="20" rx="5.5" fill="#FF0033" />
+            <polygon points="11.5,5.5 11.5,14.5 19,10" fill="#FFFFFF" />
+          </svg>
+          <span className="text-lg font-semibold tracking-tight text-white">
+            YouTube
+          </span>
+          <span className="rounded-md border border-white/10 bg-[#141418] px-1.5 py-0.5 text-[10px] font-medium tracking-wider text-zinc-400">
+            YUNO
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setStatusOpen(true)}
+          className="yuno-press flex items-center gap-2 rounded-full border border-white/10 bg-[#141418] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-white/20"
+        >
+          <span className={`h-2 w-2 rounded-full ${statusDot}`} />
+          <span>{statusLabel}</span>
+        </button>
+      </header>
+
+      {/* Transient Toast */}
+      {toastPresence.mounted && activeToast && (
+        <div
+          data-open={toastPresence.visible}
+          className="yuno-pop pointer-events-none fixed left-1/2 top-16 z-50 w-[90%] max-w-sm -translate-x-1/2"
+        >
+          <div
+            className={`rounded-2xl border px-4 py-2.5 text-center text-xs font-medium shadow-2xl ${
+              activeToast.level === 'error'
+                ? 'border-[#FF0033]/35 bg-[#1D1215] text-red-200'
+                : activeToast.level === 'warn'
+                  ? 'border-amber-500/30 bg-[#1C1810] text-amber-200'
+                  : 'border-white/10 bg-[#141418] text-zinc-200'
+            }`}
+          >
+            {activeToast.message}
+          </div>
+        </div>
+      )}
+
+      {/* Main Scrollable Content */}
+      <main
+        key={tab}
+        className={`flex-1 overflow-y-auto ${
+          tabDir === 'right'
+            ? 'yuno-tab-right'
+            : tabDir === 'left'
+              ? 'yuno-tab-left'
+              : 'yuno-fade-in'
+        }`}
+      >
+        {tab === 'home' ? (
+          <DiscoverView
+            searchEnabled={yuno.searchEnabled}
+            currentVideoId={currentVideoId}
+            library={yuno.library}
+            localMedia={yuno.localMedia}
+            isFavorite={yuno.isFavorite}
+            onPlayNow={(track) => yuno.sendCommand('cmd.play_now', { track })}
+            onToggleFavorite={(track) => void yuno.toggleFavorite(track)}
+            onOpenChannel={(ch) => setActiveChannel(ch)}
+            onSearch={yuno.searchVideos}
+            onResolveUrl={yuno.resolveUrl}
+            onFetchFeed={yuno.fetchFeed}
+          />
+        ) : (
+          <LibraryView
+            library={yuno.library}
+            localMedia={yuno.localMedia}
+            mediaDir={yuno.mediaDir}
+            currentVideoId={currentVideoId}
+            isFavorite={yuno.isFavorite}
+            onPlayNow={(track) => yuno.sendCommand('cmd.play_now', { track })}
+            onToggleFavorite={(track) => void yuno.toggleFavorite(track)}
+            onOpenChannel={(ch) => setActiveChannel(ch)}
+            onUnfollowChannel={(ch) => void yuno.toggleChannel(ch)}
+            onClearHistory={() => void yuno.clearHistory()}
+            onRefreshLocalMedia={() => void yuno.refreshLocalMedia()}
+          />
+        )}
+      </main>
+
+      {/* Persistent One-Handed Bottom Dock */}
+      <div className="shrink-0 bg-[#0A0A0C]/95 pb-2 pt-1 backdrop-blur-md">
+        {yuno.session && (
+          <MiniPlayerBar
+            session={yuno.session}
+            livePositionSec={yuno.livePositionSec}
+            barRef={miniBarRef}
+            artRef={miniArtRef}
+            hideArtwork={Boolean(morphState)}
+            onExpand={handleExpandPlayer}
+            onPlay={() => yuno.sendCommand('cmd.play', {})}
+            onPause={() => yuno.sendCommand('cmd.pause', {})}
+            onNext={() => yuno.sendCommand('cmd.next', {})}
+          />
+        )}
+
+        <nav className="relative grid grid-cols-2 border-t border-white/5 px-4 pt-2 pb-1">
+          <div
+            className="pointer-events-none absolute left-4 right-4 top-0 h-[2px]"
+            aria-hidden="true"
+          >
+            <div
+              className="h-full w-1/2 px-10 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+              style={{ transform: `translateX(${TAB_ORDER[tab] * 100}%)` }}
+            >
+              <div className="h-full w-full rounded-full bg-[#FF0033] shadow-[0_0_8px_rgba(255,0,51,0.7)]" />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => switchTab('home')}
+            className={`yuno-press flex flex-col items-center gap-1 py-1 text-xs font-medium ${
+              tab === 'home' ? 'text-[#FF0033]' : 'text-zinc-400'
+            }`}
+          >
+            <Home
+              className={`h-5 w-5 transition-transform duration-200 ${
+                tab === 'home' ? 'scale-110' : 'scale-100'
+              }`}
+            />
+            <span>Home</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => switchTab('library')}
+            className={`yuno-press flex flex-col items-center gap-1 py-1 text-xs font-medium ${
+              tab === 'library' ? 'text-[#FF0033]' : 'text-zinc-400'
+            }`}
+          >
+            <Library
+              className={`h-5 w-5 transition-transform duration-200 ${
+                tab === 'library' ? 'scale-110' : 'scale-100'
+              }`}
+            />
+            <span>Library</span>
+          </button>
+        </nav>
+      </div>
+
+      {/* Expanded Now Playing Sheet */}
+      {yuno.session && (
+        <NowPlayingSheet
+          open={nowPlayingOpen}
+          onClose={handleMinimizePlayer}
+          session={yuno.session}
+          livePositionSec={yuno.livePositionSec}
+          artRef={sheetArtRef}
+          hideArtwork={Boolean(morphState)}
+          isFavorite={
+            currentVideoId ? yuno.isFavorite(currentVideoId) : false
+          }
+          onToggleFavorite={(track) => void yuno.toggleFavorite(track)}
+          onOpenChannel={(ch) => setActiveChannel(ch)}
+          onPlay={() => yuno.sendCommand('cmd.play', {})}
+          onPause={() => yuno.sendCommand('cmd.pause', {})}
+          onSeek={(positionSec) =>
+            yuno.sendCommand('cmd.seek', { positionSec })
+          }
+          onNext={() => yuno.sendCommand('cmd.next', {})}
+          onPrevious={() => yuno.sendCommand('cmd.previous', {})}
+          onSetVolume={(volume) =>
+            yuno.sendCommand('cmd.set_volume', { volume })
+          }
+          onSetMute={(muted) => yuno.sendCommand('cmd.set_mute', { muted })}
+          onSetPlaybackRate={(rate) =>
+            yuno.sendCommand('cmd.set_playback_rate', { rate })
+          }
+          onSetCaptions={(enabled) =>
+            yuno.sendCommand('cmd.set_captions', { enabled })
+          }
+          onSetRepeat={(mode) => yuno.sendCommand('cmd.set_repeat', { mode })}
+          onSetAutoplay={(enabled) =>
+            yuno.sendCommand('cmd.set_autoplay', { enabled })
+          }
+          onSetAspectMode={(mode) =>
+            yuno.sendCommand('cmd.set_aspect_mode', { mode })
+          }
+          onFetchRelated={yuno.fetchRelated}
+          onPlayTrack={(track) => yuno.sendCommand('cmd.play_now', { track })}
+          onSeekLive={() => yuno.sendCommand('cmd.seek_live', {})}
+          onStop={() => yuno.sendCommand('cmd.stop', {})}
+          onPingOverlay={() => yuno.sendCommand('cmd.ping_overlay', {})}
+        />
+      )}
+
+      {/* Channel Uploads Sheet */}
+      <ChannelSheet
+        channel={activeChannel}
+        currentVideoId={currentVideoId}
+        isFollowing={
+          activeChannel ? yuno.isFollowing(activeChannel.channelId) : false
+        }
+        isFavorite={yuno.isFavorite}
+        onClose={() => setActiveChannel(null)}
+        onFetchVideos={yuno.fetchChannelVideos}
+        onToggleFollow={(ch) => void yuno.toggleChannel(ch)}
+        onPlayNow={(track) => yuno.sendCommand('cmd.play_now', { track })}
+        onToggleFavorite={(track) => void yuno.toggleFavorite(track)}
+      />
+
+      {/* Shared-element artwork morph overlay */}
+      <PlayerMorphOverlay morph={morphState} />
+
+      {/* Connection Status & Credits Modal */}
+      <StatusModal
+        open={statusOpen}
+        onClose={() => setStatusOpen(false)}
+        session={yuno.session}
+        wsConnected={yuno.wsConnected}
+        onUnpair={yuno.unpair}
+      />
+    </div>
+  );
+}
+
+export default App;

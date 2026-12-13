@@ -1,0 +1,139 @@
+/* YUNO TV Mode — active only on the designated YUNO TV tab */
+html.yuno-tv-idle,
+html.yuno-tv-idle body {
+  background: #0a0a0c !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+html.yuno-tv-idle::-webkit-scrollbar,
+html.yuno-tv-idle body::-webkit-scrollbar,
+html.yuno-tv-active::-webkit-scrollbar,
+html.yuno-tv-active body::-webkit-scrollbar,
+html.yuno-tv-active *::-webkit-scrollbar {
+  display: none !important;
+}
+
+html.yuno-tv-idle ytd-app {
+  display: none !important;
+}
+
+html.yuno-tv-active,
+html.yuno-tv-active body {
+  background: #000000 !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+html.yuno-tv-active #masthead-container,
+html.yuno-tv-active #secondary,
+html.yuno-tv-active #below,
+html.yuno-tv-active #related,
+html.yuno-tv-active #comments,
+html.yuno-tv-active ytd-mini-guide-renderer,
+html.yuno-tv-active tp-yt-app-drawer,
+html.yuno-tv-active #guide,
+html.yuno-tv-active ytd-merch-shelf-renderer,
+html.yuno-tv-active #chat-container,
+html.yuno-tv-active ytd-live-chat-frame,
+html.yuno-tv-active #chat,
+html.yuno-tv-active ytd-miniplayer,
+html.yuno-tv-active ytd-popup-container,
+html.yuno-tv-active tp-yt-paper-dialog,
+html.yuno-tv-active ytd-mealbar-promo-renderer,
+html.yuno-tv-active ytd-banner-promo-renderer,
+html.yuno-tv-active yt-upsell-dialog-renderer,
+html.yuno-tv-active ytd-reel-player-overlay-renderer,
+html.yuno-tv-active #ticker,
+html.yuno-tv-active ytd-consent-bump-v2-lightbox {
+  display: none !important;
+}
+
+html.yuno-tv-active ytd-app,
+html.yuno-tv-active #page-manager,
+html.yuno-tv-active ytd-watch-flexy,
+html.yuno-tv-active ytd-shorts {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #000000 !important;
+}
+
+html.yuno-tv-active ytd-watch-flexy #player-container-outer,
+html.yuno-tv-active ytd-watch-flexy #player-container-inner,
+html.yuno-tv-active ytd-watch-flexy #player-container,
+html.yuno-tv-active #shorts-player,
+html.yuno-tv-active #movie_player {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  z-index: 2147483000 !important;
+  background: #000000 !important;
+}
+
+html.yuno-tv-active:not(.yuno-ad-playing) #movie_player {
+  pointer-events: none !important;
+}
+
+html.yuno-tv-active .html5-video-container,
+html.yuno-tv-active video.html5-main-video {
+  width: 100vw !important;
+  height: 100vh !important;
+  left: 0 !important;
+  top: 0 !important;
+  object-fit: contain !important;
+  background: #000000 !important;
+}
+
+html.yuno-tv-active.yuno-aspect-cover video.html5-main-video {
+  object-fit: cover !important;
+}
+
+/* Hide YouTube chrome ONLY during content playback; leave native ads completely intact */
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-chrome-top,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-chrome-bottom,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-gradient-top,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-gradient-bottom,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-title,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-title-text,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-watermark,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-ce-element,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-ce-covering-overlay,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-ce-element-shadow,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-pause-overlay,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-bezel,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-bezel-text-hide,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-bezel-text-wrapper,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-spinner,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-cued-thumbnail-overlay,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-paid-content-overlay,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-autonav-endscreen-upnext-container,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-endscreen-content,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-upnext,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-cards-teaser,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-cards-button,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-iv-video-content,
+html.yuno-tv-active:not(.yuno-ad-playing) .iv-branding,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-tooltip,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-contextmenu,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-popup,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-settings-menu,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-player-content,
+html.yuno-tv-active:not(.yuno-ad-playing) .ytp-suggestion-set {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+html.yuno-tv-active.yuno-cursor-hidden,
+html.yuno-tv-active.yuno-cursor-hidden * {
+  cursor: none !important;
+}

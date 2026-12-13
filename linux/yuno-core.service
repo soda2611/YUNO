@@ -1,0 +1,15 @@
+[Unit]
+Description=YUNO Core — Personal Entertainment System
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=__YUNO_ROOT__
+ExecStart=__NODE_BIN__ __YUNO_ROOT__/apps/core/dist/index.js
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=default.target

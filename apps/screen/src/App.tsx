@@ -1,0 +1,357 @@
+import { useEffect, useRef, useState } from 'react';
+import { Loader2, Volume2 } from 'lucide-react';
+import type { OverlayPayload, SessionState } from '@yuno/protocol';
+import { CompositePlaybackAdapter } from './player/CompositePlaybackAdapter';
+import type { PlaybackAdapter } from './player/PlaybackAdapter';
+import { IdleView } from './views/IdleView';
+import { OverlayHud } from './views/OverlayHud';
+import { ScreenWsClient } from './ws/screenClient';
+
+export function App() {
+  const playerContainerRef = useRef<HTMLDivElement | null>(null);
+  const adapterRef = useRef<PlaybackAdapter | null>(null);
+  const wsRef = useRef<ScreenWsClient | null>(null);
+  const hideTimerRef = useRef<number | null>(null);
+  const volumeRef = useRef<number>(80);
+
+  const [session, setSession] = useState<SessionState | null>(null);
+  const [coreConnected, setCoreConnected] = useState(false);
+  const [overlay, setOverlay] = useState<OverlayPayload | null>(null);
+  const [overlayVisible, setOverlayVisible] = useState(false);
+  const [autoplayMutedBanner, setAutoplayMutedBanner] = useState(false);
+
+  const triggerOverlay = (payload: OverlayPayload) => {
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+    setOverlay(payload);
+    setOverlayVisible(payload.visible);
+    if (payload.visible && payload.autoHideMs > 0) {
+      hideTimerRef.current = window.setTimeout(() => {
+        setOverlayVisible(false);
+        hideTimerRef.current = null;
+      }, payload.autoHideMs);
+    }
+  };
+
+  useEffect(() => {
+    const adapter = new CompositePlaybackAdapter();
+    adapterRef.current = adapter;
+    const isExtensionManaged =
+      new URLSearchParams(window.location.search).get('ext') === '1';
+
+    const handleCoreMessage = (msg: {
+      type: string;
+      payload: unknown;
+    }) => {
+      switch (msg.type) {
+        case 'screen.state_sync': {
+          const state = (msg.payload as { state: SessionState }).state;
+          setSession(state);
+          volumeRef.current = state.playback.volume;
+          if (state.playback.status === 'IDLE') {
+            setOverlayVisible(false);
+            setAutoplayMutedBanner(false);
+          }
+          break;
+        }
+        case 'screen.load':
+          setAutoplayMutedBanner(false);
+          adapter.load(
+            msg.payload as Parameters<PlaybackAdapter['load']>[0],
+          );
+          break;
+        case 'screen.play':
+          adapter.play();
+          break;
+        case 'screen.pause':
+          adapter.pause();
+          break;
+        case 'screen.seek':
+          adapter.seek((msg.payload as { positionSec: number }).positionSec);
+          break;
+        case 'screen.set_volume': {
+          const p = msg.payload as { volume: number; muted: boolean };
+          adapter.setVolume(p.volume, p.muted);
+          break;
+        }
+        case 'screen.set_playback_rate':
+          adapter.setPlaybackRate?.((msg.payload as { rate: number }).rate);
+          break;
+        case 'screen.set_captions':
+          adapter.setCaptions?.((msg.payload as { enabled: boolean }).enabled);
+          break;
+        case 'screen.set_aspect_mode':
+          adapter.setAspectMode?.(
+            (msg.payload as { mode: 'contain' | 'cover' }).mode,
+          );
+          break;
+        case 'screen.seek_live':
+          adapter.seekLive?.();
+          break;
+        case 'screen.stop':
+          adapter.stop();
+          setOverlayVisible(false);
+          setAutoplayMutedBanner(false);
+          break;
+        case 'screen.overlay':
+          triggerOverlay(msg.payload as OverlayPayload);
+          break;
+      }
+    };
+
+    const ws = isExtensionManaged
+      ? null
+      : new ScreenWsClient({
+          onOpen: () => {
+            setCoreConnected(true);
+            if (playerContainerRef.current) {
+              ws?.send('screen.ready', {
+                playerApiLoaded: true,
+                viewport: {
+                  width: window.innerWidth,
+                  height: window.innerHeight,
+                },
+              });
+            }
+          },
+          onClose: () => {
+            setCoreConnected(false);
+          },
+          onMessage: (msg) => handleCoreMessage(msg),
+        });
+    wsRef.current = ws;
+
+    const sendEvent = (type: 'screen.ready' | 'screen.player_state' | 'screen.telemetry' | 'screen.player_error', payload: unknown) => {
+      if (ws) {
+        ws.send(type, payload as never);
+      } else if (isExtensionManaged) {
+        window.postMessage(
+          { channel: 'yuno-screen-to-ext', type, payload },
+          window.location.origin,
+        );
+      }
+    };
+
+    if (playerContainerRef.current) {
+      void adapter.mount(playerContainerRef.current, {
+        onReady: ({ viewport }) => {
+          sendEvent('screen.ready', { playerApiLoaded: true, viewport });
+        },
+        onStateChange: (ev) => {
+          sendEvent('screen.player_state', ev);
+          if (ev.ytState === 1) {
+            if (hideTimerRef.current === null) {
+              hideTimerRef.current = window.setTimeout(() => {
+                setOverlayVisible(false);
+                hideTimerRef.current = null;
+              }, 3500);
+            }
+          }
+        },
+        onTelemetry: (data) => {
+          sendEvent('screen.telemetry', data);
+        },
+        onError: (err) => {
+          sendEvent('screen.player_error', err);
+        },
+        onAutoplayMuted: () => {
+          setAutoplayMutedBanner(true);
+        },
+      });
+    }
+
+    let extPollTimer: number | null = null;
+    const onWindowMessage = (ev: MessageEvent) => {
+      if (ev.origin !== window.location.origin) return;
+      if (ev.data?.channel === 'yuno-ext-to-screen' && ev.data?.msg) {
+        setCoreConnected(true);
+        handleCoreMessage(ev.data.msg);
+      }
+    };
+
+    if (isExtensionManaged) {
+      window.addEventListener('message', onWindowMessage);
+      const pollState = async () => {
+        try {
+          const res = await fetch('/api/screen/state');
+          if (!res.ok) throw new Error('offline');
+          const data = (await res.json()) as { state: SessionState };
+          setCoreConnected(true);
+          setSession(data.state);
+          volumeRef.current = data.state.playback.volume;
+        } catch {
+          setCoreConnected(false);
+        }
+      };
+      void pollState();
+      extPollTimer = window.setInterval(() => void pollState(), 2000);
+    } else {
+      ws?.start();
+    }
+
+    const handleUnmuteGesture = () => {
+      setAutoplayMutedBanner((prev) => {
+        if (prev) {
+          adapter.unmuteFromUserGesture?.(volumeRef.current);
+        }
+        return false;
+      });
+    };
+
+    const toggleFullscreen = () => {
+      try {
+        if (document.fullscreenElement) {
+          void document.exitFullscreen();
+        } else {
+          void document.documentElement.requestFullscreen();
+        }
+      } catch {
+        // ignore if unsupported
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'm') {
+        handleUnmuteGesture();
+      } else if (e.key.toLowerCase() === 'f') {
+        toggleFullscreen();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('message', onWindowMessage);
+      if (extPollTimer !== null) {
+        window.clearInterval(extPollTimer);
+      }
+      if (hideTimerRef.current !== null) {
+        window.clearTimeout(hideTimerRef.current);
+      }
+      ws?.stop();
+      adapter.destroy();
+    };
+  }, []);
+
+  const hasActiveMedia =
+    session !== null &&
+    session.playback.currentItem !== null &&
+    session.playback.status !== 'IDLE' &&
+    session.playback.status !== 'SCREEN_DISCONNECTED';
+
+  const isAdBreak =
+    hasActiveMedia && session?.playback.status === 'AD_BREAK';
+
+  const isPlayingContent =
+    hasActiveMedia && session?.playback.status === 'PLAYING';
+
+  const isLoadingContent =
+    hasActiveMedia && session?.playback.status === 'LOADING';
+
+  const isPlayingClean =
+    isPlayingContent &&
+    !overlayVisible;
+
+  const handleScreenUnmuteClick = () => {
+    if (!autoplayMutedBanner) return;
+    adapterRef.current?.unmuteFromUserGesture?.(volumeRef.current);
+    setAutoplayMutedBanner(false);
+  };
+
+  return (
+    <div
+      onClick={handleScreenUnmuteClick}
+      className={`relative h-full w-full overflow-hidden bg-[#0A0A0C] ${
+        isPlayingClean && !autoplayMutedBanner ? 'cursor-none' : ''
+      }`}
+    >
+      {/* Underlying PlaybackAdapter surface (never receives stray hover/focus except during ads) */}
+      <div
+        ref={playerContainerRef}
+        className={`absolute inset-0 h-full w-full transition-opacity duration-300 ${
+          !hasActiveMedia
+            ? 'opacity-0 pointer-events-none'
+            : isAdBreak
+              ? 'opacity-100 pointer-events-auto'
+              : 'opacity-100 pointer-events-none'
+        }`}
+      />
+
+      {/* Sleek YUNO Loading Transition while buffering initial video */}
+      <div
+        className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#0A0A0C] transition-all duration-300 ease-out ${
+          isLoadingContent && session?.playback.currentItem
+            ? 'opacity-100 scale-100'
+            : 'opacity-0 scale-[1.02]'
+        }`}
+      >
+        {session?.playback.currentItem && (
+          <>
+            <img
+              src={session.playback.currentItem.track.thumbnailUrl}
+              alt=""
+              className="absolute inset-0 h-full w-full scale-105 object-cover opacity-25 blur-2xl"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0C] via-[#0A0A0C]/60 to-[#0A0A0C]/80" />
+            <div className="relative z-10 flex max-w-2xl flex-col items-center px-8 text-center">
+              <Loader2 className="h-12 w-12 animate-spin text-[#FF0033]" />
+              <h2 className="mt-6 line-clamp-2 text-3xl font-semibold tracking-tight text-white">
+                {session.playback.currentItem.track.title}
+              </h2>
+              <p className="mt-2 text-lg text-zinc-300">
+                {session.playback.currentItem.track.channelTitle}
+              </p>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* TV IDLE Canvas */}
+      <div
+        className={`absolute inset-0 z-10 transition-all duration-300 ease-out ${
+          !hasActiveMedia
+            ? 'opacity-100 scale-100 pointer-events-auto'
+            : 'opacity-0 scale-[0.985] pointer-events-none'
+        }`}
+      >
+        <IdleView session={session} coreConnected={coreConnected} />
+      </div>
+
+      {/* Autoplay muted fallback pill */}
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          handleScreenUnmuteClick();
+        }}
+        className={`absolute left-1/2 top-8 z-30 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-[#FF0033]/50 bg-[#141418]/95 px-5 py-2.5 text-sm font-medium text-white shadow-2xl transition-all duration-200 ease-out hover:bg-[#FF0033] ${
+          hasActiveMedia && autoplayMutedBanner
+            ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto'
+            : 'opacity-0 -translate-y-2 scale-95 pointer-events-none'
+        }`}
+      >
+        <Volume2 className="h-4 w-4 text-[#FF0033]" />
+        <span>Audio muted by browser — click anywhere on TV to unmute</span>
+      </button>
+
+      {/* TV Transient OVERLAY HUD */}
+      {session && hasActiveMedia && (
+        <OverlayHud
+          session={session}
+          overlay={overlay}
+          visible={
+            overlayVisible ||
+            session.playback.status === 'PAUSED' ||
+            session.playback.status === 'LOADING' ||
+            session.playback.status === 'ERROR'
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;

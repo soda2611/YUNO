@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "YUNO — TV Mode for YouTube",
+  "version": "0.1.0",
+  "description": "Transforms YouTube into a clean, mobile-controlled YUNO TV experience. Made with care by Hanova.",
+  "permissions": ["tabs", "storage", "alarms"],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "http://127.0.0.1:7420/*",
+    "http://localhost:7420/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "YUNO TV Mode"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "css": ["cinema.css"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://127.0.0.1:7420/screen/*",
+        "http://localhost:7420/screen/*"
+      ],
+      "js": ["screen_bridge.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

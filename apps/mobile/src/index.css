@@ -1,0 +1,262 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: #0a0a0c;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input[type='range'].yuno-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range'].yuno-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  width: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #ff0033;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+}
+
+input[type='range'].yuno-slider::-moz-range-thumb {
+  height: 16px;
+  width: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #ff0033;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+}
+
+.no-scrollbar::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar,
+* {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes yunoFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes yunoSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes yunoScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes yunoHeartPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.26); }
+  100% { transform: scale(1); }
+}
+@keyframes yunoTabRight {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes yunoTabLeft {
+  from { opacity: 0; transform: translateX(-18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes yunoShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes yunoGlowBreathe {
+  0%, 100% { opacity: 0.24; transform: scale(0.98); }
+  50% { opacity: 0.38; transform: scale(1.03); }
+}
+
+@keyframes yunoEq1 {
+  0%, 100% { height: 4px; }
+  50% { height: 12px; }
+}
+@keyframes yunoEq2 {
+  0%, 100% { height: 11px; }
+  50% { height: 4px; }
+}
+@keyframes yunoEq3 {
+  0%, 100% { height: 6px; }
+  50% { height: 13px; }
+}
+
+.yuno-fade-in {
+  animation: yunoFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.yuno-slide-up {
+  animation: yunoSlideUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.yuno-stagger {
+  animation: yunoSlideUp 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.yuno-scale-in {
+  animation: yunoScaleIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.yuno-heart-pop {
+  animation: yunoHeartPop 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.yuno-press {
+  transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.yuno-press:active {
+  transform: scale(0.95);
+}
+
+.yuno-tab-right {
+  animation: yunoTabRight 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.yuno-tab-left {
+  animation: yunoTabLeft 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.yuno-shimmer {
+  background: linear-gradient(90deg, #1e1e24 25%, #2a2a33 50%, #1e1e24 75%);
+  background-size: 200% 100%;
+  animation: yunoShimmer 1.35s ease-in-out infinite;
+}
+
+.yuno-glow-breathe {
+  animation: yunoGlowBreathe 3.2s ease-in-out infinite;
+}
+
+.yuno-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+}
+.yuno-eq span {
+  width: 2.5px;
+  border-radius: 9999px;
+  background: #ff0033;
+}
+.yuno-eq span:nth-child(1) { animation: yunoEq1 680ms ease-in-out infinite; }
+.yuno-eq span:nth-child(2) { animation: yunoEq2 560ms ease-in-out infinite; }
+.yuno-eq span:nth-child(3) { animation: yunoEq3 740ms ease-in-out infinite; }
+
+/* Symmetric IN / OUT transitions */
+.yuno-backdrop {
+  opacity: 0;
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.yuno-backdrop[data-open='true'] {
+  opacity: 1;
+}
+
+.yuno-sheet {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.yuno-sheet[data-open='true'] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.yuno-player-sheet {
+  opacity: 0;
+  transition: opacity 280ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.yuno-player-sheet[data-open='true'] {
+  opacity: 1;
+}
+
+.yuno-player-controls {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 280ms cubic-bezier(0.32, 0.72, 0, 1),
+    transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.yuno-player-controls[data-open='true'] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.yuno-modal {
+  opacity: 0;
+  transform: scale(0.94) translateY(8px);
+  transition:
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.yuno-modal[data-open='true'] {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+.yuno-pop {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 210ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 210ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.yuno-pop[data-open='true'] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yuno-fade-in,
+  .yuno-slide-up,
+  .yuno-stagger,
+  .yuno-scale-in,
+  .yuno-heart-pop,
+  .yuno-tab-right,
+  .yuno-tab-left,
+  .yuno-shimmer,
+  .yuno-glow-breathe,
+  .yuno-eq span {
+    animation: none;
+  }
+  .yuno-backdrop,
+  .yuno-sheet,
+  .yuno-player-sheet,
+  .yuno-player-controls,
+  .yuno-modal,
+  .yuno-pop {
+    transition: none;
+  }
+}

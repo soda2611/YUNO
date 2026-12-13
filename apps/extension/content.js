@@ -1,0 +1,1249 @@
+(() => {
+  let active = false;
+  let currentVideoId = null;
+  let latestSession = null;
+  let latestQrSvg = '';
+  let pendingLoad = null;
+  let boundVideo = null;
+  let telemetryTimer = null;
+  let clockTimer = null;
+  let overlayTimer = null;
+  let adObserver = null;
+  let domObserver = null;
+  let overlayVisible = false;
+  let overlayCustomMessage = null;
+  let unmuteRequired = false;
+  let desiredPlaybackRate = 1;
+  let desiredCaptions = false;
+  let desiredAutoplay = true;
+  let hudRefs = null;
+  let idleRefs = null;
+  let autonavFallbackTimer = null;
+  let lastSyncedAutoplayId = null;
+  let homeFeedTimer = null;
+  let lastHomeFeedSig = '';
+
+  function isWatchPage() {
+    const p = window.location.pathname;
+    return p === '/watch' || /^\/(live|shorts)\/[A-Za-z0-9_-]{11}/.test(p);
+  }
+
+  function getVideoIdFromUrl() {
+    try {
+      const url = new URL(window.location.href);
+      const v = url.searchParams.get('v');
+      if (v) return v;
+      const match = /^\/(?:live|shorts)\/([A-Za-z0-9_-]{11})/.exec(url.pathname);
+      return match ? match[1] : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function formatTime(sec) {
+    if (sec === null || sec === undefined || !Number.isFinite(sec)) return '--:--';
+    const total = Math.max(0, Math.floor(sec));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    if (h > 0) {
+      return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
+  function formatClock() {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function sendPlayerEvent(eventType, payload) {
+    if (!active) return;
+    chrome.runtime.sendMessage({
+      type: 'yuno.player_event',
+      eventType,
+      payload,
+    });
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+    } else {
+      void document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }
+
+  function isLiveStream(video) {
+    if (latestSession?.playback?.currentItem?.track?.isLive) return true;
+    if (video && video.readyState > 0 && !Number.isFinite(video.duration)) {
+      return true;
+    }
+    const badge = document.querySelector('.ytp-live-badge');
+    return Boolean(badge && !badge.hidden && badge.offsetParent !== null);
+  }
+
+  function getReportedDuration(video) {
+    if (!video || isLiveStream(video)) return null;
+    return Number.isFinite(video.duration) && video.duration > 0
+      ? video.duration
+      : null;
+  }
+
+  function removeIdleCanvas() {
+    document.documentElement.classList.remove('yuno-tv-idle');
+    if (idleRefs?.host) {
+      const oldHost = idleRefs.host;
+      const wrap = oldHost.shadowRoot?.querySelector('.wrap');
+      idleRefs = null;
+      if (wrap) {
+        wrap.style.opacity = '0';
+        wrap.style.transform = 'scale(0.985)';
+        window.setTimeout(() => {
+          oldHost.remove();
+        }, 220);
+      } else {
+        oldHost.remove();
+      }
+    }
+  }
+
+  function ensureIdleCanvas() {
+    if (idleRefs) return idleRefs;
+    const host = document.createElement('div');
+    host.id = 'yuno-tv-idle-host';
+    host.style.cssText = 'position:fixed;inset:0;z-index:2147483646;';
+    const shadow = host.attachShadow({ mode: 'open' });
+
+    shadow.innerHTML = `
+      <style>
+        * { box-sizing: border-box; }
+        @keyframes yunoFadeIn {
+          from { opacity: 0; transform: translateY(8px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .wrap {
+          position: fixed;
+          inset: 0;
+          background: #0A0A0C;
+          color: #FFFFFF;
+          font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 48px 80px;
+          overflow: hidden;
+          transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+          animation: yunoFadeIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .glow {
+          position: absolute;
+          left: -160px;
+          top: -160px;
+          width: 560px;
+          height: 560px;
+          border-radius: 9999px;
+          background: radial-gradient(circle, rgba(255, 0, 51, 0.22) 0%, transparent 70%);
+          filter: blur(90px);
+          pointer-events: none;
+        }
+        .top-actions {
+          position: fixed;
+          top: 32px;
+          right: 48px;
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          z-index: 2;
+        }
+        .clock {
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 20px;
+          color: #A1A1AA;
+          margin-right: 4px;
+        }
+        .btn {
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          background: #141418;
+          color: #E4E4E7;
+          border-radius: 9999px;
+          padding: 9px 16px;
+          font-size: 13px;
+          font-weight: 500;
+          cursor: pointer;
+        }
+        .btn:hover { border-color: rgba(255, 0, 51, 0.55); color: #fff; }
+        .left { position: relative; z-index: 1; max-width: 560px; }
+        .brand-row {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          font-size: 13px;
+          letter-spacing: 0.22em;
+          text-transform: uppercase;
+          color: #A1A1AA;
+        }
+        .dot {
+          width: 11px;
+          height: 11px;
+          border-radius: 9999px;
+          background: #FF0033;
+          box-shadow: 0 0 12px rgba(255, 0, 51, 0.8);
+        }
+        h1 { margin: 18px 0 0; font-size: 68px; font-weight: 700; letter-spacing: -0.02em; }
+        .tag { margin: 10px 0 0; font-size: 24px; color: #D4D4D8; }
+        .status-pill {
+          margin-top: 36px;
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          padding: 10px 18px;
+          border-radius: 9999px;
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          background: #141418;
+          font-size: 15px;
+          color: #E4E4E7;
+        }
+        .green-dot { width: 9px; height: 9px; border-radius: 9999px; background: #34D399; }
+        .card {
+          position: relative;
+          z-index: 1;
+          background: #141418;
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: 26px;
+          padding: 28px;
+          text-align: center;
+          width: 280px;
+          flex-shrink: 0;
+        }
+        .qr-box {
+          width: 210px;
+          height: 210px;
+          margin: 0 auto;
+          background: #fff;
+          border-radius: 16px;
+          padding: 10px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .qr-box svg { width: 100%; height: 100%; display: block; }
+        .card-label {
+          margin-top: 18px;
+          font-size: 11px;
+          letter-spacing: 0.2em;
+          text-transform: uppercase;
+          color: #A1A1AA;
+        }
+        .code {
+          margin-top: 6px;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 38px;
+          font-weight: 700;
+          letter-spacing: 0.2em;
+        }
+        .lan {
+          margin-top: 12px;
+          display: inline-block;
+          padding: 6px 14px;
+          border-radius: 9999px;
+          background: #1E1E24;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 12px;
+          color: #D4D4D8;
+        }
+      </style>
+      <div class="wrap">
+        <div class="glow"></div>
+        <div class="top-actions">
+          <span class="clock" id="idleClock">${formatClock()}</span>
+        </div>
+
+        <div class="left">
+          <div class="brand-row">
+            <span class="dot"></span>
+            <span id="deviceName">YUNO UI</span>
+          </div>
+          <h1 style="display:flex;align-items:center;gap:18px;">
+            <svg viewBox="0 0 28 20" style="width:56px;height:40px;flex-shrink:0;" aria-hidden="true">
+              <rect width="28" height="20" rx="5.5" fill="#FF0033"></rect>
+              <polygon points="11.5,5.5 11.5,14.5 19,10" fill="#FFFFFF"></polygon>
+            </svg>
+            <span>YouTube</span>
+          </h1>
+          <p class="tag">YUNO UI · Entertainment, in sync.</p>
+          <div class="status-pill">
+            <span class="green-dot"></span>
+            <span id="idleStatus">Ready — scan QR or pick a video on your phone</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="qr-box" id="qrBox"></div>
+          <div class="card-label">Scan or enter code</div>
+          <div class="code" id="idleCode">--- ---</div>
+          <div class="lan" id="idleLan">127.0.0.1:7420</div>
+        </div>
+      </div>
+    `;
+
+    document.documentElement.appendChild(host);
+
+    idleRefs = {
+      host,
+      deviceName: shadow.getElementById('deviceName'),
+      idleClock: shadow.getElementById('idleClock'),
+      idleStatus: shadow.getElementById('idleStatus'),
+      idleCode: shadow.getElementById('idleCode'),
+      idleLan: shadow.getElementById('idleLan'),
+      qrBox: shadow.getElementById('qrBox'),
+    };
+    return idleRefs;
+  }
+
+  function renderIdleCanvas() {
+    if (!active || isWatchPage()) return;
+    const refs = ensureIdleCanvas();
+    refs.idleClock.textContent = formatClock();
+    if (latestSession?.deviceName) {
+      refs.deviceName.textContent = latestSession.deviceName;
+    }
+    const code = latestSession?.pairing?.code;
+    if (code) {
+      refs.idleCode.textContent = `${code.slice(0, 3)} ${code.slice(3)}`;
+    }
+    if (latestSession?.pairing?.lanUrl) {
+      refs.idleLan.textContent = latestSession.pairing.lanUrl.replace('http://', '');
+    }
+    if (latestQrSvg && !refs.qrBox.innerHTML) {
+      refs.qrBox.innerHTML = latestQrSvg;
+    }
+    const online =
+      latestSession?.connectedDevices?.filter((d) => d.connected).length ?? 0;
+    refs.idleStatus.textContent =
+      online > 0
+        ? `${online} controller${online > 1 ? 's' : ''} connected — pick a video on your phone`
+        : 'Ready — scan QR or pick a video on your phone';
+  }
+
+  function removeHud() {
+    if (hudRefs?.host) {
+      hudRefs.host.remove();
+      hudRefs = null;
+    }
+  }
+
+  function ensureHud() {
+    if (hudRefs) return hudRefs;
+    const host = document.createElement('div');
+    host.id = 'yuno-tv-hud-host';
+    host.style.cssText =
+      'position:fixed;inset:0;z-index:2147483647;pointer-events:none;';
+    const shadow = host.attachShadow({ mode: 'open' });
+
+    shadow.innerHTML = `
+      <style>
+        * { box-sizing: border-box; }
+        .hud {
+          position: fixed;
+          inset: 0;
+          display: flex;
+          flex-direction: column;
+          justify-content: flex-end;
+          font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+          color: #fff;
+          opacity: 0;
+          transform: translateY(10px);
+          transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+          pointer-events: none;
+        }
+        .hud.visible { opacity: 1; transform: translateY(0); }
+        .unmute-btn {
+          position: fixed;
+          top: 28px;
+          left: 50%;
+          transform: translate(-50%, -6px);
+          background: rgba(20, 20, 24, 0.94);
+          border: 1px solid rgba(255, 0, 51, 0.65);
+          color: #fff;
+          border-radius: 9999px;
+          padding: 10px 20px;
+          font-size: 14px;
+          font-weight: 500;
+          cursor: pointer;
+          pointer-events: none;
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+          display: block;
+          opacity: 0;
+          transition: opacity 220ms ease, transform 220ms ease;
+          z-index: 4;
+        }
+        .unmute-btn.show {
+          opacity: 1;
+          pointer-events: auto;
+          transform: translate(-50%, 0);
+        }
+        .vol-pill {
+          position: fixed;
+          top: 32px;
+          right: 44px;
+          background: rgba(20, 20, 24, 0.94);
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          border-radius: 16px;
+          padding: 10px 16px;
+          display: flex;
+          opacity: 0;
+          pointer-events: none;
+          transform: translateY(-6px) scale(0.96);
+          transition: opacity 200ms ease, transform 200ms ease;
+          align-items: center;
+          gap: 12px;
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+        }
+        .vol-pill.show {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+        .vol-track {
+          width: 110px;
+          height: 6px;
+          border-radius: 9999px;
+          background: rgba(255, 255, 255, 0.15);
+          overflow: hidden;
+        }
+        .vol-fill { height: 100%; background: #FF0033; border-radius: 9999px; transition: width 150ms ease; }
+        .bar {
+          background: linear-gradient(to top, rgba(0,0,0,0.94) 0%, rgba(0,0,0,0.62) 60%, transparent 100%);
+          padding: 88px 52px 36px;
+        }
+        .row {
+          display: flex;
+          align-items: flex-end;
+          justify-content: space-between;
+          gap: 24px;
+        }
+        .status {
+          font-size: 12px;
+          font-weight: 700;
+          letter-spacing: 0.18em;
+          text-transform: uppercase;
+          color: #FF2A4B;
+        }
+        .title {
+          margin: 6px 0 0;
+          font-size: 28px;
+          font-weight: 600;
+          line-height: 1.2;
+          max-width: 72vw;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .channel { margin: 4px 0 0; font-size: 16px; color: #D4D4D8; }
+        .upnext {
+          background: rgba(20, 20, 24, 0.9);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: 14px;
+          padding: 10px 16px;
+          max-width: 280px;
+        }
+        .upnext-label {
+          font-size: 10px;
+          letter-spacing: 0.16em;
+          text-transform: uppercase;
+          color: #A1A1AA;
+        }
+        .upnext-title {
+          margin-top: 3px;
+          font-size: 13px;
+          font-weight: 500;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .progress-wrap {
+          margin-top: 16px;
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 14px;
+          color: #E4E4E7;
+        }
+        .track {
+          position: relative;
+          flex: 1;
+          height: 6px;
+          border-radius: 9999px;
+          background: rgba(255, 255, 255, 0.22);
+        }
+        .fill {
+          position: relative;
+          height: 100%;
+          border-radius: 9999px;
+          background: #FF0033;
+          transition: width 260ms linear;
+        }
+        .dot-head {
+          position: absolute;
+          right: -5px;
+          top: 50%;
+          transform: translateY(-50%);
+          width: 11px;
+          height: 11px;
+          border-radius: 9999px;
+          background: #fff;
+        }
+      </style>
+
+      <button class="unmute-btn" id="unmuteBtn">Audio muted by browser — click anywhere on TV to unmute</button>
+
+      <div class="hud" id="hud">
+        <div class="vol-pill" id="volPill">
+          <span style="font-size:13px;font-weight:600;color:#FF2A4B">VOL</span>
+          <div class="vol-track"><div class="vol-fill" id="volFill" style="width:80%"></div></div>
+          <span id="volText" style="font-family:monospace;font-size:14px">80%</span>
+        </div>
+
+        <div class="bar">
+          <div id="customMsgPill" style="display:none;margin-bottom:10px;width:fit-content;padding:6px 14px;border-radius:9999px;background:rgba(20,20,24,0.92);border:1px solid rgba(255,255,255,0.12);font-size:13px;font-weight:500;color:#E4E4E7"></div>
+          <div class="row">
+            <div>
+              <div class="status" id="statusLabel">Now Playing</div>
+              <h2 class="title" id="trackTitle">Loading…</h2>
+              <p class="channel" id="trackChannel"></p>
+            </div>
+            <div class="upnext" id="upNextBox" style="display:none">
+              <div class="upnext-label">Up Next</div>
+              <div class="upnext-title" id="upNextTitle"></div>
+            </div>
+          </div>
+
+          <div class="progress-wrap">
+            <span id="posText">0:00</span>
+            <div class="track"><div class="fill" id="progressFill" style="width:0%"><span class="dot-head"></span></div></div>
+            <span id="durText">--:--</span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.documentElement.appendChild(host);
+    const unmuteBtn = shadow.getElementById('unmuteBtn');
+    unmuteBtn.addEventListener('click', () => {
+      if (boundVideo && latestSession) {
+        boundVideo.muted = false;
+        boundVideo.volume = Math.max(
+          0,
+          Math.min(1, (latestSession.playback?.volume ?? 80) / 100),
+        );
+      }
+      unmuteRequired = false;
+      unmuteBtn.classList.remove('show');
+    });
+
+    hudRefs = {
+      host,
+      hud: shadow.getElementById('hud'),
+      unmuteBtn,
+      customMsgPill: shadow.getElementById('customMsgPill'),
+      volPill: shadow.getElementById('volPill'),
+      volFill: shadow.getElementById('volFill'),
+      volText: shadow.getElementById('volText'),
+      statusLabel: shadow.getElementById('statusLabel'),
+      trackTitle: shadow.getElementById('trackTitle'),
+      trackChannel: shadow.getElementById('trackChannel'),
+      upNextBox: shadow.getElementById('upNextBox'),
+      upNextTitle: shadow.getElementById('upNextTitle'),
+      posText: shadow.getElementById('posText'),
+      durText: shadow.getElementById('durText'),
+      progressFill: shadow.getElementById('progressFill'),
+    };
+    return hudRefs;
+  }
+
+  function renderHud(reason) {
+    if (!active || !isWatchPage()) return;
+    const refs = ensureHud();
+
+    const pb = latestSession?.playback;
+    const track = pb?.currentItem?.track;
+    const status = pb?.status || 'PLAYING';
+    const pos = boundVideo ? boundVideo.currentTime : pb?.positionSec || 0;
+    const live = isLiveStream(boundVideo);
+    const dur = live
+      ? null
+      : boundVideo && Number.isFinite(boundVideo.duration) && boundVideo.duration > 0
+        ? boundVideo.duration
+        : pb?.durationSec ?? track?.durationSec ?? null;
+
+    refs.statusLabel.textContent =
+      status === 'PAUSED'
+        ? 'Paused'
+        : status === 'BUFFERING' || status === 'LOADING'
+          ? 'Loading'
+          : status === 'AD_BREAK'
+            ? 'Ad Playing'
+            : live
+              ? '● LIVE'
+              : 'Now Playing';
+
+    if (track) {
+      refs.trackTitle.textContent = track.title;
+      refs.trackChannel.textContent = track.channelTitle;
+    }
+
+    const next = latestSession?.queue?.[0]?.track;
+    if (next) {
+      refs.upNextBox.style.display = 'block';
+      refs.upNextTitle.textContent = next.title;
+    } else {
+      refs.upNextBox.style.display = 'none';
+    }
+
+    const pct = live
+      ? 100
+      : dur && dur > 0
+        ? Math.min(100, Math.max(0, (pos / dur) * 100))
+        : 0;
+    refs.posText.textContent = formatTime(pos);
+    refs.durText.textContent = live ? 'LIVE' : formatTime(dur);
+    refs.progressFill.style.width = `${pct}%`;
+
+    const vol = pb?.muted ? 0 : pb?.volume ?? 80;
+    refs.volFill.style.width = `${vol}%`;
+    refs.volText.textContent = `${vol}%`;
+    refs.volPill.classList.toggle('show', reason === 'volume');
+    refs.unmuteBtn.classList.toggle('show', unmuteRequired);
+    if (overlayCustomMessage) {
+      refs.customMsgPill.textContent = overlayCustomMessage;
+      refs.customMsgPill.style.display = 'inline-block';
+    } else {
+      refs.customMsgPill.style.display = 'none';
+    }
+
+    const shouldStayVisible = status === 'PAUSED' || status === 'LOADING';
+    refs.hud.classList.toggle('visible', overlayVisible || shouldStayVisible);
+    document.documentElement.classList.toggle(
+      'yuno-cursor-hidden',
+      active && status === 'PLAYING' && !overlayVisible && !unmuteRequired,
+    );
+  }
+
+  function showOverlay(autoHideMs, reason = 'command', message = null) {
+    if (!isWatchPage()) return;
+    if (overlayTimer) {
+      clearTimeout(overlayTimer);
+      overlayTimer = null;
+    }
+    overlayCustomMessage = message || null;
+    overlayVisible = true;
+    renderHud(reason);
+    if (autoHideMs > 0) {
+      overlayTimer = setTimeout(() => {
+        overlayVisible = false;
+        overlayCustomMessage = null;
+        overlayTimer = null;
+        renderHud();
+      }, autoHideMs);
+    }
+  }
+
+  function isAdActive() {
+    if (!isWatchPage()) return false;
+    const mp = document.getElementById('movie_player');
+    const ad = Boolean(
+      mp &&
+        (mp.classList.contains('ad-showing') ||
+          mp.classList.contains('ad-interrupting')),
+    );
+    document.documentElement.classList.toggle('yuno-ad-playing', ad);
+    return ad;
+  }
+
+  function isYouTubeAutoplayEnabled() {
+    const btn = document.querySelector('#movie_player .ytp-autonav-toggle-button');
+    return btn?.getAttribute('aria-checked') === 'true';
+  }
+
+  function syncYouTubeAutoplayPreference() {
+    const shouldBeOn =
+      desiredAutoplay && latestSession?.playback?.repeatMode !== 'one';
+    const btn = document.querySelector('#movie_player .ytp-autonav-toggle-button');
+    if (!btn || typeof btn.click !== 'function') return;
+    const isCurrentlyOn = btn.getAttribute('aria-checked') === 'true';
+    if (isCurrentlyOn !== shouldBeOn) {
+      btn.click();
+    }
+  }
+
+  function parseDurationLabel(text) {
+    if (!text) return null;
+    const clean = text.trim();
+    if (!/^\d{1,2}(:\d{2}){1,2}$/.test(clean)) return null;
+    return clean
+      .split(':')
+      .map((n) => Number(n))
+      .reduce((acc, v) => acc * 60 + v, 0);
+  }
+
+  function extractAndSyncHomeFeed() {
+    if (!active || isWatchPage()) return;
+    const path = window.location.pathname;
+    if (path !== '/' && path !== '/feed/subscriptions') return;
+
+    const cards = document.querySelectorAll('ytd-rich-item-renderer');
+    if (!cards.length) return;
+
+    const seen = new Set();
+    const tracks = [];
+
+    for (const card of cards) {
+      if (tracks.length >= 24) break;
+      const link = card.querySelector('a[href*="/watch?v="]');
+      if (!link) continue;
+
+      let videoId = null;
+      try {
+        videoId = new URL(link.href, window.location.origin).searchParams.get('v');
+      } catch {
+        continue;
+      }
+      if (!videoId || !/^[A-Za-z0-9_-]{11}$/.test(videoId) || seen.has(videoId)) {
+        continue;
+      }
+      seen.add(videoId);
+
+      const titleEl = card.querySelector(
+        '#video-title, #video-title-link, .yt-lockup-metadata-view-model__title, h3 a',
+      );
+      const title =
+        titleEl?.textContent?.trim() ||
+        link.getAttribute('title')?.trim() ||
+        'YouTube Video';
+
+      const chEl = card.querySelector(
+        'ytd-channel-name a, #channel-name a, .yt-content-metadata-view-model__metadata-row a',
+      );
+      const channelTitle = chEl?.textContent?.trim() || 'YouTube';
+      let channelId;
+      const chHref = chEl?.getAttribute('href') || '';
+      const chMatch = /\/channel\/(UC[A-Za-z0-9_-]+)/.exec(chHref);
+      if (chMatch) channelId = chMatch[1];
+
+      const img = card.querySelector('img');
+      const thumbSrc = img?.getAttribute('src') || '';
+      const thumbnailUrl = thumbSrc.startsWith('http')
+        ? thumbSrc
+        : `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+
+      const badgeText =
+        card
+          .querySelector(
+            'ytd-thumbnail-overlay-time-status-renderer #text, .badge-shape-wiz__text, .yt-badge-shape__text',
+          )
+          ?.textContent?.trim() || '';
+      const isLive = /^(LIVE|TRỰC TIẾP)$/i.test(badgeText);
+      const durationSec = isLive ? null : parseDurationLabel(badgeText);
+
+      tracks.push({
+        videoId,
+        source: 'youtube',
+        title,
+        channelTitle,
+        ...(channelId ? { channelId } : {}),
+        thumbnailUrl,
+        durationSec,
+        isLive,
+        embeddable: true,
+      });
+    }
+
+    if (tracks.length === 0) return;
+    const sig = tracks.map((t) => t.videoId).join(',');
+    if (sig === lastHomeFeedSig) return;
+    lastHomeFeedSig = sig;
+
+    chrome.runtime.sendMessage({
+      type: 'yuno.tv_home_feed',
+      tracks,
+    });
+  }
+
+  function scheduleHomeFeedSync(delayMs = 900) {
+    if (!active || isWatchPage()) return;
+    if (homeFeedTimer) clearTimeout(homeFeedTimer);
+    homeFeedTimer = setTimeout(() => {
+      homeFeedTimer = null;
+      extractAndSyncHomeFeed();
+    }, delayMs);
+  }
+
+  function syncExternalAutoplayTrack(video) {
+    if (!active || !isWatchPage() || pendingLoad || isAdActive()) return;
+    const urlVid = getVideoIdFromUrl();
+    const sessionVid = latestSession?.playback?.currentItem?.track?.videoId || null;
+    if (!urlVid || !sessionVid || urlVid === sessionVid || lastSyncedAutoplayId === urlVid) {
+      return;
+    }
+
+    lastSyncedAutoplayId = urlVid;
+    currentVideoId = urlVid;
+    const titleEl = document.querySelector(
+      'h1.ytd-watch-metadata yt-formatted-string, #title h1 yt-formatted-string',
+    );
+    const channelEl = document.querySelector(
+      '#owner #channel-name a, ytd-channel-name a',
+    );
+    const rawTitle =
+      titleEl?.textContent?.trim() ||
+      document.title.replace(/\s*-\s*YouTube$/, '').trim() ||
+      'YouTube Video';
+    const channelTitle = channelEl?.textContent?.trim() || 'YouTube';
+
+    chrome.runtime.sendMessage({
+      type: 'yuno.tv_command',
+      commandType: 'cmd.play_now',
+      payload: {
+        track: {
+          videoId: urlVid,
+          title: rawTitle,
+          channelTitle,
+          thumbnailUrl: `https://i.ytimg.com/vi/${urlVid}/hqdefault.jpg`,
+          durationSec: getReportedDuration(video),
+          isLive: isLiveStream(video),
+          source: 'youtube',
+        },
+      },
+    });
+  }
+
+  function getReportedVideoId() {
+    if (isAdActive()) return '__ad__';
+    return getVideoIdFromUrl() || currentVideoId;
+  }
+
+  function attemptPlayVideo(video, shouldMute) {
+    video.muted = Boolean(shouldMute);
+    const p = video.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        if (!shouldMute) {
+          video.muted = true;
+          unmuteRequired = true;
+          void video.play().catch(() => {});
+          renderHud();
+        }
+      });
+    }
+  }
+
+  function applyCaptionsState(enabled) {
+    const btn = document.querySelector('#movie_player .ytp-subtitles-button');
+    if (!btn) return;
+    const isPressed = btn.getAttribute('aria-pressed') === 'true';
+    if (isPressed !== Boolean(enabled)) {
+      btn.click();
+    }
+  }
+
+  function applyPendingLoad(video) {
+    if (!pendingLoad) return;
+    const urlVid = getVideoIdFromUrl();
+    if (urlVid && urlVid !== pendingLoad.videoId) return;
+
+    const req = pendingLoad;
+    pendingLoad = null;
+    const alreadyPlayingSame =
+      currentVideoId === req.videoId &&
+      !video.paused &&
+      req.startSec === 0 &&
+      (video.currentTime || 0) > 0.5;
+    currentVideoId = req.videoId;
+    unmuteRequired = false;
+
+    video.volume = Math.max(0, Math.min(1, req.volume / 100));
+    video.playbackRate = desiredPlaybackRate;
+    if (!alreadyPlayingSame) {
+      if (req.startSec > 0) {
+        video.currentTime = req.startSec;
+      }
+      if (req.autoplay) {
+        video.autoplay = true;
+        attemptPlayVideo(video, req.muted);
+        window.setTimeout(() => {
+          if (active && isWatchPage() && video.paused && !video.ended) {
+            attemptPlayVideo(video, video.muted || req.muted);
+          }
+        }, 450);
+      } else {
+        video.muted = Boolean(req.muted);
+        video.pause();
+      }
+    } else {
+      video.muted = Boolean(req.muted);
+    }
+    applyCaptionsState(desiredCaptions);
+    showOverlay(3500, 'command');
+  }
+
+  function bindVideoElement() {
+    if (!isWatchPage()) return;
+    syncYouTubeAutoplayPreference();
+    const video = document.querySelector('#movie_player video.html5-main-video');
+    if (!video || video === boundVideo) return;
+    boundVideo = video;
+
+    video.addEventListener('playing', () => {
+      if (!active || !isWatchPage()) return;
+      if (autonavFallbackTimer) {
+        clearTimeout(autonavFallbackTimer);
+        autonavFallbackTimer = null;
+      }
+      if (!isAdActive() && currentVideoId === null) {
+        currentVideoId = getVideoIdFromUrl();
+      }
+      syncExternalAutoplayTrack(video);
+      sendPlayerEvent('screen.player_state', {
+        ytState: 1,
+        videoId: getReportedVideoId(),
+        positionSec: Math.max(0, video.currentTime || 0),
+        durationSec: getReportedDuration(video),
+      });
+      renderHud();
+    });
+
+    video.addEventListener('pause', () => {
+      if (!active || !isWatchPage() || video.ended) return;
+      sendPlayerEvent('screen.player_state', {
+        ytState: 2,
+        videoId: getReportedVideoId(),
+        positionSec: Math.max(0, video.currentTime || 0),
+        durationSec: getReportedDuration(video),
+      });
+      renderHud();
+    });
+
+    video.addEventListener('waiting', () => {
+      if (!active || !isWatchPage()) return;
+      sendPlayerEvent('screen.player_state', {
+        ytState: 3,
+        videoId: getReportedVideoId(),
+        positionSec: Math.max(0, video.currentTime || 0),
+        durationSec: getReportedDuration(video),
+      });
+    });
+
+    video.addEventListener('ended', () => {
+      if (!active || !isWatchPage()) return;
+      if (autonavFallbackTimer) {
+        clearTimeout(autonavFallbackTimer);
+        autonavFallbackTimer = null;
+      }
+      const shouldAutoplay =
+        desiredAutoplay && latestSession?.playback?.repeatMode !== 'one';
+
+      if (shouldAutoplay && isYouTubeAutoplayEnabled()) {
+        showOverlay(4500, 'command', 'YouTube Autoplay — Next up');
+        autonavFallbackTimer = setTimeout(() => {
+          autonavFallbackTimer = null;
+          if (!active || !isWatchPage()) return;
+          sendPlayerEvent('screen.player_state', {
+            ytState: 0,
+            videoId: getReportedVideoId(),
+            positionSec: Math.max(0, video.currentTime || 0),
+            durationSec: getReportedDuration(video),
+          });
+        }, 12000);
+        return;
+      }
+
+      sendPlayerEvent('screen.player_state', {
+        ytState: 0,
+        videoId: getReportedVideoId(),
+        positionSec: Math.max(0, video.currentTime || 0),
+        durationSec: getReportedDuration(video),
+      });
+    });
+
+    const mp = document.getElementById('movie_player');
+    if (mp && !adObserver) {
+      adObserver = new MutationObserver(() => {
+        if (!active || !isWatchPage()) return;
+        isAdActive();
+      });
+      adObserver.observe(mp, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    if (pendingLoad) {
+      applyPendingLoad(video);
+    } else if (!video.paused) {
+      sendPlayerEvent('screen.player_state', {
+        ytState: 1,
+        videoId: getReportedVideoId(),
+        positionSec: Math.max(0, video.currentTime || 0),
+        durationSec: getReportedDuration(video),
+      });
+    }
+  }
+
+  function activate(helloResp) {
+    active = true;
+    latestSession = helloResp.session || latestSession;
+    latestQrSvg = helloResp.qrSvg || latestQrSvg;
+    pendingLoad = helloResp.pendingLoad || pendingLoad;
+
+    if (!clockTimer) {
+      clockTimer = setInterval(() => {
+        if (!active) return;
+        if (!isWatchPage() && idleRefs?.idleClock) {
+          idleRefs.idleClock.textContent = formatClock();
+        }
+      }, 15_000);
+    }
+
+    if (isWatchPage()) {
+      removeIdleCanvas();
+      document.documentElement.classList.add('yuno-tv-active');
+      currentVideoId = pendingLoad?.videoId || getVideoIdFromUrl();
+      ensureHud();
+      bindVideoElement();
+
+      if (!domObserver) {
+        domObserver = new MutationObserver(() => {
+          if (!active) return;
+          if (isWatchPage()) {
+            bindVideoElement();
+          } else {
+            scheduleHomeFeedSync(1000);
+          }
+        });
+        domObserver.observe(document.documentElement, {
+          childList: true,
+          subtree: true,
+        });
+      }
+
+      if (!telemetryTimer) {
+        telemetryTimer = setInterval(() => {
+          if (!active || !isWatchPage() || !boundVideo || boundVideo.paused || isAdActive()) {
+            return;
+          }
+          sendPlayerEvent('screen.telemetry', {
+            videoId: getReportedVideoId(),
+            positionSec: Math.max(0, boundVideo.currentTime || 0),
+            durationSec: getReportedDuration(boundVideo),
+            volume: Math.round((boundVideo.volume ?? 0.8) * 100),
+            muted: Boolean(boundVideo.muted),
+          });
+          if (overlayVisible) renderHud();
+        }, 1000);
+      }
+
+      showOverlay(3500, 'command');
+    } else {
+      document.documentElement.classList.remove(
+        'yuno-tv-active',
+        'yuno-ad-playing',
+        'yuno-cursor-hidden',
+      );
+      removeHud();
+      document.documentElement.classList.add('yuno-tv-idle');
+      renderIdleCanvas();
+      if (!domObserver) {
+        domObserver = new MutationObserver(() => {
+          if (!active) return;
+          if (isWatchPage()) {
+            bindVideoElement();
+          } else {
+            scheduleHomeFeedSync(1000);
+          }
+        });
+        domObserver.observe(document.documentElement, {
+          childList: true,
+          subtree: true,
+        });
+      }
+      scheduleHomeFeedSync(600);
+    }
+  }
+
+  function deactivate() {
+    active = false;
+    pendingLoad = null;
+    overlayVisible = false;
+    unmuteRequired = false;
+    document.documentElement.classList.remove(
+      'yuno-tv-active',
+      'yuno-tv-idle',
+      'yuno-ad-playing',
+      'yuno-cursor-hidden',
+      'yuno-aspect-cover',
+    );
+    if (telemetryTimer) {
+      clearInterval(telemetryTimer);
+      telemetryTimer = null;
+    }
+    if (autonavFallbackTimer) {
+      clearTimeout(autonavFallbackTimer);
+      autonavFallbackTimer = null;
+    }
+    if (homeFeedTimer) {
+      clearTimeout(homeFeedTimer);
+      homeFeedTimer = null;
+    }
+    if (clockTimer) {
+      clearInterval(clockTimer);
+      clockTimer = null;
+    }
+    removeHud();
+    removeIdleCanvas();
+  }
+
+  function handleDirective(msg) {
+    if (!active) return;
+    switch (msg.type) {
+      case 'screen.state_sync':
+        latestSession = msg.payload.state;
+        if (latestSession?.playback) {
+          desiredPlaybackRate = latestSession.playback.playbackRate ?? 1;
+          desiredCaptions = Boolean(latestSession.playback.captionsEnabled);
+          desiredAutoplay = latestSession.playback.autoplayEnabled !== false;
+          document.documentElement.classList.toggle(
+            'yuno-aspect-cover',
+            latestSession.playback.aspectMode === 'cover',
+          );
+          if (boundVideo && Math.abs(boundVideo.playbackRate - desiredPlaybackRate) > 0.01) {
+            boundVideo.playbackRate = desiredPlaybackRate;
+          }
+        }
+        if (isWatchPage()) {
+          syncYouTubeAutoplayPreference();
+          renderHud();
+        } else {
+          renderIdleCanvas();
+        }
+        break;
+      case 'screen.load':
+        pendingLoad = msg.payload;
+        if (boundVideo) applyPendingLoad(boundVideo);
+        break;
+      case 'screen.play':
+        if (boundVideo) attemptPlayVideo(boundVideo, boundVideo.muted);
+        showOverlay(3000, 'command');
+        break;
+      case 'screen.pause':
+        boundVideo?.pause();
+        showOverlay(0, 'command');
+        break;
+      case 'screen.seek':
+        if (boundVideo) boundVideo.currentTime = Math.max(0, msg.payload.positionSec);
+        showOverlay(3000, 'command');
+        break;
+      case 'screen.set_volume':
+        if (boundVideo) {
+          boundVideo.volume = Math.max(0, Math.min(1, msg.payload.volume / 100));
+          boundVideo.muted = Boolean(msg.payload.muted);
+          unmuteRequired = false;
+        }
+        showOverlay(2500, 'volume');
+        break;
+      case 'screen.set_playback_rate':
+        desiredPlaybackRate = msg.payload.rate;
+        if (boundVideo) {
+          boundVideo.playbackRate = desiredPlaybackRate;
+        }
+        showOverlay(2500, 'command', `Speed ${desiredPlaybackRate}×`);
+        break;
+      case 'screen.set_captions':
+        desiredCaptions = Boolean(msg.payload.enabled);
+        applyCaptionsState(desiredCaptions);
+        showOverlay(2500, 'command', desiredCaptions ? 'Subtitles On' : 'Subtitles Off');
+        break;
+      case 'screen.set_autoplay':
+        desiredAutoplay = Boolean(msg.payload.enabled);
+        syncYouTubeAutoplayPreference();
+        showOverlay(2500, 'command', desiredAutoplay ? 'Autoplay On' : 'Autoplay Off');
+        break;
+      case 'screen.set_aspect_mode':
+        document.documentElement.classList.toggle(
+          'yuno-aspect-cover',
+          msg.payload.mode === 'cover',
+        );
+        showOverlay(
+          2500,
+          'command',
+          msg.payload.mode === 'cover' ? 'Fill Screen' : 'Fit Screen',
+        );
+        break;
+      case 'screen.seek_live': {
+        const liveBtn = document.querySelector('#movie_player .ytp-live-badge');
+        if (liveBtn && typeof liveBtn.click === 'function') {
+          liveBtn.click();
+        } else if (boundVideo && boundVideo.seekable && boundVideo.seekable.length > 0) {
+          boundVideo.currentTime = boundVideo.seekable.end(
+            boundVideo.seekable.length - 1,
+          );
+          attemptPlayVideo(boundVideo, boundVideo.muted);
+        }
+        showOverlay(2500, 'command', 'Jumped to Live');
+        break;
+      }
+      case 'screen.overlay':
+        if (msg.payload.visible) {
+          showOverlay(
+            msg.payload.autoHideMs,
+            msg.payload.reason,
+            msg.payload.message || null,
+          );
+        } else {
+          overlayVisible = false;
+          overlayCustomMessage = null;
+          renderHud();
+        }
+        break;
+    }
+  }
+
+  function handshake() {
+    chrome.runtime.sendMessage({ type: 'yuno.content_hello' }, (resp) => {
+      if (chrome.runtime.lastError || !resp) return;
+      if (resp.active) {
+        activate(resp);
+      } else {
+        deactivate();
+      }
+    });
+  }
+
+  chrome.runtime.onMessage.addListener((message) => {
+    if (!message) return;
+    if (message.type === 'yuno.directive' && message.msg) {
+      handleDirective(message.msg);
+    } else if (message.type === 'yuno.deactivate') {
+      deactivate();
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (!active) return;
+    if (e.key.toLowerCase() === 'f') {
+      toggleFullscreen();
+    }
+  });
+
+  window.addEventListener('yt-navigate-finish', () => {
+    boundVideo = null;
+    lastSyncedAutoplayId = null;
+    if (autonavFallbackTimer) {
+      clearTimeout(autonavFallbackTimer);
+      autonavFallbackTimer = null;
+    }
+    if (homeFeedTimer) {
+      clearTimeout(homeFeedTimer);
+      homeFeedTimer = null;
+    }
+    handshake();
+  });
+
+  handshake();
+})();

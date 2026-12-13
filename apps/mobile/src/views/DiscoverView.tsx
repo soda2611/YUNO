@@ -1,0 +1,499 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  ClipboardPaste,
+  Heart,
+  Link2,
+  Loader2,
+  Play,
+  Search,
+  X,
+} from 'lucide-react';
+import type { LibrarySnapshot, VideoTrack } from '@yuno/protocol';
+import { TrackThumbnail } from '../components/TrackThumbnail';
+import { formatDuration, isLikelyYouTubeInput } from '../utils/format';
+
+interface DiscoverViewProps {
+  searchEnabled: boolean;
+  currentVideoId: string | null;
+  library: LibrarySnapshot;
+  localMedia: VideoTrack[];
+  isFavorite: (videoId: string) => boolean;
+  onPlayNow: (track: VideoTrack) => void;
+  onToggleFavorite: (track: VideoTrack) => void;
+  onOpenChannel: (channel: { channelId: string; title: string }) => void;
+  onSearch: (query: string) => Promise<{
+    results: VideoTrack[];
+    errorCode?: string;
+    errorMessage?: string;
+  }>;
+  onResolveUrl: (input: string) => Promise<{
+    track?: VideoTrack;
+    errorMessage?: string;
+  }>;
+  onFetchFeed: (categoryId?: string) => Promise<{
+    results: VideoTrack[];
+    errorCode?: string;
+    errorMessage?: string;
+  }>;
+}
+
+const CATEGORIES = [
+  { id: '', label: 'Home' },
+  { id: 'live', label: 'Live' },
+  { id: '10', label: 'Music' },
+  { id: '17', label: 'Sports' },
+  { id: '25', label: 'News' },
+  { id: '28', label: 'Tech' },
+];
+
+export function DiscoverView({
+  searchEnabled,
+  currentVideoId,
+  library,
+  localMedia,
+  isFavorite,
+  onPlayNow,
+  onToggleFavorite,
+  onOpenChannel,
+  onSearch,
+  onResolveUrl,
+  onFetchFeed,
+}: DiscoverViewProps) {
+  const [query, setQuery] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [feedLoading, setFeedLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [apiKeyMissing, setApiKeyMissing] = useState(!searchEnabled);
+  const [categoryId, setCategoryId] = useState('');
+  const [feedResults, setFeedResults] = useState<VideoTrack[]>([]);
+  const [resolvedTrack, setResolvedTrack] = useState<VideoTrack | null>(null);
+  const [searchResults, setSearchResults] = useState<VideoTrack[] | null>(null);
+  const lastAutoResolvedRef = useRef<string>('');
+
+  const supportsClipboardRead =
+    typeof navigator !== 'undefined' &&
+    typeof navigator.clipboard?.readText === 'function';
+
+  useEffect(() => {
+    setApiKeyMissing(!searchEnabled);
+  }, [searchEnabled]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setFeedLoading(true);
+    onFetchFeed(categoryId)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.errorMessage) {
+          setFeedResults([]);
+        } else {
+          setFeedResults(res.results);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setFeedLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [categoryId, onFetchFeed]);
+
+  const runInput = async (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return;
+    lastAutoResolvedRef.current = trimmed;
+
+    setLoading(true);
+    setError(null);
+    setResolvedTrack(null);
+
+    if (isLikelyYouTubeInput(trimmed)) {
+      const res = await onResolveUrl(trimmed);
+      setLoading(false);
+      if (res.track) {
+        setResolvedTrack(res.track);
+        setSearchResults(null);
+      } else {
+        setError(res.errorMessage || 'Could not resolve this YouTube link.');
+      }
+      return;
+    }
+
+    const res = await onSearch(trimmed);
+    setLoading(false);
+    if (res.errorCode === 'API_KEY_MISSING') {
+      setApiKeyMissing(true);
+      setError('Keyword search requires a free YOUTUBE_API_KEY in .env.');
+      return;
+    }
+    if (res.errorMessage) {
+      setError(res.errorMessage);
+      return;
+    }
+    setSearchResults(res.results);
+    if (res.results.length === 0) {
+      setError('No embeddable videos matched your search.');
+    }
+  };
+
+  const handlePasteFromClipboard = async () => {
+    if (!navigator.clipboard?.readText) return;
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) {
+        setError('Clipboard is empty.');
+        return;
+      }
+      setQuery(text);
+      await runInput(text);
+    } catch {
+      setError('Tap the search bar and paste your YouTube link.');
+    }
+  };
+
+  const handleClear = () => {
+    lastAutoResolvedRef.current = '';
+    setQuery('');
+    setResolvedTrack(null);
+    setSearchResults(null);
+    setError(null);
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void runInput(query);
+  };
+
+  const showingSearchOrLink = Boolean(resolvedTrack || searchResults !== null);
+
+  return (
+    <div className="flex flex-col gap-4 px-4 pb-6 pt-2">
+      {/* Unified Pill Search / Link Bar */}
+      <form onSubmit={handleSubmit} className="relative">
+        <div className="flex items-center gap-2 rounded-full border border-white/10 bg-[#141418] py-1.5 pl-4 pr-1.5 transition focus-within:border-[#FF0033]">
+          {isLikelyYouTubeInput(query) ? (
+            <Link2 className="h-4 w-4 shrink-0 text-[#FF0033]" />
+          ) : (
+            <Search className="h-4 w-4 shrink-0 text-zinc-400" />
+          )}
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => {
+              const val = e.target.value;
+              setQuery(val);
+              const trimmed = val.trim();
+              if (!trimmed) {
+                handleClear();
+                return;
+              }
+              if (
+                /^https?:\/\//i.test(trimmed) &&
+                isLikelyYouTubeInput(trimmed) &&
+                trimmed !== lastAutoResolvedRef.current
+              ) {
+                void runInput(trimmed);
+              }
+            }}
+            onPaste={(e) => {
+              const pasted = e.clipboardData.getData('text').trim();
+              if (isLikelyYouTubeInput(pasted) && pasted !== lastAutoResolvedRef.current) {
+                setTimeout(() => void runInput(pasted), 20);
+              }
+            }}
+            placeholder="Search YouTube or paste a link…"
+            className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-zinc-500 focus:outline-none"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={handleClear}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 hover:bg-white/5 hover:text-white"
+              aria-label="Clear input"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={!query.trim() || loading}
+            className="flex h-9 shrink-0 items-center justify-center rounded-full bg-[#FF0033] px-4 text-sm font-medium text-white transition hover:bg-[#FF2A4B] disabled:opacity-40"
+          >
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Go'}
+          </button>
+        </div>
+      </form>
+
+      {/* Optional Quick Paste Chip */}
+      {!query.trim() && supportsClipboardRead && (
+        <div className="flex items-center">
+          <button
+            type="button"
+            onClick={() => void handlePasteFromClipboard()}
+            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#141418] px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-[#FF0033]/50 hover:text-white"
+          >
+            <ClipboardPaste className="h-3.5 w-3.5 text-[#FF0033]" />
+            <span>Paste YouTube Link</span>
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <div className="yuno-fade-in rounded-2xl border border-[#FF0033]/30 bg-[#FF0033]/10 px-4 py-3 text-sm text-red-200">
+          {error}
+        </div>
+      )}
+
+      {/* Direct Resolved YouTube Link Card */}
+      {resolvedTrack && (
+        <div className="yuno-scale-in overflow-hidden rounded-3xl border border-white/10 bg-[#141418] shadow-xl">
+          <div className="relative aspect-video w-full bg-black">
+            <img
+              src={resolvedTrack.thumbnailUrl}
+              alt={resolvedTrack.title}
+              className="h-full w-full object-cover"
+            />
+            {resolvedTrack.durationSec !== null && (
+              <span className="absolute bottom-2.5 right-2.5 rounded-lg bg-black/85 px-2 py-0.5 font-mono text-xs font-medium text-white">
+                {formatDuration(resolvedTrack.durationSec)}
+              </span>
+            )}
+          </div>
+          <div className="p-4">
+            <h3 className="line-clamp-2 text-base font-semibold text-white">
+              {resolvedTrack.title}
+            </h3>
+            <p className="mt-1 text-xs text-zinc-400">
+              {resolvedTrack.channelTitle}
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={() => onPlayNow(resolvedTrack)}
+                className="yuno-press flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[#FF0033] py-3 text-sm font-medium text-white shadow-lg shadow-[#FF0033]/20 hover:bg-[#FF2A4B]"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                <span>Play on TV</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Search Results */}
+      {searchResults && searchResults.length > 0 && (
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+              Search Results
+            </span>
+            <button
+              type="button"
+              onClick={handleClear}
+              className="yuno-press text-xs font-medium text-zinc-400 hover:text-white"
+            >
+              Back to Home
+            </button>
+          </div>
+          {searchResults.map((track, idx) => (
+            <TrackRow
+              key={track.videoId}
+              index={idx}
+              track={track}
+              isActive={track.videoId === currentVideoId}
+              fav={isFavorite(track.videoId)}
+              onPlay={() => onPlayNow(track)}
+              onToggleFav={() => onToggleFavorite(track)}
+              onOpenChannel={onOpenChannel}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Home Feed (YouTube Guest Mode: Category chips + Guest Feed, zero API quota) */}
+      {!showingSearchOrLink && (
+        <>
+          {apiKeyMissing && (
+            <div className="rounded-2xl border border-white/10 bg-[#141418] px-4 py-2.5 text-xs text-zinc-400">
+              YouTube Guest Mode active — Home, Live &amp; Channels work free. Add{' '}
+              <code className="text-zinc-200">YOUTUBE_API_KEY</code> in{' '}
+              <code className="text-zinc-200">.env</code> for keyword search.
+            </div>
+          )}
+
+          {/* Category Chips */}
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar">
+            {CATEGORIES.map((cat) => {
+              const selected = categoryId === cat.id;
+              return (
+                <button
+                  key={cat.id || 'all'}
+                  type="button"
+                  onClick={() => setCategoryId(cat.id)}
+                  className={`yuno-press shrink-0 rounded-full px-4 py-1.5 text-xs font-medium ${
+                    selected
+                      ? 'bg-[#FF0033] text-white shadow-md shadow-[#FF0033]/25'
+                      : 'border border-white/10 bg-[#141418] text-zinc-300 hover:text-white'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {feedLoading ? (
+            <div className="flex flex-col gap-2.5">
+              {[0, 1, 2, 3, 4].map((n) => (
+                <div
+                  key={n}
+                  style={{ animationDelay: `${n * 45}ms` }}
+                  className="yuno-stagger flex items-center gap-3 rounded-2xl border border-white/5 bg-[#141418] p-2"
+                >
+                  <div className="yuno-shimmer h-16 w-28 shrink-0 rounded-xl" />
+                  <div className="flex-1 space-y-2">
+                    <div className="yuno-shimmer h-3.5 w-4/5 rounded" />
+                    <div className="yuno-shimmer h-3 w-2/5 rounded" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              {feedResults.map((track, idx) => (
+                <TrackRow
+                  key={track.videoId}
+                  index={idx}
+                  track={track}
+                  isActive={track.videoId === currentVideoId}
+                  fav={isFavorite(track.videoId)}
+                  onPlay={() => onPlayNow(track)}
+                  onToggleFav={() => onToggleFavorite(track)}
+                  onOpenChannel={onOpenChannel}
+                />
+              ))}
+            </div>
+          )}
+
+          {!feedLoading && categoryId === '' && library.history.length > 0 && (
+            <div className="mt-2 flex flex-col gap-2.5">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                Guest History
+              </div>
+              {library.history.slice(0, 6).map((track, idx) => (
+                <TrackRow
+                  key={`hist-${track.videoId}`}
+                  index={idx}
+                  track={track}
+                  isActive={track.videoId === currentVideoId}
+                  fav={isFavorite(track.videoId)}
+                  onPlay={() => onPlayNow(track)}
+                  onToggleFav={() => onToggleFavorite(track)}
+                  onOpenChannel={onOpenChannel}
+                />
+              ))}
+            </div>
+          )}
+
+          {!feedLoading && categoryId === '' && localMedia.length > 0 && (
+            <div className="mt-2 flex flex-col gap-2.5">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                Local TV Media
+              </div>
+              {localMedia.slice(0, 6).map((track, idx) => (
+                <TrackRow
+                  key={`local-${track.videoId}`}
+                  index={idx}
+                  track={track}
+                  isActive={track.videoId === currentVideoId}
+                  fav={isFavorite(track.videoId)}
+                  onPlay={() => onPlayNow(track)}
+                  onToggleFav={() => onToggleFavorite(track)}
+                  onOpenChannel={onOpenChannel}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function TrackRow({
+  track,
+  index = 0,
+  isActive,
+  fav,
+  onPlay,
+  onToggleFav,
+  onOpenChannel,
+}: {
+  track: VideoTrack;
+  index?: number;
+  isActive: boolean;
+  fav: boolean;
+  onPlay: () => void;
+  onToggleFav: () => void;
+  onOpenChannel: (channel: { channelId: string; title: string }) => void;
+}) {
+  return (
+    <div
+      style={{ animationDelay: `${Math.min(index, 10) * 28}ms` }}
+      className={`yuno-stagger yuno-press flex items-center gap-2.5 rounded-2xl border p-2 ${
+        isActive
+          ? 'border-[#FF0033]/40 bg-[#1A1216]'
+          : 'border-white/5 bg-[#141418]'
+      }`}
+    >
+      <button
+        type="button"
+        onClick={onPlay}
+        className="shrink-0 text-left"
+        aria-label={`Play ${track.title}`}
+      >
+        <TrackThumbnail track={track} isActive={isActive} />
+      </button>
+
+      <div className="min-w-0 flex-1">
+        <button
+          type="button"
+          onClick={onPlay}
+          className="line-clamp-2 w-full text-left text-sm font-medium leading-snug text-white"
+        >
+          {track.title}
+        </button>
+
+        {track.channelId ? (
+          <button
+            type="button"
+            onClick={() =>
+              onOpenChannel({
+                channelId: track.channelId!,
+                title: track.channelTitle,
+              })
+            }
+            className="mt-1 block max-w-full truncate text-left text-xs text-zinc-400 hover:text-white"
+          >
+            {track.channelTitle}
+          </button>
+        ) : (
+          <div className="mt-1 truncate text-xs text-zinc-400">
+            {track.channelTitle}
+          </div>
+        )}
+      </div>
+
+      <button
+        type="button"
+        onClick={onToggleFav}
+        className={`yuno-press flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1E1E24] ${
+          fav ? 'text-[#FF0033]' : 'text-zinc-400 hover:text-white'
+        }`}
+        aria-label="Favorite"
+      >
+        <Heart className={`h-4 w-4 ${fav ? 'yuno-heart-pop fill-current' : ''}`} />
+      </button>
+    </div>
+  );
+}

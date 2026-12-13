@@ -1,0 +1,709 @@
+import { useEffect, useRef, useState, type RefObject, type TouchEvent } from 'react';
+import {
+  Captions,
+  ChevronDown,
+  ExternalLink,
+  Eye,
+  Gauge,
+  Heart,
+  Loader2,
+  Maximize,
+  Minimize,
+  Pause,
+  Play,
+  Repeat1,
+  RotateCcw,
+  RotateCw,
+  SkipBack,
+  SkipForward,
+  Square,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import type { SessionState, VideoTrack } from '@yuno/protocol';
+import { TrackThumbnail } from '../components/TrackThumbnail';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
+import { formatDuration } from '../utils/format';
+
+const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+interface NowPlayingSheetProps {
+  open: boolean;
+  onClose: () => void;
+  session: SessionState;
+  livePositionSec: number;
+  artRef?: RefObject<HTMLDivElement | null>;
+  hideArtwork?: boolean;
+  isFavorite: boolean;
+  onToggleFavorite: (track: VideoTrack) => void;
+  onOpenChannel: (channel: { channelId: string; title: string }) => void;
+  onPlay: () => void;
+  onPause: () => void;
+  onSeek: (sec: number) => void;
+  onNext: () => void;
+  onPrevious: () => void;
+  onSetVolume: (vol: number) => void;
+  onSetMute: (muted: boolean) => void;
+  onSetPlaybackRate: (rate: number) => void;
+  onSetCaptions: (enabled: boolean) => void;
+  onSetRepeat: (mode: 'off' | 'one') => void;
+  onSetAutoplay: (enabled: boolean) => void;
+  onSetAspectMode: (mode: 'contain' | 'cover') => void;
+  onFetchRelated: (videoId: string) => Promise<VideoTrack[]>;
+  onPlayTrack: (track: VideoTrack) => void;
+  onSeekLive: () => void;
+  onStop: () => void;
+  onPingOverlay: () => void;
+}
+
+export function NowPlayingSheet({
+  open,
+  onClose,
+  session,
+  livePositionSec,
+  artRef,
+  hideArtwork = false,
+  isFavorite,
+  onToggleFavorite,
+  onOpenChannel,
+  onPlay,
+  onPause,
+  onSeek,
+  onNext,
+  onPrevious,
+  onSetVolume,
+  onSetMute,
+  onSetPlaybackRate,
+  onSetCaptions,
+  onSetRepeat,
+  onSetAutoplay,
+  onSetAspectMode,
+  onFetchRelated,
+  onPlayTrack,
+  onSeekLive,
+  onStop,
+  onPingOverlay,
+}: NowPlayingSheetProps) {
+  const [scrubbingVal, setScrubbingVal] = useState<number | null>(null);
+  const [volumeDrag, setVolumeDrag] = useState<number | null>(null);
+  const [speedOpen, setSpeedOpen] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const touchStartYRef = useRef<number | null>(null);
+  const [related, setRelated] = useState<VideoTrack[]>([]);
+  const [relatedLoading, setRelatedLoading] = useState(false);
+
+  const liveItem = session.playback.currentItem;
+  const liveVideoId = liveItem?.track.videoId ?? null;
+  const liveSource = liveItem?.track.source ?? 'youtube';
+
+  useEffect(() => {
+    if (!liveVideoId || liveSource === 'local') {
+      setRelated([]);
+      return;
+    }
+    let cancelled = false;
+    setRelatedLoading(true);
+    onFetchRelated(liveVideoId)
+      .then((items) => {
+        if (!cancelled) setRelated(items);
+      })
+      .finally(() => {
+        if (!cancelled) setRelatedLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [liveVideoId, liveSource, onFetchRelated]);
+  const lastItemRef = useRef(liveItem);
+  if (liveItem) lastItemRef.current = liveItem;
+
+  const isActive = open && Boolean(liveItem);
+  const { mounted, visible } = useAnimatedPresence(isActive, 320);
+  const speedPresence = useAnimatedPresence(speedOpen && !liveItem?.track.isLive, 220);
+
+  const currentItem = liveItem ?? lastItemRef.current;
+  if (!mounted || !currentItem) return null;
+
+  const { playback } = session;
+  const track = currentItem.track;
+  const isLive = Boolean(track.isLive);
+  const duration = isLive ? 0 : playback.durationSec ?? track.durationSec ?? 0;
+  const displayPos = scrubbingVal !== null ? scrubbingVal : livePositionSec;
+  const progressPct =
+    duration > 0 ? Math.min(100, Math.max(0, (displayPos / duration) * 100)) : 0;
+  const displayVol =
+    volumeDrag !== null ? volumeDrag : playback.muted ? 0 : playback.volume;
+
+  const isPlaying = playback.status === 'PLAYING';
+  const isBusy =
+    playback.status === 'LOADING' || playback.status === 'BUFFERING';
+  const isAd = playback.status === 'AD_BREAK';
+
+  const jumpBy = (deltaSec: number) => {
+    if (isAd) return;
+    const target = Math.max(
+      0,
+      duration > 0 ? Math.min(duration, livePositionSec + deltaSec) : livePositionSec + deltaSec,
+    );
+    onSeek(Math.floor(target));
+  };
+
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) return;
+    touchStartYRef.current = e.touches[0].clientY;
+  };
+
+  const handleTouchMove = (e: TouchEvent<HTMLDivElement>) => {
+    if (touchStartYRef.current === null || e.touches.length !== 1) return;
+    const delta = e.touches[0].clientY - touchStartYRef.current;
+    if (delta > 0) {
+      setDragY(Math.min(delta, 220));
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (touchStartYRef.current === null) return;
+    touchStartYRef.current = null;
+    if (dragY > 80) {
+      setDragY(0);
+      onClose();
+    } else {
+      setDragY(0);
+    }
+  };
+
+  return (
+    <div
+      data-open={visible}
+      style={
+        dragY > 0
+          ? {
+              transform: `translateY(${dragY}px) scale(${Math.max(0.94, 1 - dragY / 1800)})`,
+              transition: 'none',
+            }
+          : undefined
+      }
+      className="yuno-player-sheet fixed inset-0 z-40 flex flex-col overflow-y-auto bg-[#0A0A0C] px-5 pb-8 pt-4"
+    >
+      {/* Top Sheet Header (swipe down to minimize) */}
+      <div
+        data-open={visible}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className="yuno-player-controls flex items-center justify-between touch-none"
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          className="yuno-press flex h-10 w-10 items-center justify-center rounded-full bg-[#141418] text-zinc-300 hover:text-white"
+          aria-label="Minimize player"
+        >
+          <ChevronDown className="h-5 w-5" />
+        </button>
+
+        <div className="text-center">
+          <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-zinc-400">
+            Playing on
+          </div>
+          <div className="text-sm font-medium text-white">
+            {session.deviceName}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {track.source !== 'local' && (
+            <a
+              href={`https://www.youtube.com/watch?v=${encodeURIComponent(track.videoId)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="yuno-press flex h-10 w-10 items-center justify-center rounded-full bg-[#141418] text-zinc-300 hover:text-white"
+              aria-label="Open on YouTube"
+              title="Open on YouTube"
+            >
+              <ExternalLink className="h-4 w-4" />
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={onPingOverlay}
+            className="yuno-press flex h-10 w-10 items-center justify-center rounded-full bg-[#141418] text-zinc-300 hover:text-white"
+            aria-label="Show info on TV"
+            title="Show info on TV"
+          >
+            <Eye className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="mx-auto flex w-full max-w-md flex-col gap-5 py-3">
+        {/* Artwork with subtle cinema crimson backlight & play/pause scale */}
+        <div className="relative">
+          <div
+            className={`pointer-events-none absolute -inset-4 rounded-3xl blur-2xl transition-opacity duration-500 ${
+              isPlaying ? 'yuno-glow-breathe opacity-30' : 'opacity-10'
+            }`}
+            style={{ background: 'radial-gradient(circle, #FF0033 0%, transparent 70%)' }}
+          />
+          <div
+            ref={artRef}
+            className={`relative overflow-hidden rounded-3xl border border-white/10 bg-[#141418] shadow-2xl transition-all duration-300 ease-out ${
+              hideArtwork
+                ? 'scale-100 opacity-0'
+                : isPlaying
+                  ? 'scale-100 opacity-100'
+                  : 'scale-[0.96] opacity-85'
+            }`}
+          >
+            <TrackThumbnail
+              track={track}
+              className="aspect-video w-full"
+              showDuration={false}
+            />
+          </div>
+        </div>
+
+        {/* Title, Channel & Favorite */}
+        <div
+          data-open={visible}
+          className="yuno-player-controls flex items-start justify-between gap-3"
+        >
+          <div className="min-w-0 flex-1">
+            <h2 className="line-clamp-2 text-xl font-semibold leading-snug text-white">
+              {track.title}
+            </h2>
+            {track.channelId ? (
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenChannel({
+                    channelId: track.channelId!,
+                    title: track.channelTitle,
+                  })
+                }
+                className="mt-1 text-left text-sm text-zinc-400 hover:text-white"
+              >
+                {track.channelTitle}
+              </button>
+            ) : (
+              <p className="mt-1 text-sm text-zinc-400">{track.channelTitle}</p>
+            )}
+          </div>
+
+          {track.source !== 'local' && (
+            <button
+              type="button"
+              onClick={() => onToggleFavorite(track)}
+              className={`yuno-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#141418] ${
+                isFavorite ? 'yuno-heart-pop text-[#FF0033]' : 'text-zinc-400 hover:text-white'
+              }`}
+              aria-label="Favorite"
+            >
+              <Heart className={`h-5 w-5 ${isFavorite ? 'fill-current' : ''}`} />
+            </button>
+          )}
+        </div>
+
+        {/* Timeline Scrubbing with filled Crimson track (or LIVE badge) */}
+        <div>
+          {isAd ? (
+            <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 text-center text-xs font-medium text-amber-300">
+              YouTube ad playing on TV — controls resume automatically
+            </div>
+          ) : isLive ? (
+            <div className="flex items-center justify-between rounded-2xl border border-[#FF0033]/35 bg-[#1A1216] px-4 py-2">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[#FF0033]" />
+                <span className="text-xs font-semibold uppercase tracking-[0.16em] text-white">
+                  Live Stream
+                </span>
+                <span className="font-mono text-xs text-zinc-400">
+                  {formatDuration(livePositionSec)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onSeekLive}
+                className="rounded-full bg-[#FF0033] px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-[#FF2A4B]"
+              >
+                Go Live
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="relative flex h-5 items-center">
+                <div className="pointer-events-none h-1.5 w-full overflow-hidden rounded-full bg-[#1E1E24]">
+                  <div
+                    className="h-full rounded-full bg-[#FF0033]"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={duration > 0 ? duration : 100}
+                  step={1}
+                  disabled={duration <= 0}
+                  value={Math.min(displayPos, duration > 0 ? duration : 100)}
+                  onChange={(e) => setScrubbingVal(Number(e.target.value))}
+                  onMouseUp={() => {
+                    if (scrubbingVal !== null) {
+                      onSeek(scrubbingVal);
+                      setScrubbingVal(null);
+                    }
+                  }}
+                  onTouchEnd={() => {
+                    if (scrubbingVal !== null) {
+                      onSeek(scrubbingVal);
+                      setScrubbingVal(null);
+                    }
+                  }}
+                  className="yuno-slider absolute inset-0 h-5 w-full"
+                />
+              </div>
+              <div className="mt-1 flex justify-between font-mono text-xs text-zinc-400 tabular-nums">
+                <span>{formatDuration(displayPos)}</span>
+                <span>{formatDuration(duration > 0 ? duration : null)}</span>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Primary Transport Controls (-10s, Prev, Play/Pause, Next, +10s) */}
+        <div className="flex items-center justify-between px-2">
+          <button
+            type="button"
+            disabled={isAd}
+            onClick={() => jumpBy(-10)}
+            className="flex h-11 w-11 flex-col items-center justify-center rounded-full text-zinc-300 transition active:scale-95 hover:bg-white/5 hover:text-white disabled:opacity-30"
+            aria-label="Rewind 10 seconds"
+            title="-10s"
+          >
+            <RotateCcw className="h-4 w-4" />
+            <span className="text-[9px] font-semibold">10</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onPrevious}
+            className="flex h-13 w-13 items-center justify-center rounded-full bg-[#141418] p-3.5 text-white transition active:scale-95 hover:bg-[#1E1E24]"
+            aria-label="Previous or restart"
+          >
+            <SkipBack className="h-5 w-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={isPlaying ? onPause : onPlay}
+            className="flex h-20 w-20 items-center justify-center rounded-full bg-[#FF0033] text-white shadow-xl shadow-[#FF0033]/30 transition active:scale-95 hover:bg-[#FF2A4B]"
+            aria-label={isPlaying ? 'Pause' : 'Play'}
+          >
+            {isBusy ? (
+              <Loader2 className="h-8 w-8 animate-spin" />
+            ) : isPlaying ? (
+              <Pause className="h-8 w-8 fill-current" />
+            ) : (
+              <Play className="ml-1 h-8 w-8 fill-current" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (related.length > 0) {
+                onPlayTrack(related[0]);
+              } else {
+                onNext();
+              }
+            }}
+            className="yuno-press flex h-13 w-13 items-center justify-center rounded-full bg-[#141418] p-3.5 text-white hover:bg-[#1E1E24]"
+            aria-label="Next"
+          >
+            <SkipForward className="h-5 w-5" />
+          </button>
+
+          <button
+            type="button"
+            disabled={isAd}
+            onClick={() => jumpBy(10)}
+            className="flex h-11 w-11 flex-col items-center justify-center rounded-full text-zinc-300 transition active:scale-95 hover:bg-white/5 hover:text-white disabled:opacity-30"
+            aria-label="Forward 10 seconds"
+            title="+10s"
+          >
+            <RotateCw className="h-4 w-4" />
+            <span className="text-[9px] font-semibold">10</span>
+          </button>
+        </div>
+
+        {/* Volume Bar */}
+        <div className="flex items-center gap-3 rounded-2xl border border-white/5 bg-[#141418] px-4 py-3">
+          <button
+            type="button"
+            onClick={() => onSetMute(!playback.muted)}
+            className="text-zinc-300 hover:text-white"
+            aria-label={playback.muted ? 'Unmute' : 'Mute'}
+          >
+            {playback.muted || playback.volume === 0 ? (
+              <VolumeX className="h-5 w-5 text-zinc-500" />
+            ) : (
+              <Volume2 className="h-5 w-5 text-[#FF0033]" />
+            )}
+          </button>
+
+          <div className="relative flex h-5 flex-1 items-center">
+            <div className="pointer-events-none h-1.5 w-full overflow-hidden rounded-full bg-[#1E1E24]">
+              <div
+                className="h-full rounded-full bg-[#FF0033]"
+                style={{ width: `${displayVol}%` }}
+              />
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={displayVol}
+              onChange={(e) => setVolumeDrag(Number(e.target.value))}
+              onMouseUp={() => {
+                if (volumeDrag !== null) {
+                  onSetVolume(volumeDrag);
+                  setVolumeDrag(null);
+                }
+              }}
+              onTouchEnd={() => {
+                if (volumeDrag !== null) {
+                  onSetVolume(volumeDrag);
+                  setVolumeDrag(null);
+                }
+              }}
+              className="yuno-slider absolute inset-0 h-5 w-full"
+              aria-label="TV Volume"
+            />
+          </div>
+
+          <span className="w-9 text-right font-mono text-xs text-zinc-300 tabular-nums">
+            {displayVol}%
+          </span>
+        </div>
+
+        {/* YouTube Player Functions: Speed · Subtitles (CC) · Loop · Aspect Fit/Fill */}
+        <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-4 gap-2">
+            <button
+              type="button"
+              disabled={isLive}
+              onClick={() => setSpeedOpen((prev) => !prev)}
+              className={`flex items-center justify-center gap-1.5 rounded-2xl border py-2.5 text-xs font-medium transition disabled:opacity-35 ${
+                playback.playbackRate !== 1 || speedOpen
+                  ? 'border-[#FF0033]/45 bg-[#1A1216] text-white'
+                  : 'border-white/5 bg-[#141418] text-zinc-300 hover:text-white'
+              }`}
+            >
+              <Gauge className="h-3.5 w-3.5 text-[#FF0033]" />
+              <span>{playback.playbackRate}×</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={track.source === 'local'}
+              onClick={() => onSetCaptions(!playback.captionsEnabled)}
+              className={`flex items-center justify-center gap-1.5 rounded-2xl border py-2.5 text-xs font-medium transition disabled:opacity-35 ${
+                playback.captionsEnabled
+                  ? 'border-[#FF0033]/45 bg-[#FF0033] text-white'
+                  : 'border-white/5 bg-[#141418] text-zinc-300 hover:text-white'
+              }`}
+            >
+              <Captions className="h-3.5 w-3.5" />
+              <span>CC</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isLive}
+              onClick={() =>
+                onSetRepeat(playback.repeatMode === 'one' ? 'off' : 'one')
+              }
+              className={`flex items-center justify-center gap-1.5 rounded-2xl border py-2.5 text-xs font-medium transition disabled:opacity-35 ${
+                playback.repeatMode === 'one'
+                  ? 'border-[#FF0033]/45 bg-[#FF0033] text-white'
+                  : 'border-white/5 bg-[#141418] text-zinc-300 hover:text-white'
+              }`}
+            >
+              <Repeat1 className="h-3.5 w-3.5" />
+              <span>Loop</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                onSetAspectMode(
+                  playback.aspectMode === 'cover' ? 'contain' : 'cover',
+                )
+              }
+              className={`flex items-center justify-center gap-1.5 rounded-2xl border py-2.5 text-xs font-medium transition ${
+                playback.aspectMode === 'cover'
+                  ? 'border-[#FF0033]/45 bg-[#FF0033] text-white'
+                  : 'border-white/5 bg-[#141418] text-zinc-300 hover:text-white'
+              }`}
+            >
+              {playback.aspectMode === 'cover' ? (
+                <Minimize className="h-3.5 w-3.5" />
+              ) : (
+                <Maximize className="h-3.5 w-3.5" />
+              )}
+              <span>{playback.aspectMode === 'cover' ? 'Fill' : 'Fit'}</span>
+            </button>
+          </div>
+
+          {speedPresence.mounted && !isLive && (
+            <div
+              data-open={speedPresence.visible}
+              className="yuno-pop flex items-center justify-between gap-1.5 rounded-2xl border border-white/10 bg-[#141418] p-1.5"
+            >
+              {SPEED_OPTIONS.map((rate) => (
+                <button
+                  key={rate}
+                  type="button"
+                  onClick={() => {
+                    onSetPlaybackRate(rate);
+                    setSpeedOpen(false);
+                  }}
+                  className={`flex-1 rounded-xl py-1.5 font-mono text-xs font-medium transition ${
+                    playback.playbackRate === rate
+                      ? 'bg-[#FF0033] text-white'
+                      : 'text-zinc-300 hover:bg-white/5 hover:text-white'
+                  }`}
+                >
+                  {rate}×
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Autoplay + Stop TV Bar */}
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/5 bg-[#141418] px-4 py-2.5">
+          <button
+            type="button"
+            onClick={() => onSetAutoplay(!(playback.autoplayEnabled !== false))}
+            className="yuno-press flex flex-1 items-center justify-between gap-3 text-left"
+          >
+            <div>
+              <div className="text-xs font-semibold text-white">
+                Autoplay Next
+              </div>
+              <div className="text-[11px] text-zinc-400">
+                {playback.repeatMode === 'one'
+                  ? 'Looping current video'
+                  : playback.autoplayEnabled !== false
+                    ? 'Plays suggested video automatically'
+                    : 'Pauses at the end of video'}
+              </div>
+            </div>
+            <span
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 ${
+                playback.autoplayEnabled !== false && playback.repeatMode !== 'one'
+                  ? 'bg-[#FF0033]'
+                  : 'bg-[#27272F]'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform duration-200 ${
+                  playback.autoplayEnabled !== false && playback.repeatMode !== 'one'
+                    ? 'translate-x-6'
+                    : 'translate-x-1'
+                }`}
+              />
+            </span>
+          </button>
+
+          <div className="h-6 w-px bg-white/10" />
+
+          <button
+            type="button"
+            onClick={() => {
+              onStop();
+              onClose();
+            }}
+            className="yuno-press flex shrink-0 items-center gap-1.5 rounded-xl bg-[#1E1E24] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:text-[#FF2A4B]"
+          >
+            <Square className="h-3 w-3 fill-current" />
+            <span>Stop</span>
+          </button>
+        </div>
+
+        {/* Live YouTube Suggestions (Up Next) */}
+        {track.source !== 'local' && (
+          <div className="mt-1 flex flex-col gap-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
+                Up Next &amp; Suggested
+              </span>
+              {!relatedLoading && related.length > 0 && (
+                <span className="text-[11px] text-zinc-500">
+                  {related.length} videos
+                </span>
+              )}
+            </div>
+
+            {relatedLoading ? (
+              <div className="flex flex-col gap-2">
+                {[0, 1, 2, 3].map((n) => (
+                  <div
+                    key={n}
+                    className="flex items-center gap-3 rounded-2xl border border-white/5 bg-[#141418] p-2"
+                  >
+                    <div className="yuno-shimmer h-14 w-24 shrink-0 rounded-xl" />
+                    <div className="flex-1 space-y-2">
+                      <div className="yuno-shimmer h-3.5 w-4/5 rounded" />
+                      <div className="yuno-shimmer h-3 w-2/5 rounded" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : related.length === 0 ? (
+              <div className="rounded-2xl border border-white/5 bg-[#141418] px-4 py-5 text-center text-xs text-zinc-500">
+                No suggestions available for this video.
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {related.map((sug, idx) => (
+                  <button
+                    key={sug.videoId}
+                    type="button"
+                    onClick={() => onPlayTrack(sug)}
+                    style={{ animationDelay: `${Math.min(idx, 10) * 28}ms` }}
+                    className={`yuno-stagger yuno-press flex items-center gap-3 rounded-2xl border p-2 text-left ${
+                      idx === 0 && playback.autoplayEnabled !== false
+                        ? 'border-[#FF0033]/35 bg-[#191216]'
+                        : 'border-white/5 bg-[#141418] hover:border-white/10'
+                    }`}
+                  >
+                    <TrackThumbnail
+                      track={sug}
+                      className="h-14 w-24 shrink-0 rounded-xl"
+                    />
+                    <div className="min-w-0 flex-1">
+                      {idx === 0 && (
+                        <span className="mb-1 inline-block rounded bg-[#FF0033]/20 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#FF2A4B]">
+                          {playback.autoplayEnabled !== false ? 'Autoplay Next' : 'Top Suggestion'}
+                        </span>
+                      )}
+                      <div className="line-clamp-2 text-sm font-medium leading-snug text-white">
+                        {sug.title}
+                      </div>
+                      <div className="mt-0.5 truncate text-xs text-zinc-400">
+                        {sug.channelTitle}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

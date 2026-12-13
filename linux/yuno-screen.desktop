@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=YUNO Screen
+Comment=Launch YUNO TV Viewing Canvas
+Exec=__YUNO_ROOT__/linux/yuno-screen.sh
+Terminal=false
+Categories=AudioVideo;Video;
+X-GNOME-Autostart-enabled=true

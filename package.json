@@ -1,0 +1,22 @@
+{
+  "name": "yuno-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "YUNO — Personal Entertainment System. Entertainment, in sync.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm --workspace=@yuno/protocol run build && npm --workspace=@yuno/core run build && npm --workspace=@yuno/screen run build && npm --workspace=@yuno/mobile run build",
+    "start": "node apps/core/dist/index.js",
+    "dev:core": "npm --workspace=@yuno/core run dev",
+    "dev:screen": "npm --workspace=@yuno/screen run dev",
+    "dev:mobile": "npm --workspace=@yuno/mobile run dev",
+    "test": "npm --workspace=@yuno/core run test",
+    "typecheck": "npm --workspace=@yuno/protocol run typecheck && npm --workspace=@yuno/core run typecheck && npm --workspace=@yuno/screen run typecheck && npm --workspace=@yuno/mobile run typecheck"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

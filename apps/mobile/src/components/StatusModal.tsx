@@ -1,0 +1,135 @@
+import { Monitor, Smartphone, Unplug, X } from 'lucide-react';
+import type { SessionState } from '@yuno/protocol';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
+
+interface StatusModalProps {
+  open: boolean;
+  onClose: () => void;
+  session: SessionState | null;
+  wsConnected: boolean;
+  onUnpair: () => void;
+}
+
+export function StatusModal({
+  open,
+  onClose,
+  session,
+  wsConnected,
+  onUnpair,
+}: StatusModalProps) {
+  const { mounted, visible } = useAnimatedPresence(open, 230);
+  if (!mounted) return null;
+
+  const onlineDevices =
+    session?.connectedDevices.filter((d) => d.connected) ?? [];
+
+  return (
+    <div
+      data-open={visible}
+      className="yuno-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-4 backdrop-blur-sm sm:items-center"
+      onClick={onClose}
+    >
+      <div
+        data-open={visible}
+        className="yuno-modal w-full max-w-md rounded-3xl border border-white/10 bg-[#141418] p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-lg font-semibold text-white">
+                {session?.deviceName ?? 'YouTube TV'}
+              </h2>
+              <span className="rounded-md border border-white/10 bg-[#1E1E24] px-1.5 py-0.5 text-[10px] font-medium tracking-wider text-zinc-400">
+                YUNO UI
+              </span>
+            </div>
+            <p className="text-xs text-zinc-400">YouTube TV Experience</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1E1E24] text-zinc-300 hover:text-white"
+            aria-label="Close"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="mt-5 space-y-2.5">
+          <div className="flex items-center justify-between rounded-2xl border border-white/5 bg-[#0A0A0C] px-4 py-3">
+            <div className="flex items-center gap-3">
+              <Smartphone className="h-4 w-4 text-zinc-400" />
+              <span className="text-sm text-zinc-200">Phone → YUNO Core</span>
+            </div>
+            <span
+              className={`text-xs font-medium ${
+                wsConnected ? 'text-emerald-400' : 'text-amber-400'
+              }`}
+            >
+              {wsConnected ? 'Connected' : 'Reconnecting'}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between rounded-2xl border border-white/5 bg-[#0A0A0C] px-4 py-3">
+            <div className="flex items-center gap-3">
+              <Monitor className="h-4 w-4 text-zinc-400" />
+              <span className="text-sm text-zinc-200">TV Display</span>
+            </div>
+            <span
+              className={`text-xs font-medium ${
+                session?.screenConnected ? 'text-emerald-400' : 'text-[#FF2A4B]'
+              }`}
+            >
+              {session?.screenConnected ? 'Ready' : 'Offline'}
+            </span>
+          </div>
+
+          {session?.pairing && (
+            <div className="flex items-center justify-between rounded-2xl border border-white/5 bg-[#0A0A0C] px-4 py-3">
+              <span className="text-sm text-zinc-400">Pair Code</span>
+              <span className="font-mono text-sm font-semibold tracking-widest text-white">
+                {session.pairing.code}
+              </span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between rounded-2xl border border-white/5 bg-[#0A0A0C] px-4 py-3">
+            <span className="text-sm text-zinc-400">Account</span>
+            <span className="text-sm font-medium text-white">
+              YouTube Guest (Local)
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between rounded-2xl border border-white/5 bg-[#0A0A0C] px-4 py-3">
+            <span className="text-sm text-zinc-400">Active Controllers</span>
+            <span className="text-sm font-medium text-white">
+              {onlineDevices.length}
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onUnpair();
+          }}
+          className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl border border-[#FF0033]/30 bg-[#FF0033]/10 px-4 py-3 text-sm font-medium text-red-200 transition hover:bg-[#FF0033]/20"
+        >
+          <Unplug className="h-4 w-4" />
+          <span>Disconnect from TV</span>
+        </button>
+
+        <div className="mt-6 border-t border-white/5 pt-4 text-center">
+          <div className="text-xs font-medium text-zinc-300">
+            YUNO — Entertainment, in sync.
+          </div>
+          <div className="mt-0.5 text-xs text-zinc-500">
+            Made with care by Hanova.
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

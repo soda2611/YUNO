@@ -1,0 +1,119 @@
+# YUNO
+
+**Entertainment, in sync.**  
+*Made with care by Hanova.*
+
+YUNO transforms an ordinary computer (Linux / Zorin OS or Windows) connected to a television into a coordinated three-device personal entertainment system controlled seamlessly from smartphones:
+
+> **Mobile chooses. PC orchestrates. TV comes alive.**
+
+---
+
+## Features
+
+- **Real YouTube Core + Clean YUNO UI Overlay (`apps/extension`):** Runs directly on `https://www.youtube.com/` via a zero-build Manifest V3 extension — hides cluttered YouTube chrome during playback while keeping native YouTube playback, live streams, captions, speed, and advertisements intact.
+- **True Smartphone Remote (`apps/mobile`):**
+  - One-handed dark-first interface with smooth shared-element morph transitions, directional tab navigation, and swipe-down minimize.
+  - **YouTube Guest Mode:** Browse Home, Live, Music, Sports, News, Tech, and Channels **without any API key or Google login**.
+  - **TV Home Sync:** Automatically mirrors the live YouTube homepage from the TV browser onto the mobile remote.
+  - **Live Up Next & Suggestions:** Shows YouTube's related videos for whatever is currently playing on TV, with an **Autoplay Next** toggle (auto-advance to top suggestion or pause cleanly at the end of a video).
+  - **Local Guest Profile:** Watch history, favorites, followed channels, and local PC media stored locally on your PC.
+- **Authoritative Local Engine (`apps/core`):** Node.js + TypeScript WebSocket & HTTP server managing pairing (QR code + 6-character code), multi-controller sync, session recovery, and local media streaming — **zero cloud dependency** for LAN playback.
+- **Fallback / Local Media Canvas (`apps/screen`):** Fullscreen TV canvas (`IDLE`, `PLAYING`, `OVERLAY`) for local PC media files (`.mp4`, `.webm`, `.mp3`, etc.) or standalone Chromium kiosk mode.
+
+---
+
+## Architecture
+
+```text
+YUNO/
+├── packages/
+│   └── protocol/       # Shared Zod schemas, WebSocket events & command contracts
+├── apps/
+│   ├── core/           # Node.js + TypeScript runtime, state machine, YouTube Guest/Search & HTTP/WS server
+│   ├── mobile/         # React + Vite + Tailwind smartphone controller PWA
+│   ├── screen/         # React + Vite fullscreen TV canvas (local media & kiosk fallback)
+│   └── extension/      # Manifest V3 Chrome/Edge extension (YouTube TV overlay & Home sync)
+├── linux/              # Non-destructive Zorin OS / systemd --user installer & kiosk launcher
+└── docs/               # PRD, feasibility report, architecture & UX specifications
+```
+
+---
+
+## Quick Start
+
+### 1. Install & Build
+
+```bash
+npm install
+npm run build
+```
+
+### 2. Optional — Enable Keyword Search
+
+YUNO works out of the box in **YouTube Guest Mode** (Home feed, Live, Channels, Related videos, and direct link-pasting require **no API key**).
+
+To also enable keyword search, copy `.env.example` to `.env` and set a free YouTube Data API v3 key:
+
+```env
+YOUTUBE_API_KEY=your_api_key_here
+```
+
+*(YUNO reserves `YOUTUBE_API_KEY` strictly for keyword search to preserve daily quota.)*
+
+### 3. Start YUNO Core
+
+```bash
+npm start
+```
+
+### 4. Activate TV Mode (Chrome / Edge Extension)
+
+1. Open `chrome://extensions` or `edge://extensions` and enable **Developer mode**.
+2. Click **Load unpacked** and select `apps/extension/`.
+3. Open `https://www.youtube.com/` on the TV browser — YUNO activates automatically when Core is running.
+
+### 5. Pair Your Phone
+
+Scan the QR code displayed on the TV screen (or open the LAN URL printed in the terminal and enter the 6-character pairing code).
+
+---
+
+## Linux / Zorin OS Setup
+
+Build the project first (`npm install && npm run build`), then run the guided non-destructive installer:
+
+```bash
+bash linux/install.sh
+```
+
+- Installs `yuno-core.service` as a `systemd --user` service (auto-restarts on failure, no root edits).
+- Uses an isolated Chromium profile (`~/.local/share/yuno/chromium-profile`).
+- Press `Alt+F4` at any time to exit TV mode and return to your desktop.
+
+---
+
+## Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run build` | Build `@yuno/protocol`, `@yuno/core`, `@yuno/screen`, and `@yuno/mobile` |
+| `npm start` | Start YUNO Core on port `7420` |
+| `npm test` | Run Vitest unit & integration tests (`@yuno/core`) |
+| `npm run typecheck` | Run TypeScript checks across all workspaces |
+
+---
+
+## Documentation
+
+- [Product Requirements](docs/prd.md)
+- [Technical Feasibility Report](docs/feasibility.md)
+- [Architecture & Communication](docs/architecture.md)
+- [UX Design Specification](docs/ux-design.md)
+- [Contributing Guide](CONTRIBUTING.md)
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
