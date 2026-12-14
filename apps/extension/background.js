@@ -589,10 +589,13 @@ async function handleCoreDirective(msg) {
         const listPart = msg.payload.playlistId
           ? `&list=${encodeURIComponent(msg.payload.playlistId)}`
           : '';
-        const startAt = Math.max(0, Math.floor(msg.payload.startSec || 0));
-        const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(
+        const hostBase =
+          latestSession?.activeApp === 'ytmusic'
+            ? 'https://music.youtube.com'
+            : 'https://www.youtube.com';
+        const watchUrl = `${hostBase}/watch?v=${encodeURIComponent(
           msg.payload.videoId,
-        )}${listPart}&t=${startAt}s`;
+        )}${listPart}`;
         let alreadyOnVideo = false;
         if (tvTabId !== null) {
           try {

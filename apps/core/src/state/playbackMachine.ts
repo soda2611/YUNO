@@ -1370,7 +1370,11 @@ export class PlaybackEngine {
   ): void {
     const nowMs = this.nowFn();
     this.pendingAutoplayOnLoad = autoplay;
-    this.state.activeApp = item.track.source === 'local' ? 'home' : 'youtube';
+    if (item.track.source === 'local') {
+      this.state.activeApp = 'home';
+    } else if (this.state.activeApp !== 'ytmusic') {
+      this.state.activeApp = 'youtube';
+    }
     this.state.playback.currentItem = item;
     this.state.playback.status = 'LOADING';
     this.state.playback.positionSec = startSec;

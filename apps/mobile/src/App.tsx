@@ -166,7 +166,8 @@ export function App() {
 
   const screenOnline = yuno.session?.screenConnected ?? false;
   const activeApp = yuno.session?.activeApp ?? 'youtube';
-  const isYoutubeMode = activeApp === 'youtube';
+  const isMusicMode = activeApp === 'ytmusic';
+  const isYoutubeMode = activeApp === 'youtube' || isMusicMode;
   const currentVideoId =
     yuno.session?.playback.currentItem?.track.videoId ?? null;
 
@@ -191,7 +192,29 @@ export function App() {
       {/* Top Minimal Sticky Header */}
       <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-2 bg-[#0A0A0C]/90 px-3 pb-2.5 pt-3.5 backdrop-blur-md min-[360px]:px-4 min-[360px]:pt-4 md:px-6">
         <div className="flex items-center gap-2">
-          {isYoutubeMode ? (
+          {isMusicMode ? (
+            <>
+              <svg
+                viewBox="0 0 24 24"
+                className="h-7 w-7 shrink-0"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="11" fill="#FF0033" />
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="6.8"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="1.2"
+                />
+                <polygon points="10,8.8 16,12 10,15.2" fill="#FFFFFF" />
+              </svg>
+              <span className="text-lg font-semibold tracking-tight text-white">
+                YT Music
+              </span>
+            </>
+          ) : isYoutubeMode ? (
             <>
               <svg
                 viewBox="0 0 24 24"
