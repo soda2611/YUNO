@@ -213,8 +213,11 @@ export function TvRemoteView({
 
           <button
             type="button"
-            onClick={() => onDpad('enter')}
-            className="yuno-press flex h-[100px] w-[100px] items-center justify-center rounded-full border border-white/15 bg-[#2D2D37] text-base font-semibold tracking-wider text-white shadow-lg active:bg-[#FF0033]"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              onDpad('enter');
+            }}
+            className="yuno-press flex h-[100px] w-[100px] touch-manipulation items-center justify-center rounded-full border border-white/15 bg-[#2D2D37] text-base font-semibold tracking-wider text-white shadow-lg active:bg-[#FF0033]"
             aria-label="OK"
           >
             {activeApp === 'games' ? 'PLAY' : 'OK'}
@@ -227,8 +230,11 @@ export function TvRemoteView({
           <div className="grid w-full flex-1 max-h-[72px] min-h-[56px] grid-cols-3 gap-3">
             <button
               type="button"
-              onClick={() => onDpad('back')}
-              className="yuno-press flex items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-[#202027] text-zinc-200 hover:bg-[#282832] hover:text-white"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onDpad('back');
+              }}
+              className="yuno-press flex touch-manipulation items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-[#202027] text-zinc-200 hover:bg-[#282832] hover:text-white"
               aria-label="Back"
             >
               <Undo2 className="h-5 w-5" />
@@ -237,8 +243,11 @@ export function TvRemoteView({
 
             <button
               type="button"
-              onClick={() => onOpenApp('home')}
-              className={`yuno-press flex items-center justify-center gap-1.5 rounded-2xl border transition ${
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onOpenApp('home');
+              }}
+              className={`yuno-press flex touch-manipulation items-center justify-center gap-1.5 rounded-2xl border transition ${
                 activeApp === 'home'
                   ? 'border-[#FF0033]/50 bg-[#FF0033]/20 text-white'
                   : 'border-white/10 bg-[#202027] text-zinc-200 hover:bg-[#282832] hover:text-white'

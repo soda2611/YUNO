@@ -168,6 +168,15 @@ export function App() {
   const activeApp = yuno.session?.activeApp ?? 'youtube';
   const isMusicMode = activeApp === 'ytmusic';
   const isYoutubeMode = activeApp === 'youtube' || isMusicMode;
+
+  useEffect(() => {
+    const orientation = (
+      window.screen as Screen & { orientation?: { lock?: (o: string) => Promise<void> } }
+    )?.orientation;
+    if (orientation?.lock) {
+      void orientation.lock('portrait').catch(() => {});
+    }
+  }, []);
   const currentVideoId =
     yuno.session?.playback.currentItem?.track.videoId ?? null;
 

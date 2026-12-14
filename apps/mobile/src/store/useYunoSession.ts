@@ -695,6 +695,17 @@ export function useYunoSession() {
 
   const sendCommand = useCallback(
     <T extends MobileCommandType>(type: T, payload: CommandPayloadMap[T]) => {
+      if (type === 'cmd.open_app') {
+        const appId = (payload as { appId?: string }).appId;
+        if (appId) {
+          setSession((prev) => (prev ? { ...prev, activeApp: appId } : prev));
+        }
+      } else if (type === 'cmd.set_gamepad_profile') {
+        const profile = (payload as { profile?: SessionState['gamepadProfile'] }).profile;
+        if (profile) {
+          setSession((prev) => (prev ? { ...prev, gamepadProfile: profile } : prev));
+        }
+      }
       const id = clientRef.current?.sendCommand(
         type,
         payload,
