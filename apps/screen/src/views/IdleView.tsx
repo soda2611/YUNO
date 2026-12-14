@@ -120,7 +120,7 @@ export function IdleView({
   useEffect(() => {
     const id = window.setInterval(() => {
       setWallIdx((prev) => (prev + 1) % AMBIENT_WALLPAPERS.length);
-    }, 20_000);
+    }, 10_000);
     return () => window.clearInterval(id);
   }, []);
 
