@@ -22,6 +22,7 @@
   let lastSyncedAutoplayId = null;
   let homeFeedTimer = null;
   let lastHomeFeedSig = '';
+  let lastAdActive = false;
 
   function isWatchPage() {
     const p = window.location.pathname;
@@ -621,11 +622,12 @@
       refs.customMsgPill.style.display = 'none';
     }
 
+    const adNow = isAdActive();
     const shouldStayVisible = status === 'PAUSED' || status === 'LOADING';
-    refs.hud.classList.toggle('visible', overlayVisible || shouldStayVisible);
+    refs.hud.classList.toggle('visible', !adNow && (overlayVisible || shouldStayVisible));
     document.documentElement.classList.toggle(
       'yuno-cursor-hidden',
-      active && status === 'PLAYING' && !overlayVisible && !unmuteRequired,
+      active && !adNow && status === 'PLAYING' && !overlayVisible && !unmuteRequired,
     );
   }
 
@@ -651,13 +653,35 @@
   function isAdActive() {
     if (!isWatchPage()) return false;
     const mp = document.getElementById('movie_player');
-    const ad = Boolean(
+    const hasAdClass = Boolean(
       mp &&
         (mp.classList.contains('ad-showing') ||
           mp.classList.contains('ad-interrupting')),
     );
+    const adOverlay = document.querySelector(
+      '#movie_player .ytp-ad-player-overlay, #movie_player .ytp-ad-player-overlay-layout, #movie_player .ytp-ad-skip-button-modern, #movie_player .ytp-skip-ad-button',
+    );
+    const hasVisibleOverlay = Boolean(
+      adOverlay && adOverlay.offsetParent !== null,
+    );
+    const ad = hasAdClass || hasVisibleOverlay;
     document.documentElement.classList.toggle('yuno-ad-playing', ad);
     return ad;
+  }
+
+  function syncAdState() {
+    if (!active || !isWatchPage()) return;
+    const ad = isAdActive();
+    if (ad === lastAdActive) return;
+    lastAdActive = ad;
+
+    sendPlayerEvent('screen.player_state', {
+      ytState: ad ? 1 : boundVideo?.paused ? 2 : 1,
+      videoId: ad ? '__ad__' : getVideoIdFromUrl() || currentVideoId,
+      positionSec: ad ? 0 : Math.max(0, boundVideo?.currentTime || 0),
+      durationSec: ad ? null : getReportedDuration(boundVideo),
+    });
+    renderHud();
   }
 
   function isYouTubeAutoplayEnabled() {
@@ -969,7 +993,7 @@
     if (mp && !adObserver) {
       adObserver = new MutationObserver(() => {
         if (!active || !isWatchPage()) return;
-        isAdActive();
+        syncAdState();
       });
       adObserver.observe(mp, { attributes: true, attributeFilter: ['class'] });
     }

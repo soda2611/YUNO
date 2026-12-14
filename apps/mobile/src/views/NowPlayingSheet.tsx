@@ -270,6 +270,12 @@ export function NowPlayingSheet({
           className="yuno-player-controls flex items-start justify-between gap-3"
         >
           <div className="min-w-0 flex-1">
+            {isAd && (
+              <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                <span>Ad Playing on TV</span>
+              </div>
+            )}
             <h2 className="line-clamp-2 text-xl font-semibold leading-snug text-white">
               {track.title}
             </h2>
