@@ -125,11 +125,11 @@ export function AdaptiveGamepad({
           transformOrigin: '0 0',
           transform: 'translateX(100vw) rotate(90deg)',
         }}
-        className="flex flex-col justify-between gap-2 bg-gradient-to-b from-[#15151B] to-[#0A0A0C] px-5 py-3"
+        className="flex flex-col justify-between gap-2 overflow-hidden bg-gradient-to-b from-[#15151B] to-[#0A0A0C] px-4 py-2.5"
       >
         {/* Top Compact Bar: Profile Switcher + Esc / Home */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <div className="flex min-w-0 shrink-0 items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto no-scrollbar">
             <div className="flex shrink-0 items-center gap-1.5 pr-1 text-xs font-semibold text-white">
               <Gamepad2 className="h-4 w-4 text-emerald-400" />
             </div>
@@ -185,7 +185,7 @@ export function AdaptiveGamepad({
 
         {/* Layout 1: Ergonomic Landscape Trackpad */}
         {profile === 'trackpad' && (
-          <div className="flex flex-1 items-stretch gap-4 pb-1">
+          <div className="flex min-h-0 flex-1 items-stretch gap-3 overflow-hidden pb-1">
             <div
               onPointerDown={(e) => {
                 lastTouchRef.current = { x: e.clientX, y: e.clientY };
@@ -220,7 +220,7 @@ export function AdaptiveGamepad({
               <span className="mt-2 text-xs">Drag to move · Tap to click</span>
             </div>
 
-            <div className="grid w-44 grid-cols-1 gap-2">
+            <div className="grid w-36 shrink-0 grid-cols-1 gap-2">
               <button
                 type="button"
                 onPointerDown={(e) => {
@@ -265,8 +265,8 @@ export function AdaptiveGamepad({
 
         {/* Layout 2: Ergonomic Landscape Racing */}
         {profile === 'racing' && (
-          <div className="flex flex-1 items-center justify-between gap-6 px-2 pb-1">
-            <div className="grid h-full max-h-[240px] w-[44%] grid-cols-2 gap-3">
+          <div className="flex min-h-0 flex-1 items-center justify-between gap-4 overflow-hidden px-1 pb-1">
+            <div className="grid h-full max-h-[210px] w-[46%] grid-cols-2 gap-2.5">
               <button
                 type="button"
                 {...holdProps('ArrowLeft', 'ArrowLeft')}
@@ -293,7 +293,7 @@ export function AdaptiveGamepad({
               </button>
             </div>
 
-            <div className="grid h-full max-h-[240px] w-[44%] grid-cols-2 gap-3">
+            <div className="grid h-full max-h-[210px] w-[46%] grid-cols-2 gap-2.5">
               <button
                 type="button"
                 {...holdProps('ArrowDown', 'ArrowDown')}
@@ -322,9 +322,9 @@ export function AdaptiveGamepad({
 
         {/* Layout 3: Ergonomic Two-Handed Landscape Controller (Platformer / Arcade / D-Pad) */}
         {(profile === 'platformer' || profile === 'arcade' || profile === 'dpad') && (
-          <div className="flex flex-1 items-center justify-between gap-4 px-2 pb-1">
+          <div className="flex min-h-0 flex-1 items-center justify-between gap-3 overflow-hidden px-1 pb-1">
             {/* Left Thumb: Large Ergonomic D-Pad */}
-            <div className="relative flex aspect-square h-full max-h-[240px] shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#18181E] shadow-inner">
+            <div className="relative flex aspect-square h-[min(210px,62vw)] w-[min(210px,62vw)] shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#18181E] shadow-inner">
               <button
                 type="button"
                 {...(profile === 'dpad'
@@ -415,7 +415,7 @@ export function AdaptiveGamepad({
 
             {/* Right Thumb: Ergonomic Angled Action Buttons */}
             {profile === 'dpad' ? (
-              <div className="flex h-full max-h-[220px] w-48 flex-col justify-center gap-3">
+              <div className="flex h-full max-h-[200px] w-40 shrink-0 flex-col justify-center gap-2.5">
                 <button
                   type="button"
                   onPointerDown={(e) => {
@@ -440,14 +440,14 @@ export function AdaptiveGamepad({
                 </button>
               </div>
             ) : (
-              <div className="flex h-full max-h-[240px] items-center gap-4 pr-1">
+              <div className="flex h-full max-h-[210px] shrink-0 items-center gap-3 pr-1">
                 <button
                   type="button"
                   {...holdProps(
                     profile === 'arcade' ? 'x' : 'z',
                     profile === 'arcade' ? 'KeyX' : 'KeyZ',
                   )}
-                  className={`mt-10 flex h-24 w-24 flex-col items-center justify-center rounded-full border text-xs font-bold transition ${
+                  className={`mt-6 flex h-[min(86px,22vw)] w-[min(86px,22vw)] flex-col items-center justify-center rounded-full border text-xs font-bold transition ${
                     pressedKeys.KeyX || pressedKeys.KeyZ
                       ? 'border-emerald-400 bg-emerald-500 text-white'
                       : 'border-white/15 bg-[#18181E] text-zinc-100'
@@ -462,7 +462,7 @@ export function AdaptiveGamepad({
                 <button
                   type="button"
                   {...holdProps(' ', 'Space')}
-                  className={`mb-10 flex h-28 w-28 flex-col items-center justify-center rounded-full border text-sm font-bold transition ${
+                  className={`mb-6 flex h-[min(98px,25vw)] w-[min(98px,25vw)] flex-col items-center justify-center rounded-full border text-sm font-bold transition ${
                     pressedKeys.Space
                       ? 'border-[#FF0033] bg-[#FF0033] text-white'
                       : 'border-[#FF0033]/45 bg-[#FF0033]/20 text-white'
