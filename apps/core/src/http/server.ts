@@ -48,9 +48,17 @@ export function createHttpApp(options: {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '64kb' }));
 
-  // Required by YouTube embedded player origin/Referer verification (prevents Error 153)
-  app.use((_req: Request, res: Response, next: NextFunction) => {
+  // Allow standalone Remote web apps on any origin to connect to TV Core over LAN
+  app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Private-Network', 'true');
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
     next();
   });
 

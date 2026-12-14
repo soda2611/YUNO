@@ -19,6 +19,7 @@ export interface MobileWsHandlers {
 export class MobileWsClient {
   private ws: WebSocket | null = null;
   private token: string;
+  private serverUrl: string;
   private closedByCaller = false;
   private reconnectAttempt = 0;
   private reconnectTimer: number | null = null;
@@ -27,8 +28,10 @@ export class MobileWsClient {
   constructor(
     token: string,
     private readonly handlers: MobileWsHandlers,
+    serverUrl = '',
   ) {
     this.token = token;
+    this.serverUrl = serverUrl;
   }
 
   public start(): void {
@@ -72,8 +75,15 @@ export class MobileWsClient {
   private connect(): void {
     if (this.closedByCaller) return;
 
-    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${proto}//${window.location.host}/ws/mobile?token=${encodeURIComponent(this.token)}`;
+    let wsUrl: string;
+    if (this.serverUrl) {
+      const target = new URL(this.serverUrl);
+      const proto = target.protocol === 'https:' ? 'wss:' : 'ws:';
+      wsUrl = `${proto}//${target.host}/ws/mobile?token=${encodeURIComponent(this.token)}`;
+    } else {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      wsUrl = `${proto}//${window.location.host}/ws/mobile?token=${encodeURIComponent(this.token)}`;
+    }
     const ws = new WebSocket(wsUrl);
     this.ws = ws;
 
