@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, QrCode } from 'lucide-react';
+import { ArrowRight, Download, QrCode } from 'lucide-react';
 import { QrScannerModal } from '../components/QrScannerModal';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 
 interface PairViewProps {
   busy: boolean;
@@ -18,6 +19,7 @@ export function PairView({
   const [code, setCode] = useState('');
   const [serverUrl, setServerUrl] = useState(defaultServerUrl);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const pwa = usePwaInstall();
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -120,6 +122,26 @@ export function PairView({
             </button>
           </form>
         </div>
+
+        {!pwa.isInstalled && (pwa.canPrompt || pwa.isIos) && (
+          <div className="mt-4">
+            {pwa.canPrompt ? (
+              <button
+                type="button"
+                onClick={() => void pwa.promptInstall()}
+                className="yuno-press flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#141418] px-4 py-3 text-xs font-medium text-zinc-200 hover:border-white/20"
+              >
+                <Download className="h-4 w-4 text-[#FF0033]" />
+                <span>Install App on Home Screen</span>
+              </button>
+            ) : (
+              <div className="rounded-2xl border border-white/10 bg-[#141418] px-4 py-2.5 text-center text-xs text-zinc-400">
+                Tap <strong className="text-zinc-200">Share</strong> →{' '}
+                <strong className="text-zinc-200">Add to Home Screen</strong> to install as an app.
+              </div>
+            )}
+          </div>
+        )}
 
         <p className="mt-6 text-center text-xs text-zinc-500">
           Made with care by Hanova.

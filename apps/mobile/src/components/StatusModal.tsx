@@ -1,6 +1,7 @@
-import { Monitor, Smartphone, Unplug, X } from 'lucide-react';
+import { Download, Monitor, Smartphone, Unplug, X } from 'lucide-react';
 import type { SessionState } from '@yuno/protocol';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 
 interface StatusModalProps {
   open: boolean;
@@ -18,6 +19,7 @@ export function StatusModal({
   onUnpair,
 }: StatusModalProps) {
   const { mounted, visible } = useAnimatedPresence(open, 230);
+  const pwa = usePwaInstall();
   if (!mounted) return null;
 
   const onlineDevices =
@@ -104,13 +106,33 @@ export function StatusModal({
           </div>
         </div>
 
+        {!pwa.isInstalled && (pwa.canPrompt || pwa.isIos) && (
+          <div className="mt-4">
+            {pwa.canPrompt ? (
+              <button
+                type="button"
+                onClick={() => void pwa.promptInstall()}
+                className="yuno-press flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#1E1E24] px-4 py-3 text-sm font-medium text-white hover:bg-white/10"
+              >
+                <Download className="h-4 w-4 text-[#FF0033]" />
+                <span>Install as App</span>
+              </button>
+            ) : (
+              <div className="rounded-2xl border border-white/10 bg-[#0A0A0C] px-4 py-3 text-center text-xs text-zinc-400">
+                Tap <strong className="text-zinc-200">Share</strong> →{' '}
+                <strong className="text-zinc-200">Add to Home Screen</strong> to install as an app.
+              </div>
+            )}
+          </div>
+        )}
+
         <button
           type="button"
           onClick={() => {
             onClose();
             onUnpair();
           }}
-          className="yuno-press mt-6 flex w-full items-center justify-center gap-2 rounded-2xl border border-[#FF0033]/30 bg-[#FF0033]/10 px-4 py-3 text-sm font-medium text-red-200 hover:bg-[#FF0033]/20"
+          className="yuno-press mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-[#FF0033]/30 bg-[#FF0033]/10 px-4 py-3 text-sm font-medium text-red-200 hover:bg-[#FF0033]/20"
         >
           <Unplug className="h-4 w-4" />
           <span>Disconnect / Scan Another TV</span>
