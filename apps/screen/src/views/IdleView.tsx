@@ -30,7 +30,7 @@ const AMBIENT_WALLPAPERS = [
   },
   {
     url: 'https://images.unsplash.com/photo-1609412058473-c199497c3c5d?auto=format&fit=crop&w=1920&q=80',
-    caption: 'Mù Cang Chải · Tây Bắc',
+    caption: 'Mù Cang Chải · Yên Bái',
   },
   {
     url: 'https://images.unsplash.com/photo-1596401057633-54a8fe8ef647?auto=format&fit=crop&w=1920&q=80',
@@ -42,7 +42,7 @@ const AMBIENT_WALLPAPERS = [
   },
   {
     url: 'https://images.unsplash.com/photo-1705253920175-8df4e2408113?auto=format&fit=crop&w=1920&q=80',
-    caption: 'Sài Gòn · Đêm',
+    caption: 'Thành phố Hồ Chí Minh',
   },
 ];
 
