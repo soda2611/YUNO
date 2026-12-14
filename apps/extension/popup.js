@@ -21,6 +21,17 @@ function showError(msg) {
   errorMsgEl.textContent = msg;
 }
 
+function getOsInstallHint() {
+  const ua = navigator.userAgent || '';
+  if (/Windows/i.test(ua)) {
+    return 'First-time setup needed: double-click windows\\install.bat once.';
+  }
+  if (/Macintosh|Mac OS/i.test(ua)) {
+    return 'First-time setup needed: run "bash macos/install.command" once.';
+  }
+  return 'First-time setup needed: run "bash linux/install.sh" once.';
+}
+
 function refreshStatus() {
   chrome.runtime.sendMessage({ type: 'yuno.popup_status' }, (resp) => {
     if (chrome.runtime.lastError || !resp) return;
@@ -72,13 +83,18 @@ toggleBtn.addEventListener('click', () => {
     busy = true;
     toggleBtn.disabled = true;
     serverBtn.disabled = true;
-    toggleBtn.textContent = 'Starting YUNO Server…';
+    toggleBtn.textContent = 'Preparing & Starting Server…';
   }
   const type = wasEnabled ? 'yuno.stop_tv' : 'yuno.start_tv';
   chrome.runtime.sendMessage({ type }, (resp) => {
     busy = false;
     if (resp && resp.ok === false) {
-      showError(resp.error || 'Could not start YUNO Server.');
+      const msg = resp.error || '';
+      showError(
+        /native messaging host not found|native host unavailable/i.test(msg)
+          ? getOsInstallHint()
+          : msg || 'Could not start YUNO Server.',
+      );
       refreshStatus();
       return;
     }
@@ -96,12 +112,17 @@ serverBtn.addEventListener('click', () => {
   toggleBtn.disabled = true;
   serverBtn.disabled = true;
   const starting = !currentCoreOnline;
-  serverBtn.textContent = starting ? 'Starting Server…' : 'Stopping Server…';
+  serverBtn.textContent = starting ? 'Preparing & Starting…' : 'Stopping Server…';
   const type = starting ? 'yuno.start_core' : 'yuno.stop_core';
   chrome.runtime.sendMessage({ type }, (resp) => {
     busy = false;
     if (resp && resp.ok === false) {
-      showError(resp.error || 'Native host unavailable.');
+      const msg = resp.error || '';
+      showError(
+        /native messaging host not found|native host unavailable/i.test(msg)
+          ? getOsInstallHint()
+          : msg || 'Native host unavailable.',
+      );
     }
     refreshStatus();
   });

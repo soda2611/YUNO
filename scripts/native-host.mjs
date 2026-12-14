@@ -86,7 +86,7 @@ async function startCore() {
     fs.writeFileSync(pidFile, String(child.pid), 'utf8');
   }
 
-  const deadline = Date.now() + 45_000;
+  const deadline = Date.now() + 120_000;
   while (Date.now() < deadline) {
     if (await isCoreHealthy()) {
       return { ok: true, status: 'started', pid: child.pid ?? null };

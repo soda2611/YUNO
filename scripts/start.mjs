@@ -13,10 +13,29 @@ const REQUIRED_ARTIFACTS = [
   'apps/mobile/dist/index.html',
 ];
 
+function hasDependencies() {
+  return (
+    fs.existsSync(path.join(rootDir, 'node_modules', 'express')) &&
+    fs.existsSync(path.join(rootDir, 'node_modules', 'ws'))
+  );
+}
+
 function isBuilt() {
   return REQUIRED_ARTIFACTS.every((rel) =>
     fs.existsSync(path.join(rootDir, rel)),
   );
+}
+
+function runNpm(args) {
+  const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  const res = spawnSync(npmCmd, args, {
+    cwd: rootDir,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+  });
+  if (res.status !== 0) {
+    process.exit(res.status ?? 1);
+  }
 }
 
 function findBrowserExecutable() {
@@ -81,17 +100,21 @@ function launchTvBrowser() {
   console.log(`[YUNO] Launched TV browser with extension: ${path.basename(browser)}`);
 }
 
+if (!hasDependencies()) {
+  console.log('[YUNO] Dependencies missing — running npm install automatically...');
+  runNpm(['install']);
+}
+
 if (!isBuilt()) {
   console.log('[YUNO] First run detected — building workspaces automatically...');
-  const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  const build = spawnSync(npmCmd, ['run', 'build'], {
+  runNpm(['run', 'build']);
+}
+
+if (!fs.existsSync(path.join(rootDir, 'data', 'com.hanova.yuno.json'))) {
+  spawnSync(process.execPath, [path.join(__dirname, 'install-native-host.mjs')], {
     cwd: rootDir,
-    stdio: 'inherit',
-    shell: process.platform === 'win32',
+    stdio: 'ignore',
   });
-  if (build.status !== 0) {
-    process.exit(build.status ?? 1);
-  }
 }
 
 const wantsTv = process.argv.includes('--tv');
