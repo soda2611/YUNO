@@ -589,9 +589,10 @@ async function handleCoreDirective(msg) {
         const listPart = msg.payload.playlistId
           ? `&list=${encodeURIComponent(msg.payload.playlistId)}`
           : '';
+        const startAt = Math.max(0, Math.floor(msg.payload.startSec || 0));
         const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(
           msg.payload.videoId,
-        )}${listPart}`;
+        )}${listPart}&t=${startAt}s`;
         let alreadyOnVideo = false;
         if (tvTabId !== null) {
           try {
