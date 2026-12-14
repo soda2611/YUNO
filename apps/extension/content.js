@@ -261,7 +261,6 @@
 
         <div class="left">
           <div class="brand-row">
-            <span class="dot"></span>
             <span id="deviceName">YUNO UI</span>
           </div>
           <h1 style="display:flex;align-items:center;gap:18px;">
@@ -273,7 +272,6 @@
           </h1>
           <p class="tag">YUNO UI · Entertainment, in sync.</p>
           <div class="status-pill">
-            <span class="green-dot"></span>
             <span id="idleStatus">Ready — scan QR or pick a video on your phone</span>
           </div>
         </div>

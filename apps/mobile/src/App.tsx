@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Home, Library } from 'lucide-react';
+import { Home, Library, Tv } from 'lucide-react';
 import { ChannelSheet } from './components/ChannelSheet';
 import { MiniPlayerBar } from './components/MiniPlayerBar';
 import {
@@ -162,13 +162,13 @@ export function App() {
   const currentVideoId =
     yuno.session?.playback.currentItem?.track.videoId ?? null;
 
-  const statusDot = !yuno.wsConnected
-    ? 'bg-amber-400'
+  const statusTone = !yuno.wsConnected
+    ? 'border-amber-500/30 text-amber-300'
     : screenOnline
       ? yuno.session?.playback.status === 'PLAYING'
-        ? 'bg-[#FF0033]'
-        : 'bg-emerald-400'
-      : 'bg-zinc-500';
+        ? 'border-[#FF0033]/40 text-white'
+        : 'border-white/10 text-zinc-200'
+      : 'border-white/10 text-zinc-400';
 
   const statusLabel = !yuno.wsConnected
     ? 'Reconnecting'
@@ -202,9 +202,9 @@ export function App() {
         <button
           type="button"
           onClick={() => setStatusOpen(true)}
-          className="yuno-press flex items-center gap-2 rounded-full border border-white/10 bg-[#141418] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-white/20"
+          className={`yuno-press flex items-center gap-1.5 rounded-full border bg-[#141418] px-3 py-1.5 text-xs font-medium hover:border-white/20 ${statusTone}`}
         >
-          <span className={`h-2 w-2 rounded-full ${statusDot}`} />
+          <Tv className="h-3.5 w-3.5" />
           <span>{statusLabel}</span>
         </button>
       </header>

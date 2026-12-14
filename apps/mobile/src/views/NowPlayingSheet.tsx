@@ -271,8 +271,7 @@ export function NowPlayingSheet({
         >
           <div className="min-w-0 flex-1">
             {isAd && (
-              <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+              <div className="mb-1.5 inline-flex items-center rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
                 <span>Ad Playing on TV</span>
               </div>
             )}

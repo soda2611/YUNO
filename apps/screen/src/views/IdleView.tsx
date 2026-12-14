@@ -110,11 +110,8 @@ export function IdleView({ session, coreConnected }: IdleViewProps) {
       {/* Left: Brand & Status */}
       <div className="relative z-10 flex max-w-xl flex-col justify-between gap-12">
         <div>
-          <div className="flex items-center gap-3.5">
-            <span className="inline-block h-3 w-3 rounded-full bg-[#FF0033] shadow-[0_0_12px_rgba(255,0,51,0.75)] animate-subtle-pulse" />
-            <span className="text-sm font-medium uppercase tracking-[0.25em] text-zinc-400">
-              {session?.deviceName ?? 'YUNO UI'}
-            </span>
+          <div className="text-sm font-medium uppercase tracking-[0.25em] text-zinc-400">
+            {session?.deviceName ?? 'YUNO UI'}
           </div>
 
           <h1 className="mt-5 flex items-center gap-4 text-6xl font-semibold tracking-tight text-white lg:text-7xl">
@@ -130,21 +127,15 @@ export function IdleView({ session, coreConnected }: IdleViewProps) {
         </div>
 
         <div className="flex flex-col gap-3">
-          <div className="inline-flex w-fit items-center gap-3 rounded-full border border-white/10 bg-[#141418] px-5 py-2.5 text-base text-zinc-200">
+          <div className="inline-flex w-fit items-center rounded-full border border-white/10 bg-[#141418] px-5 py-2.5 text-base text-zinc-200">
             {coreConnected ? (
-              <>
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-                <span>
-                  {onlinePhones > 0
-                    ? `${onlinePhones} controller${onlinePhones > 1 ? 's' : ''} connected — pick a video on your phone`
-                    : 'Ready to play — scan with your phone camera'}
-                </span>
-              </>
+              <span>
+                {onlinePhones > 0
+                  ? `${onlinePhones} controller${onlinePhones > 1 ? 's' : ''} connected — pick a video on your phone`
+                  : 'Ready to play — scan with your phone camera'}
+              </span>
             ) : (
-              <>
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                <span>Connecting to YUNO Core…</span>
-              </>
+              <span className="text-amber-300">Connecting to YUNO Core…</span>
             )}
           </div>
         </div>
