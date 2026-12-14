@@ -390,7 +390,7 @@ export function DiscoverView({
               <button
                 type="submit"
                 disabled={!query.trim() || loading}
-                className="flex h-8 shrink-0 items-center justify-center rounded-full bg-[#FF0033] px-3 text-xs font-semibold text-white transition hover:bg-[#FF2A4B] disabled:opacity-40 min-[360px]:px-3.5"
+                className="flex h-7 shrink-0 items-center justify-center rounded-full bg-[#FF0033] px-2.5 text-[11px] font-semibold text-white transition hover:bg-[#FF2A4B] disabled:opacity-40 min-[360px]:px-3"
               >
                 {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Go'}
               </button>
@@ -403,10 +403,10 @@ export function DiscoverView({
               <button
                 type="button"
                 onClick={() => void handlePasteFromClipboard()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#141418] px-3 py-1 text-xs font-medium text-zinc-200 transition hover:border-[#FF0033]/50 hover:text-white"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#141418] px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-[#FF0033]/50 hover:text-white"
               >
-                <ClipboardPaste className="h-3.5 w-3.5 text-[#FF0033]" />
-                <span>Paste YouTube Link</span>
+                <ClipboardPaste className="h-3 w-3 text-[#FF0033]" />
+                <span>Paste Link</span>
               </button>
             </div>
           )}
@@ -517,9 +517,9 @@ export function DiscoverView({
             <button
               type="button"
               onClick={handleClear}
-              className="yuno-press text-xs font-medium text-zinc-400 hover:text-white"
+              className="yuno-press rounded-full border border-white/10 bg-[#141418] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:text-white"
             >
-              Back to Home
+              Clear
             </button>
           </div>
           <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
@@ -549,7 +549,7 @@ export function DiscoverView({
       {!showingSearchOrLink && (
         <>
           {/* Category Chips */}
-          <div className="-mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-1 no-scrollbar min-[360px]:-mx-4 min-[360px]:px-4 md:-mx-6 md:px-6">
+          <div className="-mx-3 flex items-center gap-1.5 overflow-x-auto px-3 pb-1 no-scrollbar min-[360px]:-mx-4 min-[360px]:px-4 md:-mx-6 md:px-6">
             {CATEGORIES.map((cat) => {
               const selected = categoryId === cat.id;
               return (
@@ -557,7 +557,7 @@ export function DiscoverView({
                   key={cat.id || 'all'}
                   type="button"
                   onClick={() => setCategoryId(cat.id)}
-                  className={`yuno-press shrink-0 rounded-full px-4 py-1.5 text-xs font-medium ${
+                  className={`yuno-press shrink-0 rounded-full px-3 py-1 text-[11px] font-medium ${
                     selected
                       ? 'bg-[#FF0033] text-white shadow-md shadow-[#FF0033]/25'
                       : 'border border-white/10 bg-[#141418] text-zinc-300 hover:text-white'

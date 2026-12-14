@@ -180,12 +180,12 @@ export function App() {
       : 'border-white/10 text-zinc-400';
 
   const statusLabel = !yuno.wsConnected
-    ? 'Reconnecting'
+    ? 'Sync…'
     : screenOnline
       ? currentVideoId && yuno.session?.playback.status === 'PLAYING'
-        ? 'Playing on TV'
-        : 'TV Ready'
-      : 'TV Offline';
+        ? 'Playing'
+        : 'Ready'
+      : 'Offline';
 
   return (
     <div className="mx-auto flex h-full w-full max-w-lg flex-col bg-[#0A0A0C] md:max-w-3xl lg:max-w-5xl">
@@ -273,19 +273,19 @@ export function App() {
                 setSearchOpen(false);
                 yuno.sendCommand('cmd.open_app', { appId: 'home' });
               }}
-              className="yuno-press flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-[#141418] px-2.5 text-xs font-medium text-zinc-300 hover:border-white/20 hover:text-white"
+              className="yuno-press flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-[#141418] text-zinc-300 hover:border-white/20 hover:text-white sm:w-auto sm:gap-1.5 sm:px-2.5 sm:text-xs sm:font-medium"
               aria-label="Back to Home OS"
               title="Back to Home OS"
             >
               <Home className="h-3.5 w-3.5 text-[#FF0033]" />
-              <span className="hidden min-[360px]:inline">Home OS</span>
+              <span className="hidden sm:inline">Home</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={() => setStatusOpen(true)}
-            className={`yuno-press flex max-w-[148px] items-center gap-1.5 rounded-full border bg-[#141418] px-2.5 py-1.5 text-xs font-medium hover:border-white/20 min-[360px]:max-w-none min-[360px]:px-3 ${statusTone}`}
+            className={`yuno-press flex h-8 items-center gap-1.5 rounded-full border bg-[#141418] px-2.5 text-[11px] font-medium hover:border-white/20 ${statusTone}`}
           >
             <Tv className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{statusLabel}</span>
