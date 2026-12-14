@@ -154,9 +154,7 @@ export function App() {
         busy={yuno.pairingBusy}
         error={yuno.pairError}
         defaultServerUrl={yuno.serverUrl}
-        savedTvs={yuno.savedTvs}
         onPair={yuno.pairWithCode}
-        onSelectSavedTv={yuno.switchTv}
       />
     );
   }
@@ -402,11 +400,6 @@ export function App() {
         onClose={() => setStatusOpen(false)}
         session={yuno.session}
         wsConnected={yuno.wsConnected}
-        savedTvs={yuno.savedTvs}
-        activeTvId={yuno.activeTvId}
-        onSwitchTv={yuno.switchTv}
-        onRemoveTv={yuno.removeTv}
-        onAddTv={yuno.startAddingTv}
         onUnpair={yuno.unpair}
       />
     </div>
