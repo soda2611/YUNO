@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  ArrowRight,
   ClipboardPaste,
   Clock,
   Heart,
@@ -390,9 +391,15 @@ export function DiscoverView({
               <button
                 type="submit"
                 disabled={!query.trim() || loading}
-                className="flex h-7 shrink-0 items-center justify-center rounded-full bg-[#FF0033] px-2.5 text-[11px] font-semibold text-white transition hover:bg-[#FF2A4B] disabled:opacity-40 min-[360px]:px-3"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FF0033] text-white transition hover:bg-[#FF2A4B] disabled:opacity-40"
+                aria-label="Search"
+                title="Search"
               >
-                {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Go'}
+                {loading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <ArrowRight className="h-3.5 w-3.5" />
+                )}
               </button>
             </div>
           </form>
@@ -406,7 +413,7 @@ export function DiscoverView({
                 className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#141418] px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-[#FF0033]/50 hover:text-white"
               >
                 <ClipboardPaste className="h-3 w-3 text-[#FF0033]" />
-                <span>Paste Link</span>
+                <span>Paste</span>
               </button>
             </div>
           )}
@@ -517,9 +524,11 @@ export function DiscoverView({
             <button
               type="button"
               onClick={handleClear}
-              className="yuno-press rounded-full border border-white/10 bg-[#141418] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:text-white"
+              className="yuno-press flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-[#141418] text-zinc-300 hover:text-white"
+              aria-label="Clear search"
+              title="Clear"
             >
-              Clear
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
           <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">

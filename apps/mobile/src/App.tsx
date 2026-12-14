@@ -285,10 +285,12 @@ export function App() {
           <button
             type="button"
             onClick={() => setStatusOpen(true)}
-            className={`yuno-press flex h-8 items-center gap-1.5 rounded-full border bg-[#141418] px-2.5 text-[11px] font-medium hover:border-white/20 ${statusTone}`}
+            className={`yuno-press flex h-8 w-8 items-center justify-center rounded-full border bg-[#141418] text-[11px] font-medium hover:border-white/20 sm:w-auto sm:gap-1.5 sm:px-2.5 ${statusTone}`}
+            aria-label={statusLabel}
+            title={statusLabel}
           >
             <Tv className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{statusLabel}</span>
+            <span className="hidden truncate sm:inline">{statusLabel}</span>
           </button>
         </div>
       </header>

@@ -595,7 +595,7 @@ export function NowPlayingSheet({
 
         {/* YouTube Player Functions: Speed · Subtitles (CC) · Loop · Aspect Fit/Fill */}
         <div className="flex flex-col gap-2">
-          <div className="grid grid-cols-2 gap-1.5 min-[360px]:grid-cols-4 min-[360px]:gap-2">
+          <div className="grid grid-cols-4 gap-1.5 min-[360px]:gap-2">
             <button
               type="button"
               disabled={isLive}
@@ -621,7 +621,7 @@ export function NowPlayingSheet({
               }`}
             >
               <Captions className="h-3.5 w-3.5" />
-              <span>CC</span>
+              <span className="hidden sm:inline">CC</span>
             </button>
 
             <button
@@ -637,7 +637,7 @@ export function NowPlayingSheet({
               }`}
             >
               <Repeat1 className="h-3.5 w-3.5" />
-              <span>Loop</span>
+              <span className="hidden sm:inline">Loop</span>
             </button>
 
             <button
@@ -658,7 +658,9 @@ export function NowPlayingSheet({
               ) : (
                 <Maximize className="h-3.5 w-3.5" />
               )}
-              <span>{playback.aspectMode === 'cover' ? 'Fill' : 'Fit'}</span>
+              <span className="hidden sm:inline">
+                {playback.aspectMode === 'cover' ? 'Fill' : 'Fit'}
+              </span>
             </button>
           </div>
 
@@ -732,10 +734,12 @@ export function NowPlayingSheet({
               onStop();
               onClose();
             }}
-            className="yuno-press flex shrink-0 items-center gap-1.5 rounded-xl bg-[#1E1E24] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:text-[#FF2A4B]"
+            className="yuno-press flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#1E1E24] text-xs font-medium text-zinc-300 hover:text-[#FF2A4B] sm:h-auto sm:w-auto sm:gap-1.5 sm:px-3 sm:py-1.5"
+            aria-label="Stop"
+            title="Stop"
           >
             <Square className="h-3 w-3 fill-current" />
-            <span>Stop</span>
+            <span className="hidden sm:inline">Stop</span>
           </button>
         </div>
 
@@ -754,10 +758,10 @@ export function NowPlayingSheet({
               <Moon className="h-3.5 w-3.5 text-[#FF0033]" />
               <span>
                 {sleepMode === 'end_of_video'
-                  ? 'Sleep: End'
+                  ? 'End'
                   : sleepMode === 'duration' && sleepEndsAtMs
-                    ? `Sleep: ${Math.max(1, Math.ceil((sleepEndsAtMs - sleepTickMs) / 60_000))}m`
-                    : 'Sleep Timer'}
+                    ? `${Math.max(1, Math.ceil((sleepEndsAtMs - sleepTickMs) / 60_000))}m`
+                    : 'Sleep'}
               </span>
             </button>
 
@@ -781,8 +785,8 @@ export function NowPlayingSheet({
               />
               <span>
                 {playback.sponsorBlockEnabled !== false
-                  ? 'Skip Sponsors'
-                  : 'Sponsors: Off'}
+                  ? 'Sponsors'
+                  : 'Sponsors Off'}
               </span>
             </button>
           </div>
