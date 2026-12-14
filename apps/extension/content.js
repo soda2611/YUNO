@@ -135,7 +135,8 @@
           display: flex;
           align-items: center;
           justify-content: space-between;
-          padding: 48px 80px;
+          gap: clamp(32px, 5vw, 96px);
+          padding: clamp(40px, 5vh, 80px) clamp(48px, 6vw, 120px);
           overflow: hidden;
           transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
           animation: yunoFadeIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -144,8 +145,8 @@
           position: absolute;
           left: -160px;
           top: -160px;
-          width: 560px;
-          height: 560px;
+          width: clamp(460px, 42vw, 820px);
+          height: clamp(460px, 42vw, 820px);
           border-radius: 9999px;
           background: radial-gradient(circle, rgba(255, 0, 51, 0.22) 0%, transparent 70%);
           filter: blur(90px);
@@ -153,8 +154,8 @@
         }
         .top-actions {
           position: fixed;
-          top: 32px;
-          right: 48px;
+          top: clamp(28px, 4vh, 52px);
+          right: clamp(40px, 5vw, 96px);
           display: flex;
           align-items: center;
           gap: 12px;
@@ -162,7 +163,7 @@
         }
         .clock {
           font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-          font-size: 20px;
+          font-size: clamp(18px, 1.8vw, 30px);
           color: #A1A1AA;
           margin-right: 4px;
         }
@@ -177,12 +178,12 @@
           cursor: pointer;
         }
         .btn:hover { border-color: rgba(255, 0, 51, 0.55); color: #fff; }
-        .left { position: relative; z-index: 1; max-width: 560px; }
+        .left { position: relative; z-index: 1; max-width: min(740px, 50vw); }
         .brand-row {
           display: flex;
           align-items: center;
           gap: 12px;
-          font-size: 13px;
+          font-size: clamp(13px, 1.15vw, 20px);
           letter-spacing: 0.22em;
           text-transform: uppercase;
           color: #A1A1AA;
@@ -194,18 +195,19 @@
           background: #FF0033;
           box-shadow: 0 0 12px rgba(255, 0, 51, 0.8);
         }
-        h1 { margin: 18px 0 0; font-size: 68px; font-weight: 700; letter-spacing: -0.02em; }
-        .tag { margin: 10px 0 0; font-size: 24px; color: #D4D4D8; }
+        h1 { margin: 18px 0 0; font-size: clamp(52px, 5.5vw, 96px); font-weight: 700; letter-spacing: -0.02em; }
+        .yt-logo-svg { width: clamp(50px, 5vw, 88px); height: clamp(50px, 5vw, 88px); flex-shrink: 0; }
+        .tag { margin: 12px 0 0; font-size: clamp(20px, 2vw, 34px); color: #D4D4D8; }
         .status-pill {
-          margin-top: 36px;
+          margin-top: clamp(28px, 4vh, 52px);
           display: inline-flex;
           align-items: center;
-          gap: 10px;
-          padding: 10px 18px;
+          gap: 12px;
+          padding: clamp(10px, 1.1vw, 16px) clamp(18px, 1.8vw, 28px);
           border-radius: 9999px;
           border: 1px solid rgba(255, 255, 255, 0.1);
           background: #141418;
-          font-size: 15px;
+          font-size: clamp(14px, 1.25vw, 22px);
           color: #E4E4E7;
         }
         .green-dot { width: 9px; height: 9px; border-radius: 9999px; background: #34D399; }
@@ -214,46 +216,46 @@
           z-index: 1;
           background: #141418;
           border: 1px solid rgba(255, 255, 255, 0.1);
-          border-radius: 26px;
-          padding: 28px;
+          border-radius: clamp(24px, 2.2vw, 36px);
+          padding: clamp(24px, 2.4vw, 40px);
           text-align: center;
-          width: 280px;
+          width: clamp(300px, 24vw, 440px);
           flex-shrink: 0;
         }
         .qr-box {
-          width: 210px;
-          height: 210px;
+          width: clamp(230px, 18.5vw, 350px);
+          height: clamp(230px, 18.5vw, 350px);
           margin: 0 auto;
           background: #fff;
-          border-radius: 16px;
-          padding: 10px;
+          border-radius: clamp(14px, 1.4vw, 24px);
+          padding: clamp(10px, 1vw, 18px);
           display: flex;
           align-items: center;
           justify-content: center;
         }
         .qr-box svg { width: 100%; height: 100%; display: block; }
         .card-label {
-          margin-top: 18px;
-          font-size: 11px;
+          margin-top: clamp(16px, 1.6vw, 26px);
+          font-size: clamp(11px, 0.95vw, 15px);
           letter-spacing: 0.2em;
           text-transform: uppercase;
           color: #A1A1AA;
         }
         .code {
-          margin-top: 6px;
+          margin-top: 8px;
           font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-          font-size: 38px;
+          font-size: clamp(36px, 3vw, 56px);
           font-weight: 700;
           letter-spacing: 0.2em;
         }
         .lan {
-          margin-top: 12px;
+          margin-top: 14px;
           display: inline-block;
-          padding: 6px 14px;
+          padding: 8px 18px;
           border-radius: 9999px;
           background: #1E1E24;
           font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-          font-size: 12px;
+          font-size: clamp(12px, 1.05vw, 18px);
           color: #D4D4D8;
         }
       </style>
@@ -267,8 +269,8 @@
           <div class="brand-row">
             <span id="deviceName">YouTube TV</span>
           </div>
-          <h1 style="display:flex;align-items:center;gap:18px;">
-            <svg viewBox="0 0 24 24" style="width:60px;height:60px;flex-shrink:0;" aria-hidden="true">
+          <h1 style="display:flex;align-items:center;gap:clamp(14px, 1.6vw, 26px);">
+            <svg viewBox="0 0 24 24" class="yt-logo-svg" aria-hidden="true">
               <path fill="#FF0033" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814z"></path>
               <polygon points="9.545 15.568 15.818 12 9.545 8.432" fill="#FFFFFF"></polygon>
             </svg>
@@ -362,15 +364,15 @@
         .hud.visible { opacity: 1; transform: translateY(0); }
         .unmute-btn {
           position: fixed;
-          top: 28px;
+          top: clamp(24px, 3.5vh, 48px);
           left: 50%;
           transform: translate(-50%, -6px);
           background: rgba(20, 20, 24, 0.94);
           border: 1px solid rgba(255, 0, 51, 0.65);
           color: #fff;
           border-radius: 9999px;
-          padding: 10px 20px;
-          font-size: 14px;
+          padding: clamp(12px, 1.2vw, 18px) clamp(22px, 2.2vw, 34px);
+          font-size: clamp(14px, 1.25vw, 20px);
           font-weight: 500;
           cursor: pointer;
           pointer-events: none;
@@ -387,19 +389,19 @@
         }
         .vol-pill {
           position: fixed;
-          top: 32px;
-          right: 44px;
+          top: clamp(28px, 4vh, 52px);
+          right: clamp(36px, 4.5vw, 84px);
           background: rgba(20, 20, 24, 0.94);
           border: 1px solid rgba(255, 255, 255, 0.12);
-          border-radius: 16px;
-          padding: 10px 16px;
+          border-radius: clamp(14px, 1.4vw, 22px);
+          padding: clamp(12px, 1.1vw, 18px) clamp(18px, 1.8vw, 28px);
           display: flex;
           opacity: 0;
           pointer-events: none;
           transform: translateY(-6px) scale(0.96);
           transition: opacity 200ms ease, transform 200ms ease;
           align-items: center;
-          gap: 12px;
+          gap: clamp(12px, 1.2vw, 18px);
           box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
         }
         .vol-pill.show {
@@ -407,8 +409,8 @@
           transform: translateY(0) scale(1);
         }
         .vol-track {
-          width: 110px;
-          height: 6px;
+          width: clamp(120px, 11vw, 200px);
+          height: clamp(6px, 0.55vw, 10px);
           border-radius: 9999px;
           background: rgba(255, 255, 255, 0.15);
           overflow: hidden;
@@ -416,66 +418,66 @@
         .vol-fill { height: 100%; background: #FF0033; border-radius: 9999px; transition: width 150ms ease; }
         .bar {
           background: linear-gradient(to top, rgba(0,0,0,0.94) 0%, rgba(0,0,0,0.62) 60%, transparent 100%);
-          padding: 88px 52px 36px;
+          padding: clamp(80px, 9vh, 140px) clamp(44px, 5vw, 96px) clamp(32px, 4.5vh, 64px);
         }
         .row {
           display: flex;
           align-items: flex-end;
           justify-content: space-between;
-          gap: 24px;
+          gap: clamp(24px, 3vw, 48px);
         }
         .status {
-          font-size: 12px;
+          font-size: clamp(13px, 1.1vw, 18px);
           font-weight: 700;
           letter-spacing: 0.18em;
           text-transform: uppercase;
           color: #FF2A4B;
         }
         .title {
-          margin: 6px 0 0;
-          font-size: 28px;
+          margin: 8px 0 0;
+          font-size: clamp(26px, 2.6vw, 46px);
           font-weight: 600;
           line-height: 1.2;
-          max-width: 72vw;
+          max-width: 68vw;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
         }
-        .channel { margin: 4px 0 0; font-size: 16px; color: #D4D4D8; }
+        .channel { margin: 6px 0 0; font-size: clamp(16px, 1.45vw, 24px); color: #D4D4D8; }
         .upnext {
-          background: rgba(20, 20, 24, 0.9);
+          background: rgba(20, 20, 24, 0.92);
           border: 1px solid rgba(255, 255, 255, 0.1);
-          border-radius: 14px;
-          padding: 10px 16px;
-          max-width: 280px;
+          border-radius: clamp(14px, 1.4vw, 22px);
+          padding: clamp(12px, 1.2vw, 20px) clamp(18px, 1.8vw, 28px);
+          max-width: clamp(280px, 24vw, 440px);
         }
         .upnext-label {
-          font-size: 10px;
+          font-size: clamp(11px, 0.9vw, 15px);
           letter-spacing: 0.16em;
           text-transform: uppercase;
           color: #A1A1AA;
         }
         .upnext-title {
-          margin-top: 3px;
-          font-size: 13px;
+          margin-top: 4px;
+          font-size: clamp(14px, 1.25vw, 20px);
           font-weight: 500;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
         }
         .progress-wrap {
-          margin-top: 16px;
+          margin-top: clamp(16px, 2vh, 28px);
           display: flex;
           align-items: center;
-          gap: 14px;
+          gap: clamp(14px, 1.4vw, 22px);
           font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-          font-size: 14px;
+          font-size: clamp(14px, 1.25vw, 20px);
           color: #E4E4E7;
         }
         .track {
           position: relative;
           flex: 1;
-          height: 6px;
+          height: clamp(6px, 0.6vw, 10px);
           border-radius: 9999px;
           background: rgba(255, 255, 255, 0.22);
         }
@@ -488,11 +490,11 @@
         }
         .dot-head {
           position: absolute;
-          right: -5px;
+          right: -6px;
           top: 50%;
           transform: translateY(-50%);
-          width: 11px;
-          height: 11px;
+          width: clamp(12px, 1vw, 18px);
+          height: clamp(12px, 1vw, 18px);
           border-radius: 9999px;
           background: #fff;
         }
