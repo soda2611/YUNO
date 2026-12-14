@@ -75,16 +75,30 @@ Scan the QR code displayed on the TV screen (or open the LAN URL printed in the 
 
 ---
 
-## Linux / Zorin OS Setup (Fresh Machine Ready)
+## Fresh-Machine Installers (Zero Dev Tools Required)
 
-On a fresh Zorin OS / Ubuntu / Debian machine (even without Node.js or dev tools installed), run:
+### Windows 10 / 11
+
+Double-click [`windows/install.bat`](windows/install.bat) (automatically installs Node.js LTS via `winget` if missing, builds YUNO, registers One-Click Extension Native Messaging, and offers to launch TV mode).
+
+### macOS
+
+Double-click [`macos/install.command`](macos/install.command) or run:
+
+```bash
+bash macos/install.command
+```
+
+### Linux (Zorin OS / Ubuntu / Debian / Fedora / Arch)
+
+On a fresh Linux machine (even without Node.js or dev tools installed), run:
 
 ```bash
 bash linux/install.sh
 ```
 
 The installer automatically:
-- Installs **Node.js 20 LTS** via `apt` if missing or outdated.
+- Installs **Node.js 20+** via `apt`, `dnf`, or `pacman` if missing or outdated.
 - Runs `npm install` and `npm run build`.
 - Registers the Extension **Native Messaging** host (`One-Click Start`).
 - Installs & starts `yuno-core.service` as a `systemd --user` background service.

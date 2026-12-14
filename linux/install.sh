@@ -32,6 +32,22 @@ if [ "$NEED_NODE" -eq 1 ]; then
       echo "[YUNO] Please install Node.js >= 20 and re-run." >&2
       exit 1
     fi
+  elif command -v dnf >/dev/null 2>&1; then
+    read -r -p "Install Node.js 20 automatically via dnf (sudo)? [Y/n] " INSTALL_NODE
+    if [[ "${INSTALL_NODE:-Y}" =~ ^[Yy]$ ]]; then
+      sudo dnf install -y nodejs20 || sudo dnf install -y nodejs
+    else
+      echo "[YUNO] Please install Node.js >= 20 and re-run." >&2
+      exit 1
+    fi
+  elif command -v pacman >/dev/null 2>&1; then
+    read -r -p "Install Node.js & npm automatically via pacman (sudo)? [Y/n] " INSTALL_NODE
+    if [[ "${INSTALL_NODE:-Y}" =~ ^[Yy]$ ]]; then
+      sudo pacman -Sy --noconfirm nodejs npm curl
+    else
+      echo "[YUNO] Please install Node.js >= 20 and re-run." >&2
+      exit 1
+    fi
   else
     echo "[YUNO] Please install Node.js >= 20 and re-run." >&2
     exit 1
