@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: yuno-tv-relay
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: YUNO_REGION
+        value: VN

@@ -5,6 +5,7 @@ import { LocalMediaLibrary } from './media/localMedia.js';
 import { PairingService } from './pairing/pairingService.js';
 import { LibraryStore } from './state/libraryStore.js';
 import { PlaybackEngine } from './state/playbackMachine.js';
+import { RoomManager } from './state/roomManager.js';
 import { SessionStore } from './state/sessionStore.js';
 import { SleepInhibitor } from './system/inhibitor.js';
 import { MdnsAdvertiser } from './system/mdns.js';
@@ -19,9 +20,10 @@ async function main(): Promise<void> {
   const [persisted] = await Promise.all([store.load(), library.load()]);
 
   const mdns = new MdnsAdvertiser();
-  const mdnsUrl = mdns.start(config.port, config.deviceName);
+  const mdnsUrl = config.publicUrl ? null : mdns.start(config.port, config.deviceName);
   const lanIp = detectLanIp();
-  const lanUrl = `http://${lanIp}:${config.port}`;
+  const lanUrl = config.publicUrl ?? `http://${lanIp}:${config.port}`;
+  const allowRemoteScreen = Boolean(config.publicUrl);
 
   const pairing = new PairingService({
     lanUrl,
@@ -39,7 +41,33 @@ async function main(): Promise<void> {
 
   const youtube = new YouTubeClient(config.youtubeApiKey);
   const inhibitor = new SleepInhibitor();
-  const hub = new WsHub({ engine, pairing, store, inhibitor, library });
+  const hub = new WsHub({
+    engine,
+    pairing,
+    store,
+    inhibitor,
+    library,
+    allowRemoteScreen,
+  });
+
+  const rooms = new RoomManager({
+    baseDataDir: config.dataDir,
+    deviceName: config.deviceName,
+    lanUrl,
+    mdnsUrl,
+    inhibitor,
+    allowRemoteScreen,
+    defaultRoom: {
+      roomId: 'default',
+      engine,
+      pairing,
+      store,
+      library,
+      hub,
+      tvHomeFeed: [],
+      lastActivityMs: Date.now(),
+    },
+  });
 
   const app = createHttpApp({
     config,
@@ -48,6 +76,7 @@ async function main(): Promise<void> {
     youtube,
     library,
     localMedia,
+    rooms,
     onPaired: () => {
       hub.broadcastState();
       void hub.persistNow();
@@ -58,16 +87,15 @@ async function main(): Promise<void> {
   });
 
   const server = http.createServer(app);
-  hub.attach(server);
+  rooms.attach(server);
 
-  // Periodically check if LAN IP changed (e.g., DHCP lease renewal)
+  // Periodically check if LAN IP changed (local mode only)
   const ipRefreshTimer = setInterval(() => {
+    if (config.publicUrl) return;
     const nextIp = detectLanIp();
     const nextUrl = `http://${nextIp}:${config.port}`;
     if (nextUrl !== pairing.getPairingInfo().lanUrl) {
-      pairing.updateLanUrl(nextUrl);
-      engine.updatePairing(pairing.getPairingInfo());
-      hub.broadcastState();
+      rooms.updateAllLanUrls(nextUrl);
     }
   }, 30_000);
 
@@ -94,7 +122,7 @@ async function main(): Promise<void> {
     clearInterval(ipRefreshTimer);
     mdns.stop();
     inhibitor.release();
-    await hub.close();
+    await rooms.closeAll();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     process.exit(0);
   };

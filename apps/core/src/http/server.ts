@@ -10,6 +10,7 @@ import type { LocalMediaLibrary } from '../media/localMedia.js';
 import type { PairingService } from '../pairing/pairingService.js';
 import type { LibraryStore } from '../state/libraryStore.js';
 import type { PlaybackEngine, TransitionEffects } from '../state/playbackMachine.js';
+import type { RoomContext, RoomManager } from '../state/roomManager.js';
 import { YouTubeClient, YouTubeServiceError } from '../youtube/client.js';
 
 const PairExchangeBodySchema = z.object({
@@ -38,12 +39,36 @@ export function createHttpApp(options: {
   youtube: YouTubeClient;
   library?: LibraryStore;
   localMedia?: LocalMediaLibrary;
+  rooms?: RoomManager;
   onPaired?: () => void;
   onEffects?: (effects: TransitionEffects) => void;
 }) {
-  const { config, engine, pairing, youtube, library, localMedia, onPaired, onEffects } = options;
+  const { config, engine, pairing, youtube, library, localMedia, rooms, onPaired, onEffects } = options;
   const app = express();
   let tvHomeFeed: VideoTrack[] = [];
+
+  const allowRemoteScreen = Boolean(config.publicUrl);
+
+  const resolveScreenRoom = (req: Request): RoomContext | null => {
+    if (!rooms) return null;
+    const rawRoom =
+      (typeof req.query.roomId === 'string' ? req.query.roomId : undefined) ??
+      (typeof req.headers['x-yuno-room'] === 'string' ? req.headers['x-yuno-room'] : undefined);
+    return rooms.getOrCreateRoom(rawRoom);
+  };
+
+  const canAccessScreen = (req: Request, room: RoomContext | null): boolean => {
+    if (isLoopbackIp(req.socket.remoteAddress)) return true;
+    if (!allowRemoteScreen) return false;
+    const headerToken =
+      typeof req.headers['x-yuno-screen-token'] === 'string'
+        ? req.headers['x-yuno-screen-token']
+        : typeof req.query.token === 'string'
+          ? req.query.token
+          : null;
+    const targetPairing = room?.pairing ?? pairing;
+    return targetPairing.verifyScreenToken(headerToken);
+  };
 
   app.disable('x-powered-by');
   app.use(express.json({ limit: '64kb' }));
@@ -65,6 +90,18 @@ export function createHttpApp(options: {
   const requireMobileAuth = (req: Request, res: Response, next: NextFunction) => {
     const auth = req.headers.authorization;
     const token = auth?.startsWith('Bearer ') ? auth.slice(7).trim() : null;
+    if (rooms) {
+      const room = rooms.findRoomByMobileToken(token);
+      if (!room) {
+        res.status(401).json({
+          error: { code: 'UNAUTHORIZED', message: 'Device pairing required.' },
+        });
+        return;
+      }
+      (req as Request & { yunoRoom?: RoomContext }).yunoRoom = room;
+      next();
+      return;
+    }
     const device = pairing.authenticateMobileToken(token);
     if (!device) {
       res.status(401).json({
@@ -90,49 +127,57 @@ export function createHttpApp(options: {
   });
 
   app.get('/api/screen/bootstrap', (req: Request, res: Response) => {
-    if (!isLoopbackIp(req.socket.remoteAddress)) {
+    if (!allowRemoteScreen && !isLoopbackIp(req.socket.remoteAddress)) {
       res.status(403).json({
         error: { code: 'FORBIDDEN', message: 'Screen bootstrap is local-only.' },
       });
       return;
     }
+    const room = resolveScreenRoom(req);
+    const targetPairing = room?.pairing ?? pairing;
+    const targetEngine = room?.engine ?? engine;
     res.json({
-      screenToken: pairing.getScreenBootstrapToken(),
-      sessionId: engine.getState().sessionId,
+      roomId: room?.roomId ?? 'default',
+      screenToken: targetPairing.getScreenBootstrapToken(),
+      sessionId: targetEngine.getState().sessionId,
       deviceName: config.deviceName,
     });
   });
 
   app.get('/api/screen/state', (req: Request, res: Response) => {
-    if (!isLoopbackIp(req.socket.remoteAddress)) {
+    const room = resolveScreenRoom(req);
+    if (!canAccessScreen(req, room)) {
       res.status(403).json({
         error: { code: 'FORBIDDEN', message: 'Screen state is local-only.' },
       });
       return;
     }
-    res.json({ state: engine.getState() });
+    res.json({ state: (room?.engine ?? engine).getState() });
   });
 
   app.get('/api/screen/library', (req: Request, res: Response) => {
-    if (!isLoopbackIp(req.socket.remoteAddress)) {
+    const room = resolveScreenRoom(req);
+    if (!canAccessScreen(req, room)) {
       res.status(403).json({
         error: { code: 'FORBIDDEN', message: 'Screen library is local-only.' },
       });
       return;
     }
+    const targetLib = room?.library ?? library;
     res.json(
-      library?.getSnapshot() ?? { history: [], favorites: [], channels: [] },
+      targetLib?.getSnapshot() ?? { history: [], favorites: [], channels: [] },
     );
   });
 
   app.get('/api/screen/qr', async (req: Request, res: Response) => {
-    if (!isLoopbackIp(req.socket.remoteAddress)) {
+    const room = resolveScreenRoom(req);
+    if (!allowRemoteScreen && !isLoopbackIp(req.socket.remoteAddress)) {
       res.status(403).json({
         error: { code: 'FORBIDDEN', message: 'Screen QR is local-only.' },
       });
       return;
     }
-    const { lanUrl, code } = engine.getState().pairing;
+    const { lanUrl, code } = (room?.engine ?? engine).getState().pairing;
     const targetUrl = `${lanUrl}/?pair=${encodeURIComponent(code)}`;
     try {
       const svg = await QRCode.toString(targetUrl, {
@@ -149,7 +194,8 @@ export function createHttpApp(options: {
   });
 
   app.post('/api/screen/command', (req: Request, res: Response) => {
-    if (!isLoopbackIp(req.socket.remoteAddress)) {
+    const room = resolveScreenRoom(req);
+    if (!canAccessScreen(req, room)) {
       res.status(403).json({
         error: { code: 'FORBIDDEN', message: 'Screen command is local-only.' },
       });
@@ -171,18 +217,24 @@ export function createHttpApp(options: {
       });
       return;
     }
-    const result = engine.handleMobileCommand(parsed.data, 'tv-screen');
-    onEffects?.(result.effects);
+    const targetEngine = room?.engine ?? engine;
+    const result = targetEngine.handleMobileCommand(parsed.data, 'tv-screen');
+    if (room) {
+      room.hub.applyExternalEffects(result.effects);
+    } else {
+      onEffects?.(result.effects);
+    }
     res.json({
       ok: result.ok,
       error: result.error,
-      state: engine.getState(),
+      state: targetEngine.getState(),
     });
   });
 
   app.post('/api/screen/home-feed', (req: Request, res: Response) => {
-    if (!isLoopbackIp(req.ip)) {
-      res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Localhost only.' } });
+    const room = resolveScreenRoom(req);
+    if (!canAccessScreen(req, room)) {
+      res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Forbidden.' } });
       return;
     }
     const parsed = z
@@ -194,8 +246,12 @@ export function createHttpApp(options: {
       });
       return;
     }
-    tvHomeFeed = parsed.data.tracks;
-    res.json({ ok: true, count: tvHomeFeed.length });
+    if (room) {
+      room.tvHomeFeed = parsed.data.tracks;
+    } else {
+      tvHomeFeed = parsed.data.tracks;
+    }
+    res.json({ ok: true, count: parsed.data.tracks.length });
   });
 
   app.post('/api/pair/exchange', (req: Request, res: Response) => {
@@ -203,6 +259,32 @@ export function createHttpApp(options: {
     if (!parsed.success) {
       res.status(400).json({
         error: { code: 'INVALID_BODY', message: 'Pairing code is required.' },
+      });
+      return;
+    }
+
+    if (rooms) {
+      const exchanged = rooms.exchangePairingCode(
+        parsed.data.pairCode,
+        parsed.data.deviceName,
+      );
+      if (!exchanged) {
+        res.status(401).json({
+          error: {
+            code: 'INVALID_PAIR_CODE',
+            message: 'Invalid or expired pairing code.',
+          },
+        });
+        return;
+      }
+      exchanged.room.engine.setDevices(exchanged.room.pairing.getConnectedDevicesList());
+      exchanged.room.hub.broadcastState();
+      void exchanged.room.hub.persistNow();
+      res.json({
+        deviceId: exchanged.deviceId,
+        deviceToken: exchanged.deviceToken,
+        deviceName: exchanged.name,
+        sessionId: exchanged.room.engine.getState().sessionId,
       });
       return;
     }
@@ -232,9 +314,10 @@ export function createHttpApp(options: {
     });
   });
 
-  app.get('/api/session', requireMobileAuth, (_req: Request, res: Response) => {
+  app.get('/api/session', requireMobileAuth, (req: Request, res: Response) => {
+    const room = (req as Request & { yunoRoom?: RoomContext }).yunoRoom;
     res.json({
-      state: engine.getState(),
+      state: (room?.engine ?? engine).getState(),
       searchEnabled: youtube.isSearchEnabled(),
     });
   });
@@ -284,10 +367,12 @@ export function createHttpApp(options: {
   });
 
   app.get('/api/feed', requireMobileAuth, async (req: Request, res: Response) => {
+    const room = (req as Request & { yunoRoom?: RoomContext }).yunoRoom;
+    const activeFeed = room ? room.tvHomeFeed : tvHomeFeed;
     const category = typeof req.query.category === 'string' ? req.query.category : undefined;
     const page = Number(req.query.page ?? 0) || 0;
-    if (!category && page === 0 && tvHomeFeed.length > 0) {
-      res.json({ results: tvHomeFeed, regionCode: config.regionCode, source: 'tv-youtube' });
+    if (!category && page === 0 && activeFeed.length > 0) {
+      res.json({ results: activeFeed, regionCode: config.regionCode, source: 'tv-youtube' });
       return;
     }
     try {
@@ -346,37 +431,41 @@ export function createHttpApp(options: {
     }
   });
 
-  app.get('/api/library', requireMobileAuth, (_req: Request, res: Response) => {
+  app.get('/api/library', requireMobileAuth, (req: Request, res: Response) => {
+    const targetLib = (req as Request & { yunoRoom?: RoomContext }).yunoRoom?.library ?? library;
     res.json(
-      library?.getSnapshot() ?? { history: [], favorites: [], channels: [] },
+      targetLib?.getSnapshot() ?? { history: [], favorites: [], channels: [] },
     );
   });
 
   app.post('/api/library/favorites/toggle', requireMobileAuth, (req: Request, res: Response) => {
+    const targetLib = (req as Request & { yunoRoom?: RoomContext }).yunoRoom?.library ?? library;
     const parsed = VideoTrackSchema.safeParse(req.body);
-    if (!parsed.success || !library) {
+    if (!parsed.success || !targetLib) {
       res.status(400).json({
         error: { code: 'INVALID_BODY', message: 'Invalid video track.' },
       });
       return;
     }
-    res.json(library.toggleFavorite(parsed.data));
+    res.json(targetLib.toggleFavorite(parsed.data));
   });
 
   app.post('/api/library/channels/toggle', requireMobileAuth, (req: Request, res: Response) => {
+    const targetLib = (req as Request & { yunoRoom?: RoomContext }).yunoRoom?.library ?? library;
     const parsed = ToggleChannelBodySchema.safeParse(req.body);
-    if (!parsed.success || !library) {
+    if (!parsed.success || !targetLib) {
       res.status(400).json({
         error: { code: 'INVALID_BODY', message: 'Invalid channel payload.' },
       });
       return;
     }
-    res.json(library.toggleChannel(parsed.data));
+    res.json(targetLib.toggleChannel(parsed.data));
   });
 
-  app.delete('/api/library/history', requireMobileAuth, (_req: Request, res: Response) => {
+  app.delete('/api/library/history', requireMobileAuth, (req: Request, res: Response) => {
+    const targetLib = (req as Request & { yunoRoom?: RoomContext }).yunoRoom?.library ?? library;
     res.json({
-      library: library?.clearHistory() ?? { history: [], favorites: [], channels: [] },
+      library: targetLib?.clearHistory() ?? { history: [], favorites: [], channels: [] },
     });
   });
 

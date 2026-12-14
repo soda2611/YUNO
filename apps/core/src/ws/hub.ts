@@ -49,6 +49,7 @@ export class WsHub {
       store: SessionStore;
       inhibitor: SleepInhibitor;
       library?: LibraryStore;
+      allowRemoteScreen?: boolean;
     },
   ) {
     this.wss = new WebSocketServer({ noServer: true });
@@ -121,7 +122,7 @@ export class WsHub {
     await new Promise<void>((resolve) => this.wss.close(() => resolve()));
   }
 
-  private handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
+  public handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
     const url = new URL(req.url || '/', 'http://127.0.0.1');
     const token = url.searchParams.get('token');
 
@@ -142,7 +143,10 @@ export class WsHub {
       const remote = req.socket.remoteAddress ?? '';
       const isLoopback =
         remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
-      if (!isLoopback || !this.options.pairing.verifyScreenToken(token)) {
+      if (
+        (!isLoopback && !this.options.allowRemoteScreen) ||
+        !this.options.pairing.verifyScreenToken(token)
+      ) {
         socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
         socket.destroy();
         return;

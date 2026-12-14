@@ -4,11 +4,14 @@
   "version": "0.1.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtAWZ5ADB3n85RIcdazd6koRRuw7mag55XEhK8f6GhCiz45maL7ssI0DuTdpgU7yKcHKjnc2KqTs0GJqgArVlh1oATLBvXww89ZAEA8XlHkTkQmMJnUcqqJnghc0gqq6I8Luon60rg7WJ6GeJekJ3yTrs0wvplx/Akl1gV9JLc2C5Kt8XnU7CputY2rW7C8CmBIkrjT5ervOeWXGkYbOIV979SHSa/zP74pgesbqXpLGWSUER+lEQox/0YGKZBcyC8PTx+IyptwwVG956Woq9YeNde3HaL1vZp+EnNTDdbf9gvUMVIVX19dnJK/OO9/7Pe74C0M8Ulumj83Np2149dQIDAQAB",
   "description": "Transforms YouTube into a clean, mobile-controlled YUNO TV experience. Made with care by Hanova.",
-  "permissions": ["tabs", "storage", "alarms", "nativeMessaging"],
+  "permissions": ["tabs", "storage", "alarms"],
   "host_permissions": [
     "https://www.youtube.com/*",
     "http://127.0.0.1:7420/*",
-    "http://localhost:7420/*"
+    "http://localhost:7420/*",
+    "https://*.onrender.com/*",
+    "https://*.up.railway.app/*",
+    "https://*.fly.dev/*"
   ],
   "background": {
     "service_worker": "background.js",

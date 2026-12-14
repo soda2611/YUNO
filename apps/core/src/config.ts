@@ -10,6 +10,7 @@ dotenv.config({ path: path.join(REPO_ROOT, '.env') });
 
 export interface CoreConfig {
   port: number;
+  publicUrl: string | null;
   deviceName: string;
   dataDir: string;
   mediaDir: string;
@@ -20,8 +21,10 @@ export interface CoreConfig {
 }
 
 export function loadConfig(overrides: Partial<CoreConfig> = {}): CoreConfig {
-  const portRaw = Number(process.env.YUNO_PORT ?? 7420);
+  const portRaw = Number(process.env.PORT ?? process.env.YUNO_PORT ?? 7420);
   const port = Number.isFinite(portRaw) && portRaw > 0 ? portRaw : 7420;
+  const publicUrlRaw = process.env.PUBLIC_URL?.trim().replace(/\/+$/, '') || '';
+  const publicUrl = publicUrlRaw.length > 0 ? publicUrlRaw : null;
   const dataDirEnv = process.env.YUNO_DATA_DIR?.trim() || './data';
   const dataDir = path.isAbsolute(dataDirEnv)
     ? dataDirEnv
@@ -39,6 +42,7 @@ export function loadConfig(overrides: Partial<CoreConfig> = {}): CoreConfig {
 
   return {
     port,
+    publicUrl,
     deviceName: process.env.YUNO_DEVICE_NAME?.trim() || 'Living Room TV',
     dataDir,
     mediaDir,

@@ -1,26 +1,36 @@
-const CORE_HTTP_BASE = 'http://127.0.0.1:7420';
-const CORE_WS_BASE = 'ws://127.0.0.1:7420';
+import { YUNO_SERVER_URL } from './config.js';
+
+const CORE_HTTP_BASE = YUNO_SERVER_URL.replace(/\/+$/, '');
+const CORE_WS_BASE = CORE_HTTP_BASE.replace(/^http(s?):/, 'ws$1:');
 const IDLE_SCREEN_URL = 'https://www.youtube.com/';
 const LOCAL_MEDIA_SCREEN_URL = `${CORE_HTTP_BASE}/screen/?ext=1`;
-const NATIVE_HOST_NAME = 'com.hanova.yuno';
 
-function sendNativeAction(action) {
-  return new Promise((resolve) => {
-    try {
-      chrome.runtime.sendNativeMessage(NATIVE_HOST_NAME, { action }, (resp) => {
-        if (chrome.runtime.lastError) {
-          resolve({
-            ok: false,
-            error: chrome.runtime.lastError.message || 'Native host unavailable.',
-          });
-          return;
-        }
-        resolve(resp || { ok: false, error: 'Empty native host response.' });
-      });
-    } catch (err) {
-      resolve({ ok: false, error: err?.message || 'Native messaging failed.' });
+let tvRoomId = null;
+let screenToken = null;
+
+async function getTvRoomId() {
+  if (tvRoomId) return tvRoomId;
+  try {
+    const data = await chrome.storage.local.get(['yuno_tv_room_id']);
+    if (typeof data.yuno_tv_room_id === 'string' && data.yuno_tv_room_id) {
+      tvRoomId = data.yuno_tv_room_id;
+      return tvRoomId;
     }
-  });
+    tvRoomId = makeId();
+    await chrome.storage.local.set({ yuno_tv_room_id: tvRoomId });
+  } catch {
+    tvRoomId = tvRoomId || makeId();
+  }
+  return tvRoomId;
+}
+
+async function screenHeaders(extra = {}) {
+  const room = await getTvRoomId();
+  return {
+    'x-yuno-room': room,
+    ...(screenToken ? { 'x-yuno-screen-token': screenToken } : {}),
+    ...extra,
+  };
 }
 
 let tvModeEnabled = false;
@@ -84,7 +94,11 @@ async function isCoreOnline() {
 
 async function fetchLatestScreenState() {
   try {
-    const res = await fetch(`${CORE_HTTP_BASE}/api/screen/state`);
+    const room = await getTvRoomId();
+    const res = await fetch(
+      `${CORE_HTTP_BASE}/api/screen/state?roomId=${encodeURIComponent(room)}`,
+      { headers: await screenHeaders() },
+    );
     if (res.ok) {
       const data = await res.json();
       if (data?.state) {
@@ -99,7 +113,11 @@ async function fetchLatestScreenState() {
 
 async function fetchScreenLibrary() {
   try {
-    const res = await fetch(`${CORE_HTTP_BASE}/api/screen/library`);
+    const room = await getTvRoomId();
+    const res = await fetch(
+      `${CORE_HTTP_BASE}/api/screen/library?roomId=${encodeURIComponent(room)}`,
+      { headers: await screenHeaders() },
+    );
     if (res.ok) return await res.json();
   } catch {
     // ignore
@@ -109,7 +127,10 @@ async function fetchScreenLibrary() {
 
 async function fetchScreenQrSvg() {
   try {
-    const res = await fetch(`${CORE_HTTP_BASE}/api/screen/qr`);
+    const room = await getTvRoomId();
+    const res = await fetch(
+      `${CORE_HTTP_BASE}/api/screen/qr?roomId=${encodeURIComponent(room)}`,
+    );
     if (res.ok) return await res.text();
   } catch {
     // ignore
@@ -239,13 +260,17 @@ async function connectCoreWs() {
   }
 
   try {
-    const res = await fetch(`${CORE_HTTP_BASE}/api/screen/bootstrap`);
+    const room = await getTvRoomId();
+    const res = await fetch(
+      `${CORE_HTTP_BASE}/api/screen/bootstrap?roomId=${encodeURIComponent(room)}`,
+    );
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const boot = await res.json();
     sessionId = boot.sessionId || sessionId;
+    screenToken = boot.screenToken || screenToken;
 
     const socket = new WebSocket(
-      `${CORE_WS_BASE}/ws/screen?token=${encodeURIComponent(boot.screenToken)}`,
+      `${CORE_WS_BASE}/ws/screen?token=${encodeURIComponent(boot.screenToken)}&roomId=${encodeURIComponent(room)}`,
     );
     ws = socket;
 
@@ -435,11 +460,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === 'yuno.tv_home_feed') {
     if (tvModeEnabled && sender.tab && sender.tab.id === tvTabId && Array.isArray(message.tracks)) {
-      void fetch(`${CORE_HTTP_BASE}/api/screen/home-feed`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tracks: message.tracks.slice(0, 32) }),
-      }).catch(() => {});
+      void (async () => {
+        const room = await getTvRoomId();
+        await fetch(
+          `${CORE_HTTP_BASE}/api/screen/home-feed?roomId=${encodeURIComponent(room)}`,
+          {
+            method: 'POST',
+            headers: await screenHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ tracks: message.tracks.slice(0, 32) }),
+          },
+        );
+      })().catch(() => {});
     }
     return false;
   }
@@ -447,14 +478,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'yuno.tv_command') {
     void (async () => {
       try {
-        const res = await fetch(`${CORE_HTTP_BASE}/api/screen/command`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: message.commandType,
-            payload: message.payload || {},
-          }),
-        });
+        const room = await getTvRoomId();
+        const res = await fetch(
+          `${CORE_HTTP_BASE}/api/screen/command?roomId=${encodeURIComponent(room)}`,
+          {
+            method: 'POST',
+            headers: await screenHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({
+              type: message.commandType,
+              payload: message.payload || {},
+            }),
+          },
+        );
         const data = await res.json();
         if (data?.state) latestSession = data.state;
         sendResponse(data);
@@ -495,46 +530,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  if (message.type === 'yuno.start_core') {
-    void (async () => {
-      const res = await sendNativeAction('start');
-      if (res?.ok) {
-        await connectCoreWs();
-      }
-      sendResponse(res);
-    })();
-    return true;
-  }
-
-  if (message.type === 'yuno.stop_core') {
-    void (async () => {
-      tvModeEnabled = false;
-      pendingLoad = null;
-      disconnectCoreWs();
-      await sendToTvTab({ type: 'yuno.deactivate' });
-      tvTabId = null;
-      await saveState();
-      const res = await sendNativeAction('stop');
-      sendResponse(res);
-    })();
-    return true;
-  }
-
   if (message.type === 'yuno.start_tv') {
     void (async () => {
-      const online = await isCoreOnline();
-      if (!online) {
-        const started = await sendNativeAction('start');
-        if (!started?.ok) {
-          sendResponse({
-            ok: false,
-            error:
-              started?.error ||
-              'Could not start YUNO Server. Run "npm install" once in the project folder.',
-          });
-          return;
-        }
-      }
       suppressedTabId = null;
       tvModeEnabled = true;
       await ensureTvTab(IDLE_SCREEN_URL, true);
