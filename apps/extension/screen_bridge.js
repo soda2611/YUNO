@@ -1,4 +1,30 @@
 (() => {
+  const syncRoomToExtension = () => {
+    try {
+      const host = window.location.hostname;
+      const isLocal = host === '127.0.0.1' || host === 'localhost' || host === '::1';
+      const roomId = isLocal
+        ? 'default'
+        : window.localStorage.getItem('yuno_screen_room_id');
+      if (roomId && roomId.trim()) {
+        chrome.runtime.sendMessage({
+          type: 'yuno.sync_screen_room',
+          roomId: roomId.trim(),
+        });
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  syncRoomToExtension();
+  window.setTimeout(syncRoomToExtension, 1000);
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'yuno_screen_room_id') {
+      syncRoomToExtension();
+    }
+  });
+
   chrome.runtime.onMessage.addListener((message) => {
     if (!message || message.type !== 'yuno.directive' || !message.msg) return;
     window.postMessage(

@@ -949,6 +949,28 @@ async function postScreenJson(pathWithQuery, bodyObj) {
     return true;
   }
 
+  if (message.type === 'yuno.sync_screen_room' && typeof message.roomId === 'string') {
+    const nextRoom = message.roomId.trim();
+    if (nextRoom) {
+      void (async () => {
+        const currentRoom = await getTvRoomId();
+        if (currentRoom !== nextRoom) {
+          tvRoomId = nextRoom;
+          screenToken = null;
+          latestSession = null;
+          lastPairingCode = null;
+          await chrome.storage.local.set({ yuno_tv_room_id: nextRoom });
+          await saveState();
+          if (tvModeEnabled) {
+            disconnectCoreWs();
+            await connectCoreWs();
+          }
+        }
+      })();
+    }
+    return false;
+  }
+
   if (message.type === 'yuno.refresh_pairing') {
     void (async () => {
       await restoreState();

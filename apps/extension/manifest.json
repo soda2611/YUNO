@@ -40,7 +40,9 @@
       "matches": [
         "http://127.0.0.1:7420/screen/*",
         "http://localhost:7420/screen/*",
-        "https://*.onrender.com/screen/*"
+        "https://*.onrender.com/screen/*",
+        "https://*.up.railway.app/screen/*",
+        "https://*.fly.dev/screen/*"
       ],
       "js": ["screen_bridge.js"],
       "run_at": "document_idle"
