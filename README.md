@@ -75,17 +75,20 @@ Scan the QR code displayed on the TV screen (or open the LAN URL printed in the 
 
 ---
 
-## Linux / Zorin OS Setup
+## Linux / Zorin OS Setup (Fresh Machine Ready)
 
-Build the project first (`npm install && npm run build`), then run the guided non-destructive installer:
+On a fresh Zorin OS / Ubuntu / Debian machine (even without Node.js or dev tools installed), run:
 
 ```bash
 bash linux/install.sh
 ```
 
-- Installs `yuno-core.service` as a `systemd --user` service (auto-restarts on failure, no root edits).
-- Uses an isolated Chromium profile (`~/.local/share/yuno/chromium-profile`).
-- Press `Alt+F4` at any time to exit TV mode and return to your desktop.
+The installer automatically:
+- Installs **Node.js 20 LTS** via `apt` if missing or outdated.
+- Runs `npm install` and `npm run build`.
+- Registers the Extension **Native Messaging** host (`One-Click Start`).
+- Installs & starts `yuno-core.service` as a `systemd --user` background service.
+- Optionally enables TV Mode autostart (`~/.local/share/yuno/chromium-profile`, press `Alt+F4` anytime to return to desktop).
 
 ---
 
