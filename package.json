@@ -11,7 +11,6 @@
     "build": "npm --workspace=@yuno/protocol run build && npm --workspace=@yuno/core run build && npm --workspace=@yuno/screen run build && npm --workspace=@yuno/mobile run build",
     "start": "node scripts/start.mjs",
     "start:tv": "node scripts/start.mjs --tv",
-    "postinstall": "node scripts/install-native-host.mjs",
     "dev:core": "npm --workspace=@yuno/core run dev",
     "dev:screen": "npm --workspace=@yuno/screen run dev",
     "dev:mobile": "npm --workspace=@yuno/mobile run dev",
