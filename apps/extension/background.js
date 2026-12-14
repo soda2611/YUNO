@@ -78,7 +78,7 @@ async function restoreState() {
 
 async function isCoreOnline() {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 1500);
+  const timer = setTimeout(() => controller.abort(), 5000);
   try {
     const res = await fetch(`${CORE_HTTP_BASE}/api/health`, {
       signal: controller.signal,
