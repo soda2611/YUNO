@@ -281,8 +281,8 @@ export function NowPlayingSheet({
       </div>
 
       {/* Main Content */}
-      <div className="mx-auto flex w-full max-w-md flex-col gap-5 py-3 lg:grid lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] lg:items-start lg:gap-8">
-        <div className="flex flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-md flex-col lg:grid lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] lg:items-start lg:gap-8 lg:py-3">
+        <div className="flex min-h-[calc(100dvh-5rem)] flex-col justify-between gap-4 pb-6 pt-3 lg:min-h-0 lg:justify-start lg:gap-5 lg:py-0">
         {/* Artwork with subtle cinema crimson backlight & play/pause scale */}
         <div className="relative">
           <div
@@ -697,7 +697,7 @@ export function NowPlayingSheet({
 
         {/* Live YouTube Mix / Playlist, Up Next & Queue */}
         {track.source !== 'local' && (
-          <div className="mt-1 flex flex-col gap-3 lg:mt-0">
+          <div className="mt-4 flex flex-col gap-3 border-t border-white/5 pt-5 lg:mt-0 lg:border-t-0 lg:pt-0">
             <div className="flex items-center gap-1.5 rounded-2xl border border-white/10 bg-[#141418] p-1">
               <button
                 type="button"
