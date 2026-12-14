@@ -422,6 +422,15 @@ export function App() {
             lastDpad={lastDpad}
             onOpenApp={handleOpenApp}
             onPlayTrack={handlePlayTrack}
+            onFetchQrSvg={() => wsRef.current?.fetchQrSvg() ?? Promise.resolve('')}
+            onRotateCode={async () => {
+              const next = await wsRef.current?.rotatePairingCode();
+              if (next) setSession(next);
+            }}
+            onRefreshPairing={async () => {
+              const next = await wsRef.current?.refreshState();
+              if (next) setSession(next);
+            }}
           />
         )}
       </div>

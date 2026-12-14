@@ -18,6 +18,9 @@ interface IdleViewProps {
   lastDpad?: { key: 'up' | 'down' | 'left' | 'right' | 'enter' | 'back'; seq: number } | null;
   onOpenApp?: (appId: 'youtube' | 'ytmusic' | 'games') => void;
   onPlayTrack?: (track: VideoTrack) => void;
+  onFetchQrSvg: () => Promise<string>;
+  onRotateCode: () => Promise<void>;
+  onRefreshPairing: () => Promise<void>;
 }
 
 function formatClock(now: Date): string {
@@ -30,24 +33,19 @@ export function IdleView({
   lastDpad,
   onOpenApp,
   onPlayTrack,
+  onFetchQrSvg,
+  onRotateCode,
+  onRefreshPairing,
 }: IdleViewProps) {
+  const [qrSvg, setQrSvg] = useState<string>('');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [clock, setClock] = useState<string>(() => formatClock(new Date()));
   const [qrOpen, setQrOpen] = useState(false);
   const [focusIndex, setFocusIndex] = useState(0);
+  const [rotating, setRotating] = useState(false);
   const [recentTracks, setRecentTracks] = useState<VideoTrack[]>(() =>
     loadCachedScreenLibrary().history.slice(0, 4),
   );
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setClock(formatClock(new Date()));
-      setRecentTracks(loadCachedScreenLibrary().history.slice(0, 4));
-    }, 15_000);
-    return () => {
-      window.clearInterval(id);
-    };
-  }, []);
 
   const pairing = session?.pairing;
   const pairTargetUrl = pairing
@@ -55,24 +53,54 @@ export function IdleView({
     : '';
 
   useEffect(() => {
-    if (!pairTargetUrl) return;
+    const id = window.setInterval(() => {
+      setClock(formatClock(new Date()));
+      setRecentTracks(loadCachedScreenLibrary().history.slice(0, 4));
+      if (pairing?.expiresAtMs && Date.now() >= pairing.expiresAtMs) {
+        void onRefreshPairing();
+      }
+    }, 15_000);
+    return () => {
+      window.clearInterval(id);
+    };
+  }, [pairing?.expiresAtMs, onRefreshPairing]);
+
+  useEffect(() => {
+    if (!pairing?.code) return;
     let cancelled = false;
-    QRCode.toDataURL(pairTargetUrl, {
-      width: 340,
-      margin: 2,
-      color: {
-        dark: '#0A0A0C',
-        light: '#FFFFFF',
-      },
-    })
-      .then((url) => {
-        if (!cancelled) setQrDataUrl(url);
+    void onFetchQrSvg().then((svg) => {
+      if (!cancelled && svg) {
+        setQrSvg(svg);
+      }
+    });
+    if (pairTargetUrl) {
+      QRCode.toDataURL(pairTargetUrl, {
+        width: 340,
+        margin: 2,
+        color: {
+          dark: '#0A0A0C',
+          light: '#FFFFFF',
+        },
       })
-      .catch(() => {});
+        .then((url) => {
+          if (!cancelled) setQrDataUrl(url);
+        })
+        .catch(() => {});
+    }
     return () => {
       cancelled = true;
     };
-  }, [pairTargetUrl]);
+  }, [pairing?.code, pairTargetUrl, onFetchQrSvg]);
+
+  const handleRotate = async () => {
+    if (rotating) return;
+    setRotating(true);
+    try {
+      await onRotateCode();
+    } finally {
+      setRotating(false);
+    }
+  };
 
   const apps = useMemo(
     () => [
@@ -416,7 +444,12 @@ export function IdleView({
         {pairing && showSideQr && (
           <div className="hidden shrink-0 flex-col items-center rounded-3xl border border-white/10 bg-[#141418] p-6 shadow-2xl lg:flex">
             <div className="rounded-2xl bg-white p-2.5 shadow-lg">
-              {qrDataUrl ? (
+              {qrSvg ? (
+                <div
+                  className="h-44 w-44 [&>svg]:h-full [&>svg]:w-full"
+                  dangerouslySetInnerHTML={{ __html: qrSvg }}
+                />
+              ) : qrDataUrl ? (
                 <img
                   src={qrDataUrl}
                   alt="Scan to open Mobile Remote"
@@ -433,6 +466,14 @@ export function IdleView({
             <div className="mt-1.5 font-mono text-3xl font-semibold tracking-[0.22em] text-white tabular-nums">
               {formattedCode}
             </div>
+            <button
+              type="button"
+              onClick={() => void handleRotate()}
+              disabled={rotating}
+              className="mt-3 rounded-full border border-white/10 bg-[#1B1B21] px-4 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-[#FF0033]/60 hover:text-white disabled:opacity-50"
+            >
+              {rotating ? 'Refreshing…' : 'Refresh code'}
+            </button>
           </div>
         )}
       </div>
@@ -462,13 +503,28 @@ export function IdleView({
               <X className="h-4 w-4" />
             </button>
             <div className="rounded-2xl bg-white p-3">
-              {qrDataUrl && (
-                <img src={qrDataUrl} alt="Pair QR" className="h-56 w-56" />
+              {qrSvg ? (
+                <div
+                  className="h-56 w-56 [&>svg]:h-full [&>svg]:w-full"
+                  dangerouslySetInnerHTML={{ __html: qrSvg }}
+                />
+              ) : (
+                qrDataUrl && (
+                  <img src={qrDataUrl} alt="Pair QR" className="h-56 w-56" />
+                )
               )}
             </div>
             <div className="mt-5 font-mono text-4xl font-semibold tracking-[0.24em] text-white">
               {formattedCode}
             </div>
+            <button
+              type="button"
+              onClick={() => void handleRotate()}
+              disabled={rotating}
+              className="mt-4 rounded-full border border-white/15 bg-[#1E1E24] px-5 py-2 text-xs font-medium text-zinc-200 transition hover:border-[#FF0033]/60 hover:text-white disabled:opacity-50"
+            >
+              {rotating ? 'Refreshing…' : 'Refresh code'}
+            </button>
           </div>
         </div>
       )}

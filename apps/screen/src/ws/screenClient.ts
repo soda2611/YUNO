@@ -29,6 +29,7 @@ export class ScreenWsClient {
   private closedByCaller = false;
   private reconnectAttempt = 0;
   private reconnectTimer: number | null = null;
+  private keepaliveTimer: number | null = null;
   private sessionId = 'screen-bootstrap';
   private screenToken: string | null = null;
   private roomId: string | null = null;
@@ -52,6 +53,10 @@ export class ScreenWsClient {
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
+    }
+    if (this.keepaliveTimer !== null) {
+      window.clearInterval(this.keepaliveTimer);
+      this.keepaliveTimer = null;
     }
     this.ws?.close();
     this.ws = null;
@@ -91,6 +96,56 @@ export class ScreenWsClient {
 
   private roomQuery(prefix = '?'): string {
     return this.roomId ? `${prefix}roomId=${encodeURIComponent(this.roomId)}` : '';
+  }
+
+  public async fetchQrSvg(): Promise<string> {
+    try {
+      const q = this.roomId
+        ? `?roomId=${encodeURIComponent(this.roomId)}&ts=${Date.now()}`
+        : `?ts=${Date.now()}`;
+      const res = await fetch(`/api/screen/qr${q}`, { cache: 'no-store' });
+      if (res.ok) return await res.text();
+    } catch {
+      // ignore
+    }
+    return '';
+  }
+
+  public async rotatePairingCode(): Promise<SessionState | null> {
+    try {
+      const res = await fetch(`/api/screen/rotate-code${this.roomQuery()}`, {
+        method: 'POST',
+        headers: this.screenHeaders({ 'Content-Type': 'application/json' }),
+        body: '{}',
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { state?: SessionState };
+      if (data.state) {
+        saveCachedScreenSession(data.state);
+        return data.state;
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  }
+
+  public async refreshState(): Promise<SessionState | null> {
+    try {
+      const res = await fetch(`/api/screen/state${this.roomQuery()}`, {
+        headers: this.screenHeaders(),
+        cache: 'no-store',
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { state?: SessionState };
+      if (data.state) {
+        saveCachedScreenSession(data.state);
+        return data.state;
+      }
+    } catch {
+      // ignore
+    }
+    return null;
   }
 
   private async pullServerBackup(): Promise<void> {
@@ -188,6 +243,20 @@ export class ScreenWsClient {
         this.hasRestoredCurrentConnection = false;
         void this.restoreBackupToServer();
         this.handlers.onOpen();
+        if (this.keepaliveTimer !== null) {
+          window.clearInterval(this.keepaliveTimer);
+        }
+        this.keepaliveTimer = window.setInterval(() => {
+          if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.send('screen.ready', {
+              playerApiLoaded: true,
+              viewport: {
+                width: window.innerWidth,
+                height: window.innerHeight,
+              },
+            });
+          }
+        }, 20_000);
       };
 
       ws.onmessage = (ev) => {
@@ -225,6 +294,10 @@ export class ScreenWsClient {
 
       ws.onclose = (ev) => {
         if (this.ws === ws) this.ws = null;
+        if (this.keepaliveTimer !== null) {
+          window.clearInterval(this.keepaliveTimer);
+          this.keepaliveTimer = null;
+        }
         this.handlers.onClose();
         // Code 4000 = replaced by another active TV screen; wait until this tab is focused again
         if (ev.code === 4000) {
