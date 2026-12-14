@@ -38,7 +38,6 @@
   let lastIdleQrSvg = '';
   let lastPopoverQrSvg = '';
   let lastPairingRefreshAt = 0;
-  let lastLoadedQueueItemId = null;
 
   function isWatchPage() {
     const p = window.location.pathname;
@@ -1594,14 +1593,9 @@
 
     const req = pendingLoad;
     pendingLoad = null;
-    const isSameQueueItem =
-      Boolean(req.queueItemId) && req.queueItemId === lastLoadedQueueItemId;
-    lastLoadedQueueItemId = req.queueItemId || null;
     const alreadyPlayingSame =
-      isSameQueueItem &&
       currentVideoId === req.videoId &&
       !video.paused &&
-      !video.ended &&
       req.startSec === 0 &&
       (video.currentTime || 0) > 0.5;
     currentVideoId = req.videoId;
@@ -1610,20 +1604,8 @@
     video.volume = Math.max(0, Math.min(1, req.volume / 100));
     video.playbackRate = desiredPlaybackRate;
     if (!alreadyPlayingSame) {
-      const targetStart = Math.max(0, req.startSec || 0);
-      video.currentTime = targetStart;
-      if (targetStart === 0) {
-        window.setTimeout(() => {
-          if (
-            active &&
-            isWatchPage() &&
-            !isAdActive() &&
-            currentVideoId === req.videoId &&
-            (video.currentTime || 0) > 3
-          ) {
-            video.currentTime = 0;
-          }
-        }, 550);
+      if (req.startSec > 0) {
+        video.currentTime = req.startSec;
       }
       if (req.autoplay) {
         video.autoplay = true;
