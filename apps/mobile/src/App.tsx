@@ -180,9 +180,9 @@ export function App() {
       : 'TV Offline';
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-lg flex-col bg-[#0A0A0C]">
+    <div className="mx-auto flex h-full w-full max-w-lg flex-col bg-[#0A0A0C] md:max-w-3xl lg:max-w-5xl">
       {/* Top Minimal Sticky Header */}
-      <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between bg-[#0A0A0C]/90 px-4 pb-2.5 pt-4 backdrop-blur-md">
+      <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-2 bg-[#0A0A0C]/90 px-3 pb-2.5 pt-3.5 backdrop-blur-md min-[360px]:px-4 min-[360px]:pt-4 md:px-6">
         <div className="flex items-center gap-2">
           <svg
             viewBox="0 0 24 24"
@@ -203,10 +203,10 @@ export function App() {
         <button
           type="button"
           onClick={() => setStatusOpen(true)}
-          className={`yuno-press flex items-center gap-1.5 rounded-full border bg-[#141418] px-3 py-1.5 text-xs font-medium hover:border-white/20 ${statusTone}`}
+          className={`yuno-press flex max-w-[148px] items-center gap-1.5 rounded-full border bg-[#141418] px-2.5 py-1.5 text-xs font-medium hover:border-white/20 min-[360px]:max-w-none min-[360px]:px-3 ${statusTone}`}
         >
-          <Tv className="h-3.5 w-3.5" />
-          <span>{statusLabel}</span>
+          <Tv className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">{statusLabel}</span>
         </button>
       </header>
 
@@ -274,7 +274,7 @@ export function App() {
       </main>
 
       {/* Persistent One-Handed Bottom Dock */}
-      <div className="shrink-0 bg-[#0A0A0C]/95 pb-2 pt-1 backdrop-blur-md">
+      <div className="mx-auto w-full max-w-lg shrink-0 bg-[#0A0A0C]/95 pb-2 pt-1 backdrop-blur-md">
         {yuno.session && (
           <MiniPlayerBar
             session={yuno.session}

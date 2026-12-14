@@ -283,10 +283,10 @@ export function DiscoverView({
   const showingSearchOrLink = Boolean(resolvedTrack || searchResults !== null);
 
   return (
-    <div className="flex flex-col gap-4 px-4 pb-6 pt-2">
+    <div className="flex flex-col gap-3.5 px-3 pb-6 pt-2 min-[360px]:gap-4 min-[360px]:px-4 md:px-6">
       {/* Unified Pill Search / Link Bar */}
       <form onSubmit={handleSubmit} className="relative">
-        <div className="flex items-center gap-2 rounded-full border border-white/10 bg-[#141418] py-1.5 pl-4 pr-1.5 transition focus-within:border-[#FF0033]">
+        <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-[#141418] py-1.5 pl-3 pr-1.5 transition focus-within:border-[#FF0033] min-[360px]:gap-2 min-[360px]:pl-4">
           {isLikelyYouTubeInput(query) ? (
             <Link2 className="h-4 w-4 shrink-0 text-[#FF0033]" />
           ) : (
@@ -333,7 +333,7 @@ export function DiscoverView({
           <button
             type="submit"
             disabled={!query.trim() || loading}
-            className="flex h-9 shrink-0 items-center justify-center rounded-full bg-[#FF0033] px-4 text-sm font-medium text-white transition hover:bg-[#FF2A4B] disabled:opacity-40"
+            className="flex h-9 shrink-0 items-center justify-center rounded-full bg-[#FF0033] px-3 text-sm font-medium text-white transition hover:bg-[#FF2A4B] disabled:opacity-40 min-[360px]:px-4"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Go'}
           </button>
@@ -411,18 +411,20 @@ export function DiscoverView({
               Back to Home
             </button>
           </div>
-          {searchResults.map((track, idx) => (
-            <TrackRow
-              key={track.videoId}
-              index={idx}
-              track={track}
-              isActive={track.videoId === currentVideoId}
-              fav={isFavorite(track.videoId)}
-              onPlay={() => onPlayNow(track)}
-              onToggleFav={() => onToggleFavorite(track)}
-              onOpenChannel={onOpenChannel}
-            />
-          ))}
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            {searchResults.map((track, idx) => (
+              <TrackRow
+                key={track.videoId}
+                index={idx}
+                track={track}
+                isActive={track.videoId === currentVideoId}
+                fav={isFavorite(track.videoId)}
+                onPlay={() => onPlayNow(track)}
+                onToggleFav={() => onToggleFavorite(track)}
+                onOpenChannel={onOpenChannel}
+              />
+            ))}
+          </div>
           <div ref={searchSentinelRef} className="flex justify-center py-3">
             {loadingMoreSearch && (
               <Loader2 className="h-5 w-5 animate-spin text-[#FF0033]" />
@@ -435,7 +437,7 @@ export function DiscoverView({
       {!showingSearchOrLink && (
         <>
           {/* Category Chips */}
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar">
+          <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 no-scrollbar min-[360px]:-mx-4 min-[360px]:px-4 md:-mx-6 md:px-6">
             {CATEGORIES.map((cat) => {
               const selected = categoryId === cat.id;
               return (
@@ -456,8 +458,8 @@ export function DiscoverView({
           </div>
 
           {feedLoading ? (
-            <div className="flex flex-col gap-4">
-              {[0, 1, 2].map((n) => (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2, 3, 4, 5].map((n) => (
                 <div
                   key={n}
                   style={{ animationDelay: `${n * 55}ms` }}
@@ -475,19 +477,21 @@ export function DiscoverView({
               ))}
             </div>
           ) : (
-            <div className="flex flex-col gap-4">
-              {feedResults.map((track, idx) => (
-                <FeedCard
-                  key={track.videoId}
-                  index={idx}
-                  track={track}
-                  isActive={track.videoId === currentVideoId}
-                  fav={isFavorite(track.videoId)}
-                  onPlay={() => onPlayNow(track)}
-                  onToggleFav={() => onToggleFavorite(track)}
-                  onOpenChannel={onOpenChannel}
-                />
-              ))}
+            <div className="flex flex-col gap-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {feedResults.map((track, idx) => (
+                  <FeedCard
+                    key={track.videoId}
+                    index={idx}
+                    track={track}
+                    isActive={track.videoId === currentVideoId}
+                    fav={isFavorite(track.videoId)}
+                    onPlay={() => onPlayNow(track)}
+                    onToggleFav={() => onToggleFavorite(track)}
+                    onOpenChannel={onOpenChannel}
+                  />
+                ))}
+              </div>
               <div ref={feedSentinelRef} className="flex justify-center py-3">
                 {loadingMoreFeed && (
                   <Loader2 className="h-5 w-5 animate-spin text-[#FF0033]" />
@@ -501,18 +505,20 @@ export function DiscoverView({
               <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
                 Guest History
               </div>
-              {library.history.slice(0, 6).map((track, idx) => (
-                <TrackRow
-                  key={`hist-${track.videoId}`}
-                  index={idx}
-                  track={track}
-                  isActive={track.videoId === currentVideoId}
-                  fav={isFavorite(track.videoId)}
-                  onPlay={() => onPlayNow(track)}
-                  onToggleFav={() => onToggleFavorite(track)}
-                  onOpenChannel={onOpenChannel}
-                />
-              ))}
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                {library.history.slice(0, 6).map((track, idx) => (
+                  <TrackRow
+                    key={`hist-${track.videoId}`}
+                    index={idx}
+                    track={track}
+                    isActive={track.videoId === currentVideoId}
+                    fav={isFavorite(track.videoId)}
+                    onPlay={() => onPlayNow(track)}
+                    onToggleFav={() => onToggleFavorite(track)}
+                    onOpenChannel={onOpenChannel}
+                  />
+                ))}
+              </div>
             </div>
           )}
 
@@ -667,7 +673,7 @@ function TrackRow({
   return (
     <div
       style={{ animationDelay: `${Math.min(index, 10) * 28}ms` }}
-      className={`yuno-stagger yuno-press flex items-center gap-2.5 rounded-2xl border p-2 ${
+      className={`yuno-stagger yuno-press flex items-center gap-2 rounded-2xl border p-1.5 min-[360px]:gap-2.5 min-[360px]:p-2 ${
         isActive
           ? 'border-[#FF0033]/40 bg-[#1A1216]'
           : 'border-white/5 bg-[#141418]'
@@ -679,7 +685,11 @@ function TrackRow({
         className="shrink-0 text-left"
         aria-label={`Play ${track.title}`}
       >
-        <TrackThumbnail track={track} isActive={isActive} />
+        <TrackThumbnail
+          track={track}
+          isActive={isActive}
+          className="h-14 w-24 rounded-xl min-[360px]:h-16 min-[360px]:w-28"
+        />
       </button>
 
       <div className="min-w-0 flex-1">

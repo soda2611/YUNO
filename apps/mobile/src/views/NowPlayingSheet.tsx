@@ -195,7 +195,7 @@ export function NowPlayingSheet({
             }
           : undefined
       }
-      className="yuno-player-sheet fixed inset-0 z-40 flex flex-col overflow-y-auto bg-[#0A0A0C] px-5 pb-8 pt-4"
+      className="yuno-player-sheet fixed inset-0 z-40 flex flex-col overflow-y-auto bg-[#0A0A0C] px-3.5 pb-8 pt-3.5 min-[360px]:px-5 min-[360px]:pt-4 md:px-8"
     >
       {/* Top Sheet Header (swipe down to minimize) */}
       <div
@@ -203,7 +203,7 @@ export function NowPlayingSheet({
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className="yuno-player-controls flex items-center justify-between touch-none"
+        className="yuno-player-controls mx-auto flex w-full max-w-5xl items-center justify-between gap-2 touch-none"
       >
         <button
           type="button"
@@ -249,7 +249,8 @@ export function NowPlayingSheet({
       </div>
 
       {/* Main Content */}
-      <div className="mx-auto flex w-full max-w-md flex-col gap-5 py-3">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-5 py-3 lg:grid lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] lg:items-start lg:gap-8">
+        <div className="flex flex-col gap-5">
         {/* Artwork with subtle cinema crimson backlight & play/pause scale */}
         <div className="relative">
           <div
@@ -388,12 +389,12 @@ export function NowPlayingSheet({
         </div>
 
         {/* Primary Transport Controls (-10s, Prev, Play/Pause, Next, +10s) */}
-        <div className="flex items-center justify-between px-2">
+        <div className="flex items-center justify-between px-0 min-[360px]:px-2">
           <button
             type="button"
             disabled={isAd}
             onClick={() => jumpBy(-10)}
-            className="flex h-11 w-11 flex-col items-center justify-center rounded-full text-zinc-300 transition active:scale-95 hover:bg-white/5 hover:text-white disabled:opacity-30"
+            className="flex h-9 w-9 flex-col items-center justify-center rounded-full text-zinc-300 transition active:scale-95 hover:bg-white/5 hover:text-white disabled:opacity-30 min-[360px]:h-11 min-[360px]:w-11"
             aria-label="Rewind 10 seconds"
             title="-10s"
           >
@@ -404,7 +405,7 @@ export function NowPlayingSheet({
           <button
             type="button"
             onClick={onPrevious}
-            className="flex h-13 w-13 items-center justify-center rounded-full bg-[#141418] p-3.5 text-white transition active:scale-95 hover:bg-[#1E1E24]"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-[#141418] p-2.5 text-white transition active:scale-95 hover:bg-[#1E1E24] min-[360px]:h-13 min-[360px]:w-13 min-[360px]:p-3.5"
             aria-label="Previous or restart"
           >
             <SkipBack className="h-5 w-5" />
@@ -413,15 +414,15 @@ export function NowPlayingSheet({
           <button
             type="button"
             onClick={isPlaying ? onPause : onPlay}
-            className="flex h-20 w-20 items-center justify-center rounded-full bg-[#FF0033] text-white shadow-xl shadow-[#FF0033]/30 transition active:scale-95 hover:bg-[#FF2A4B]"
+            className="flex h-16 w-16 items-center justify-center rounded-full bg-[#FF0033] text-white shadow-xl shadow-[#FF0033]/30 transition active:scale-95 hover:bg-[#FF2A4B] min-[360px]:h-20 min-[360px]:w-20"
             aria-label={isPlaying ? 'Pause' : 'Play'}
           >
             {isBusy ? (
-              <Loader2 className="h-8 w-8 animate-spin" />
+              <Loader2 className="h-7 w-7 animate-spin min-[360px]:h-8 min-[360px]:w-8" />
             ) : isPlaying ? (
-              <Pause className="h-8 w-8 fill-current" />
+              <Pause className="h-7 w-7 fill-current min-[360px]:h-8 min-[360px]:w-8" />
             ) : (
-              <Play className="ml-1 h-8 w-8 fill-current" />
+              <Play className="ml-1 h-7 w-7 fill-current min-[360px]:h-8 min-[360px]:w-8" />
             )}
           </button>
 
@@ -434,7 +435,7 @@ export function NowPlayingSheet({
                 onNext();
               }
             }}
-            className="yuno-press flex h-13 w-13 items-center justify-center rounded-full bg-[#141418] p-3.5 text-white hover:bg-[#1E1E24]"
+            className="yuno-press flex h-11 w-11 items-center justify-center rounded-full bg-[#141418] p-2.5 text-white hover:bg-[#1E1E24] min-[360px]:h-13 min-[360px]:w-13 min-[360px]:p-3.5"
             aria-label="Next"
           >
             <SkipForward className="h-5 w-5" />
@@ -444,7 +445,7 @@ export function NowPlayingSheet({
             type="button"
             disabled={isAd}
             onClick={() => jumpBy(10)}
-            className="flex h-11 w-11 flex-col items-center justify-center rounded-full text-zinc-300 transition active:scale-95 hover:bg-white/5 hover:text-white disabled:opacity-30"
+            className="flex h-9 w-9 flex-col items-center justify-center rounded-full text-zinc-300 transition active:scale-95 hover:bg-white/5 hover:text-white disabled:opacity-30 min-[360px]:h-11 min-[360px]:w-11"
             aria-label="Forward 10 seconds"
             title="+10s"
           >
@@ -506,7 +507,7 @@ export function NowPlayingSheet({
 
         {/* YouTube Player Functions: Speed · Subtitles (CC) · Loop · Aspect Fit/Fill */}
         <div className="flex flex-col gap-2">
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 gap-1.5 min-[360px]:grid-cols-4 min-[360px]:gap-2">
             <button
               type="button"
               disabled={isLive}
@@ -649,10 +650,11 @@ export function NowPlayingSheet({
             <span>Stop</span>
           </button>
         </div>
+        </div>
 
         {/* Live YouTube Suggestions (Up Next) */}
         {track.source !== 'local' && (
-          <div className="mt-1 flex flex-col gap-2.5">
+          <div className="mt-1 flex flex-col gap-2.5 lg:mt-0">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
                 Up Next &amp; Suggested
