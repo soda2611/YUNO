@@ -108,7 +108,16 @@ export function useYunoSession() {
     const list = loadSavedTvs();
     const activeId = localStorage.getItem(STORAGE_ACTIVE_TV_KEY);
     const active = list.find((t) => t.id === activeId) ?? list[0];
-    return active?.serverUrl ?? (localStorage.getItem(STORAGE_SERVER_URL_KEY) ?? '');
+    const envDefault = normalizeServerUrl(
+      (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+        ?.VITE_YUNO_SERVER_URL,
+    );
+    return (
+      active?.serverUrl ||
+      localStorage.getItem(STORAGE_SERVER_URL_KEY) ||
+      envDefault ||
+      ''
+    );
   });
   const [session, setSession] = useState<SessionState | null>(null);
   const [wsConnected, setWsConnected] = useState(false);

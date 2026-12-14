@@ -178,7 +178,9 @@ export function createHttpApp(options: {
       return;
     }
     const { lanUrl, code } = (room?.engine ?? engine).getState().pairing;
-    const targetUrl = `${lanUrl}/?pair=${encodeURIComponent(code)}`;
+    const targetUrl = config.publicRemoteUrl
+      ? `${config.publicRemoteUrl}/?pair=${encodeURIComponent(code)}&server=${encodeURIComponent(lanUrl)}`
+      : `${lanUrl}/?pair=${encodeURIComponent(code)}`;
     try {
       const svg = await QRCode.toString(targetUrl, {
         type: 'svg',
