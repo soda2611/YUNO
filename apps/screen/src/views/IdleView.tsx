@@ -437,11 +437,7 @@ export function IdleView({
         <div className="flex min-w-0 flex-1 flex-col gap-6">
           {/* Hero Spotlight (Google TV / Apple TV style) */}
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/45 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-200 backdrop-blur-md">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#FF0033]" />
-              <span>{focusedTrack ? 'Resume Watching' : 'Featured App'}</span>
-            </div>
-            <h1 className="mt-3 line-clamp-2 text-4xl font-bold tracking-tight text-white drop-shadow-md lg:text-5xl">
+            <h1 className="line-clamp-2 text-4xl font-bold tracking-tight text-white drop-shadow-md lg:text-5xl">
               {focusedTrack ? focusedTrack.title : focusedApp.name}
             </h1>
             <p className="mt-2 line-clamp-1 text-base text-zinc-200 drop-shadow">
