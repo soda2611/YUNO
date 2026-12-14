@@ -27,6 +27,7 @@
   let lastHomeFetchAt = 0;
   let homeFetchInFlight = false;
   let lastAdActive = false;
+  let pausedByNoController = false;
 
   function isWatchPage() {
     const p = window.location.pathname;
@@ -498,7 +499,91 @@
           border-radius: 9999px;
           background: #fff;
         }
+        .pair-backdrop {
+          position: fixed;
+          inset: 0;
+          z-index: 6;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 24px;
+          background: rgba(10, 10, 12, 0.72);
+          backdrop-filter: blur(12px);
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .pair-backdrop.show {
+          opacity: 1;
+          pointer-events: auto;
+        }
+        .pair-popover {
+          width: clamp(300px, 26vw, 440px);
+          border-radius: clamp(22px, 2vw, 34px);
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          background: rgba(20, 20, 24, 0.96);
+          padding: clamp(24px, 2.4vw, 38px);
+          text-align: center;
+          box-shadow: 0 28px 80px rgba(0, 0, 0, 0.75);
+          transform: scale(0.94) translateY(8px);
+          transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .pair-backdrop.show .pair-popover {
+          transform: scale(1) translateY(0);
+        }
+        .pair-kicker {
+          font-size: clamp(11px, 0.95vw, 15px);
+          font-weight: 700;
+          letter-spacing: 0.18em;
+          text-transform: uppercase;
+          color: #FF2A4B;
+        }
+        .pair-sub {
+          margin-top: 6px;
+          font-size: clamp(13px, 1.1vw, 18px);
+          color: #D4D4D8;
+        }
+        .pair-qr {
+          width: clamp(190px, 16vw, 280px);
+          height: clamp(190px, 16vw, 280px);
+          margin: clamp(16px, 1.6vw, 24px) auto 0;
+          background: #fff;
+          border-radius: clamp(14px, 1.2vw, 20px);
+          padding: clamp(10px, 0.9vw, 14px);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .pair-qr svg { width: 100%; height: 100%; display: block; }
+        .pair-code {
+          margin-top: clamp(14px, 1.4vw, 22px);
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: clamp(32px, 2.8vw, 50px);
+          font-weight: 700;
+          letter-spacing: 0.2em;
+          color: #fff;
+        }
+        .pair-lan {
+          margin-top: 10px;
+          display: inline-block;
+          padding: 6px 14px;
+          border-radius: 9999px;
+          background: #1E1E24;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: clamp(11px, 0.95vw, 16px);
+          color: #A1A1AA;
+        }
       </style>
+
+      <div class="pair-backdrop" id="pairBackdrop">
+        <div class="pair-popover">
+          <div class="pair-kicker">No Controller Connected</div>
+          <div class="pair-sub">Scan QR or enter code to resume playback</div>
+          <div class="pair-qr" id="pairQr"></div>
+          <div class="pair-code" id="pairCode">--- ---</div>
+          <div class="pair-lan" id="pairLan">127.0.0.1:7420</div>
+        </div>
+      </div>
 
       <button class="unmute-btn" id="unmuteBtn">Audio muted by browser — click anywhere on TV to unmute</button>
 
@@ -562,8 +647,17 @@
       posText: shadow.getElementById('posText'),
       durText: shadow.getElementById('durText'),
       progressFill: shadow.getElementById('progressFill'),
+      pairBackdrop: shadow.getElementById('pairBackdrop'),
+      pairQr: shadow.getElementById('pairQr'),
+      pairCode: shadow.getElementById('pairCode'),
+      pairLan: shadow.getElementById('pairLan'),
     };
     return hudRefs;
+  }
+
+  function onlineControllerCount() {
+    if (!latestSession || !Array.isArray(latestSession.connectedDevices)) return null;
+    return latestSession.connectedDevices.filter((d) => d.connected).length;
   }
 
   function renderHud(reason) {
@@ -627,11 +721,38 @@
     }
 
     const adNow = isAdActive();
+    const online = onlineControllerCount();
+    const hasContent = isWatchPage() && Boolean(boundVideo || currentVideoId);
+    const showPairPopover = active && hasContent && online === 0;
+
+    if (showPairPopover) {
+      const code = latestSession?.pairing?.code;
+      if (code) {
+        refs.pairCode.textContent = `${code.slice(0, 3)} ${code.slice(3)}`;
+      }
+      if (latestSession?.pairing?.lanUrl) {
+        refs.pairLan.textContent = latestSession.pairing.lanUrl.replace('http://', '');
+      }
+      if (latestQrSvg && !refs.pairQr.innerHTML) {
+        refs.pairQr.innerHTML = latestQrSvg;
+      }
+      if (boundVideo && !boundVideo.paused && !boundVideo.ended) {
+        pausedByNoController = true;
+        boundVideo.pause();
+      }
+    } else if (online !== null && online > 0 && pausedByNoController) {
+      pausedByNoController = false;
+      if (boundVideo && boundVideo.paused && !boundVideo.ended) {
+        attemptPlayVideo(boundVideo, boundVideo.muted);
+      }
+    }
+
+    refs.pairBackdrop.classList.toggle('show', showPairPopover);
     const shouldStayVisible = status === 'PAUSED' || status === 'LOADING';
-    refs.hud.classList.toggle('visible', !adNow && (overlayVisible || shouldStayVisible));
+    refs.hud.classList.toggle('visible', !adNow && !showPairPopover && (overlayVisible || shouldStayVisible));
     document.documentElement.classList.toggle(
       'yuno-cursor-hidden',
-      active && !adNow && status === 'PLAYING' && !overlayVisible && !unmuteRequired,
+      active && !adNow && !showPairPopover && status === 'PLAYING' && !overlayVisible && !unmuteRequired,
     );
   }
 
@@ -1291,6 +1412,12 @@
       if (!isAdActive() && currentVideoId === null) {
         currentVideoId = getVideoIdFromUrl();
       }
+      if (onlineControllerCount() === 0 && !video.ended) {
+        pausedByNoController = true;
+        video.pause();
+        renderHud();
+        return;
+      }
       syncExternalAutoplayTrack(video);
       sendPlayerEvent('screen.player_state', {
         ytState: 1,
@@ -1466,6 +1593,7 @@
     pendingLoad = null;
     overlayVisible = false;
     unmuteRequired = false;
+    pausedByNoController = false;
     document.documentElement.classList.remove(
       'yuno-tv-active',
       'yuno-tv-idle',
@@ -1648,6 +1776,7 @@
     }
     lastRelatedFeedSig = '';
     relatedFetchKey = null;
+    pausedByNoController = false;
     handshake();
   });
 
