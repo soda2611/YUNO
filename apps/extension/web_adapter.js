@@ -385,6 +385,16 @@
     }
   }
 
+  function upgradeThumbnailUrl(rawImg, vid) {
+    if (rawImg && rawImg.startsWith('http') && !rawImg.startsWith('data:')) {
+      return rawImg
+        .replace(/=w\d+-h\d+[^&]*/i, '=w544-h544-l90-rj')
+        .replace(/=s\d+[^&]*/i, '=s544-c-k-c0x00ffffff-no-rj')
+        .replace(/\/(default|mqdefault)\.(jpg|webp)/i, '/hqdefault.$2');
+    }
+    return vid ? `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` : '';
+  }
+
   function readCurrentYtmTrack() {
     const bar = document.querySelector('ytmusic-player-bar');
     const titleEl = bar?.querySelector('.title.ytmusic-player-bar');
@@ -397,11 +407,7 @@
       'YouTube Music';
     const rawImg = imgEl?.getAttribute('src') || '';
     const vid = getVideoIdFromUrl() || latestSession?.playback?.currentItem?.track?.videoId || null;
-    const thumbnailUrl = rawImg.startsWith('http')
-      ? rawImg.replace(/=w\d+-h\d+[^&]*/i, '=w544-h544-l90-rj')
-      : vid
-        ? `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`
-        : '';
+    const thumbnailUrl = upgradeThumbnailUrl(rawImg, vid);
     return { vid, title, artist, thumbnailUrl };
   }
 
@@ -519,9 +525,7 @@
       const channelTitle =
         subEl?.textContent?.split('•')[0]?.trim() || 'YouTube Music';
       const rawThumb = imgEl?.getAttribute('src') || '';
-      const thumbnailUrl = rawThumb.startsWith('http')
-        ? rawThumb
-        : `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+      const thumbnailUrl = upgradeThumbnailUrl(rawThumb, videoId);
 
       tracks.push({
         videoId,
@@ -573,9 +577,7 @@
         source: 'youtube',
         title,
         channelTitle: artist,
-        thumbnailUrl: rawThumb.startsWith('http')
-          ? rawThumb
-          : `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+        thumbnailUrl: upgradeThumbnailUrl(rawThumb, videoId),
         durationSec: null,
         isLive: false,
         embeddable: true,
