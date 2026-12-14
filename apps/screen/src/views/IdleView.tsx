@@ -376,7 +376,7 @@ export function IdleView({
             alt=""
             className={`absolute inset-0 h-full w-full object-cover transition-all duration-[1800ms] ease-out ${
               !focusedTrack && idx === wallIdx
-                ? 'scale-105 opacity-55'
+                ? 'scale-105 opacity-65'
                 : 'scale-100 opacity-0'
             }`}
           />
@@ -385,11 +385,11 @@ export function IdleView({
           <img
             src={focusedTrack.thumbnailUrl}
             alt=""
-            className="absolute inset-0 h-full w-full scale-105 object-cover opacity-45 blur-[2px] transition-opacity duration-700"
+            className="absolute inset-0 h-full w-full scale-105 object-cover opacity-50 blur-[2px] transition-opacity duration-700"
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#070709] via-[#070709]/65 to-[#070709]/40" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#070709]/90 via-[#070709]/35 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#070709] via-[#070709]/55 to-[#070709]/25" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#070709]/75 via-[#070709]/25 to-transparent" />
       </div>
 
       {/* Top OS Bar */}
@@ -413,11 +413,21 @@ export function IdleView({
         </div>
 
         <div className="flex items-center gap-3">
-          {pairing && (
+          {pairing && !showSideQr && (
             <button
               type="button"
               onClick={() => setQrOpen(true)}
               className="flex items-center gap-2 rounded-full border border-white/15 bg-black/45 px-4 py-2 text-xs font-medium text-zinc-100 backdrop-blur-xl transition hover:border-white/35 hover:bg-black/65"
+            >
+              <QrCode className="h-3.5 w-3.5 text-[#FF0033]" />
+              <span className="font-mono tracking-wider">{formattedCode}</span>
+            </button>
+          )}
+          {pairing && showSideQr && (
+            <button
+              type="button"
+              onClick={() => setQrOpen(true)}
+              className="flex items-center gap-2 rounded-full border border-white/15 bg-black/45 px-4 py-2 text-xs font-medium text-zinc-100 backdrop-blur-xl transition hover:border-white/35 hover:bg-black/65 lg:hidden"
             >
               <QrCode className="h-3.5 w-3.5 text-[#FF0033]" />
               <span className="font-mono tracking-wider">{formattedCode}</span>
@@ -435,23 +445,8 @@ export function IdleView({
       {/* Main TV OS Content */}
       <div className="relative z-10 flex flex-1 items-end justify-between gap-10 pb-4 pt-6">
         <div className="flex min-w-0 flex-1 flex-col gap-6">
-          {/* Hero Spotlight (Google TV / Apple TV style) */}
-          <div className="max-w-2xl">
-            <h1 className="line-clamp-2 text-4xl font-bold tracking-tight text-white drop-shadow-md lg:text-5xl">
-              {focusedTrack ? focusedTrack.title : focusedApp.name}
-            </h1>
-            <p className="mt-2 line-clamp-1 text-base text-zinc-200 drop-shadow">
-              {focusedTrack
-                ? `${focusedTrack.channelTitle} · Press OK to continue on TV`
-                : `${focusedApp.subtitle} · Press OK or tap to open`}
-            </p>
-          </div>
-
           {/* App Launcher Row */}
           <div>
-            <div className="mb-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-300">
-              Apps
-            </div>
             <div className="grid grid-cols-3 gap-4 lg:max-w-3xl">
               {apps.map((app, idx) => {
                 const focused = focusIndex === idx;
@@ -576,10 +571,9 @@ export function IdleView({
         )}
       </div>
 
-      {/* Footer Hint */}
-      <footer className="relative z-10 flex items-center justify-between text-xs text-zinc-400">
-        <span>Use your phone remote or arrow keys to navigate</span>
-        <span>{focusedTrack ? 'YUNO TV OS' : currentWall.caption}</span>
+      {/* Footer Caption */}
+      <footer className="relative z-10 flex items-center justify-end text-xs text-zinc-400">
+        <span>{focusedTrack ? focusedTrack.channelTitle : currentWall.caption}</span>
       </footer>
 
       {/* QR Modal */}
