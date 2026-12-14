@@ -126,7 +126,7 @@ export function PairView({
           </form>
         </div>
 
-        {!pwa.isInstalled && (pwa.canPrompt || pwa.isIos) && (
+        {!pwa.isInstalled && (
           <div className="mt-4">
             {pwa.canPrompt ? (
               <button
@@ -137,10 +137,15 @@ export function PairView({
                 <Download className="h-4 w-4 text-[#FF0033]" />
                 <span>Install App on Home Screen</span>
               </button>
-            ) : (
+            ) : pwa.isIos ? (
               <div className="rounded-2xl border border-white/10 bg-[#141418] px-4 py-2.5 text-center text-xs text-zinc-400">
                 Tap <strong className="text-zinc-200">Share</strong> →{' '}
                 <strong className="text-zinc-200">Add to Home Screen</strong> to install as an app.
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-white/10 bg-[#141418] px-4 py-2.5 text-center text-xs text-zinc-400">
+                Open browser menu (<strong className="text-zinc-200">⋮</strong>) →{' '}
+                <strong className="text-zinc-200">Install app / Add to Home screen</strong>.
               </div>
             )}
           </div>
