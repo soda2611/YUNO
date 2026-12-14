@@ -30,6 +30,9 @@
   let pausedByNoController = false;
   let adSkipTimer = null;
   let autoplaySyncTimer = null;
+  let lastIdleQrSvg = '';
+  let lastPopoverQrSvg = '';
+  let lastPairingRefreshAt = 0;
 
   function isWatchPage() {
     const p = window.location.pathname;
@@ -322,7 +325,8 @@
     if (latestSession?.pairing?.lanUrl) {
       refs.idleLan.textContent = latestSession.pairing.lanUrl.replace('http://', '');
     }
-    if (latestQrSvg && !refs.qrBox.innerHTML) {
+    if (latestQrSvg && latestQrSvg !== lastIdleQrSvg) {
+      lastIdleQrSvg = latestQrSvg;
       refs.qrBox.innerHTML = latestQrSvg;
     }
     const online =
@@ -735,7 +739,8 @@
       if (latestSession?.pairing?.lanUrl) {
         refs.pairLan.textContent = latestSession.pairing.lanUrl.replace('http://', '');
       }
-      if (latestQrSvg && !refs.pairQr.innerHTML) {
+      if (latestQrSvg && latestQrSvg !== lastPopoverQrSvg) {
+        lastPopoverQrSvg = latestQrSvg;
         refs.pairQr.innerHTML = latestQrSvg;
       }
       if (boundVideo && !boundVideo.paused && !boundVideo.ended) {
@@ -1546,15 +1551,34 @@
     }
   }
 
+  function maybeRefreshExpiredPairing() {
+    const expiresAtMs = latestSession?.pairing?.expiresAtMs;
+    if (!active || !expiresAtMs || Date.now() < expiresAtMs) return;
+    if (Date.now() - lastPairingRefreshAt < 10_000) return;
+    lastPairingRefreshAt = Date.now();
+    chrome.runtime.sendMessage({ type: 'yuno.refresh_pairing' }, (resp) => {
+      if (chrome.runtime.lastError || !resp) return;
+      if (resp.session) latestSession = resp.session;
+      if (resp.qrSvg) latestQrSvg = resp.qrSvg;
+      if (isWatchPage()) {
+        renderHud();
+      } else {
+        renderIdleCanvas();
+      }
+    });
+  }
+
   function activate(helloResp) {
     active = true;
     latestSession = helloResp.session || latestSession;
     latestQrSvg = helloResp.qrSvg || latestQrSvg;
     pendingLoad = helloResp.pendingLoad || pendingLoad;
+    maybeRefreshExpiredPairing();
 
     if (!clockTimer) {
       clockTimer = setInterval(() => {
         if (!active) return;
+        maybeRefreshExpiredPairing();
         if (!isWatchPage() && idleRefs?.idleClock) {
           idleRefs.idleClock.textContent = formatClock();
         }
@@ -1799,6 +1823,15 @@
     if (!message) return;
     if (message.type === 'yuno.directive' && message.msg) {
       handleDirective(message.msg);
+    } else if (message.type === 'yuno.qr_updated' && message.qrSvg) {
+      latestQrSvg = message.qrSvg;
+      if (active) {
+        if (isWatchPage()) {
+          renderHud();
+        } else {
+          renderIdleCanvas();
+        }
+      }
     } else if (message.type === 'yuno.deactivate') {
       deactivate();
     }

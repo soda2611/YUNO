@@ -36,6 +36,7 @@ let keepaliveTimer = null;
 let sessionId = 'yuno-ext';
 let latestSession = null;
 let pendingLoad = null;
+let lastPairingCode = null;
 
 function makeId() {
   return crypto.randomUUID();
@@ -233,6 +234,15 @@ async function handleCoreDirective(msg) {
   switch (msg.type) {
     case 'screen.state_sync': {
       latestSession = msg.payload.state;
+      const nextCode = msg.payload.state?.pairing?.code;
+      if (nextCode && nextCode !== lastPairingCode) {
+        lastPairingCode = nextCode;
+        void fetchScreenQrSvg().then((qrSvg) => {
+          if (qrSvg) {
+            void sendToTvTab({ type: 'yuno.qr_updated', qrSvg });
+          }
+        });
+      }
       await sendToTvTab({ type: 'yuno.directive', msg });
       break;
     }
@@ -573,6 +583,21 @@ async function postScreenJson(pathWithQuery, bodyObj) {
       } catch {
         sendResponse({ ok: false });
       }
+    })();
+    return true;
+  }
+
+  if (message.type === 'yuno.refresh_pairing') {
+    void (async () => {
+      await restoreState();
+      const [session, qrSvg] = await Promise.all([
+        fetchLatestScreenState(),
+        fetchScreenQrSvg(),
+      ]);
+      if (session?.pairing?.code) {
+        lastPairingCode = session.pairing.code;
+      }
+      sendResponse({ session, qrSvg });
     })();
     return true;
   }

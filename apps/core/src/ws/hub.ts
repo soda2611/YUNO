@@ -97,6 +97,14 @@ export class WsHub {
   }
 
   public broadcastState(): void {
+    const freshPairing = this.options.pairing.getPairingInfo();
+    const currentPairing = this.options.engine.getState().pairing;
+    if (
+      freshPairing.code !== currentPairing.code ||
+      freshPairing.expiresAtMs !== currentPairing.expiresAtMs
+    ) {
+      this.options.engine.updatePairing(freshPairing);
+    }
     const state = this.options.engine.getState();
     this.options.inhibitor.syncPlaybackActive(state.playback.status === 'PLAYING');
 

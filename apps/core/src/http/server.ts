@@ -159,7 +159,13 @@ export function createHttpApp(options: {
       });
       return;
     }
-    res.json({ state: (room?.engine ?? engine).getState() });
+    const targetPairing = room?.pairing ?? pairing;
+    const targetEngine = room?.engine ?? engine;
+    const freshPairing = targetPairing.getPairingInfo();
+    if (freshPairing.code !== targetEngine.getState().pairing.code) {
+      targetEngine.updatePairing(freshPairing);
+    }
+    res.json({ state: targetEngine.getState() });
   });
 
   app.get('/api/screen/library', (req: Request, res: Response) => {
@@ -184,7 +190,13 @@ export function createHttpApp(options: {
       });
       return;
     }
-    const { lanUrl, code } = (room?.engine ?? engine).getState().pairing;
+    const targetPairing = room?.pairing ?? pairing;
+    const targetEngine = room?.engine ?? engine;
+    const freshPairing = targetPairing.getPairingInfo();
+    if (freshPairing.code !== targetEngine.getState().pairing.code) {
+      targetEngine.updatePairing(freshPairing);
+    }
+    const { lanUrl, code } = freshPairing;
     const targetUrl = config.publicRemoteUrl
       ? `${config.publicRemoteUrl}/?pair=${encodeURIComponent(code)}&server=${encodeURIComponent(lanUrl)}`
       : `${lanUrl}/?pair=${encodeURIComponent(code)}`;
