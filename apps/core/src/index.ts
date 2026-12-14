@@ -65,6 +65,7 @@ async function main(): Promise<void> {
       library,
       hub,
       tvHomeFeed: [],
+      tvRelatedFeed: null,
       lastActivityMs: Date.now(),
     },
   });

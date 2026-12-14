@@ -35,6 +35,7 @@ interface DiscoverViewProps {
     errorCode?: string;
     errorMessage?: string;
   }>;
+  liveHomeFeed?: VideoTrack[] | null;
 }
 
 const CATEGORIES = [
@@ -58,6 +59,7 @@ export function DiscoverView({
   onSearch,
   onResolveUrl,
   onFetchFeed,
+  liveHomeFeed,
 }: DiscoverViewProps) {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
@@ -112,6 +114,14 @@ export function DiscoverView({
       cancelled = true;
     };
   }, [categoryId, onFetchFeed]);
+
+  useEffect(() => {
+    if (categoryId || !liveHomeFeed || liveHomeFeed.length === 0) return;
+    if (feedPage > 0) return;
+    setFeedResults(liveHomeFeed.slice(0, 20));
+    setFeedHasMore(true);
+    setFeedLoading(false);
+  }, [categoryId, liveHomeFeed, feedPage]);
 
   useEffect(() => {
     const el = feedSentinelRef.current;

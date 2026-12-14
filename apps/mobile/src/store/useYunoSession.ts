@@ -126,6 +126,11 @@ export function useYunoSession() {
   const [pairError, setPairError] = useState<string | null>(null);
   const [toast, setToast] = useState<ActiveToast | null>(null);
   const [livePositionSec, setLivePositionSec] = useState(0);
+  const [liveHomeFeed, setLiveHomeFeed] = useState<VideoTrack[] | null>(null);
+  const [liveRelatedFeed, setLiveRelatedFeed] = useState<{
+    videoId: string;
+    tracks: VideoTrack[];
+  } | null>(null);
   const [library, setLibrary] = useState<LibrarySnapshot>({
     history: [],
     favorites: [],
@@ -171,6 +176,8 @@ export function useYunoSession() {
     setToken(null);
     setDeviceId(null);
     setSession(null);
+    setLiveHomeFeed(null);
+    setLiveRelatedFeed(null);
     setWsConnected(false);
   }, [activeTvId]);
 
@@ -189,6 +196,8 @@ export function useYunoSession() {
       setDeviceId(target.deviceId);
       setServerUrl(target.serverUrl);
       setSession(null);
+      setLiveHomeFeed(null);
+      setLiveRelatedFeed(null);
       setWsConnected(false);
     },
     [savedTvs],
@@ -215,6 +224,8 @@ export function useYunoSession() {
     setToken(null);
     setDeviceId(null);
     setSession(null);
+    setLiveHomeFeed(null);
+    setLiveRelatedFeed(null);
     setWsConnected(false);
     setPairError(null);
   }, []);
@@ -353,6 +364,25 @@ export function useYunoSession() {
             showToast(msg.payload);
           } else if (msg.type === 'cmd.ack' && !msg.payload.ok && msg.payload.error) {
             showToast({ level: 'error', message: msg.payload.error.message });
+          } else {
+            const raw = msg as unknown as {
+              type?: string;
+              payload?: {
+                kind?: 'home' | 'related';
+                videoId?: string;
+                tracks?: VideoTrack[];
+              };
+            };
+            if (raw.type === 'feed.updated' && Array.isArray(raw.payload?.tracks)) {
+              if (raw.payload.kind === 'home') {
+                setLiveHomeFeed(raw.payload.tracks);
+              } else if (raw.payload.kind === 'related' && raw.payload.videoId) {
+                setLiveRelatedFeed({
+                  videoId: raw.payload.videoId,
+                  tracks: raw.payload.tracks,
+                });
+              }
+            }
           }
         },
       },
@@ -684,6 +714,8 @@ export function useYunoSession() {
     pairError,
     toast,
     livePositionSec,
+    liveHomeFeed,
+    liveRelatedFeed,
     library,
     localMedia,
     mediaDir,

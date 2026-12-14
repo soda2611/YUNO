@@ -254,6 +254,7 @@ export function App() {
             onSearch={yuno.searchVideos}
             onResolveUrl={yuno.resolveUrl}
             onFetchFeed={yuno.fetchFeed}
+            liveHomeFeed={yuno.liveHomeFeed}
           />
         ) : (
           <LibraryView
@@ -372,6 +373,7 @@ export function App() {
             yuno.sendCommand('cmd.set_aspect_mode', { mode })
           }
           onFetchRelated={yuno.fetchRelated}
+          liveRelatedFeed={yuno.liveRelatedFeed}
           onPlayTrack={(track) => yuno.sendCommand('cmd.play_now', { track })}
           onSeekLive={() => yuno.sendCommand('cmd.seek_live', {})}
           onStop={() => yuno.sendCommand('cmd.stop', {})}

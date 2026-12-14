@@ -22,6 +22,10 @@
   let lastSyncedAutoplayId = null;
   let homeFeedTimer = null;
   let lastHomeFeedSig = '';
+  let relatedFeedTimer = null;
+  let lastRelatedFeedSig = '';
+  let lastHomeFetchAt = 0;
+  let homeFetchInFlight = false;
   let lastAdActive = false;
 
   function isWatchPage() {
@@ -708,95 +712,312 @@
       .reduce((acc, v) => acc * 60 + v, 0);
   }
 
+  function extractTrackFromElement(card, seen) {
+    const link = card.querySelector('a[href*="/watch?v="]');
+    if (!link) return null;
+
+    let videoId = null;
+    try {
+      videoId = new URL(link.href, window.location.origin).searchParams.get('v');
+    } catch {
+      return null;
+    }
+    if (!videoId || !/^[A-Za-z0-9_-]{11}$/.test(videoId) || seen.has(videoId)) {
+      return null;
+    }
+    seen.add(videoId);
+
+    const titleEl = card.querySelector(
+      '#video-title, #video-title-link, .yt-lockup-metadata-view-model__title, h3 a, h3',
+    );
+    const title =
+      titleEl?.textContent?.trim() ||
+      link.getAttribute('title')?.trim() ||
+      link.getAttribute('aria-label')?.trim() ||
+      'YouTube Video';
+
+    const chEl = card.querySelector(
+      'ytd-channel-name a, #channel-name a, .yt-content-metadata-view-model__metadata-row a, ytd-channel-name yt-formatted-string, #channel-name yt-formatted-string, .yt-content-metadata-view-model__metadata-row span',
+    );
+    const channelTitle = chEl?.textContent?.trim() || 'YouTube';
+    let channelId;
+    const chHref = chEl?.getAttribute?.('href') || '';
+    const chMatch = /\/channel\/(UC[A-Za-z0-9_-]+)/.exec(chHref);
+    if (chMatch) channelId = chMatch[1];
+
+    const img = card.querySelector('img');
+    const thumbSrc = img?.getAttribute('src') || '';
+    const thumbnailUrl = thumbSrc.startsWith('http')
+      ? thumbSrc
+      : `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+
+    const badgeText =
+      card
+        .querySelector(
+          'ytd-thumbnail-overlay-time-status-renderer #text, .badge-shape-wiz__text, .yt-badge-shape__text',
+        )
+        ?.textContent?.trim() || '';
+    const isLive = /^(LIVE|TRỰC TIẾP)$/i.test(badgeText);
+    const durationSec = isLive ? null : parseDurationLabel(badgeText);
+
+    return {
+      videoId,
+      source: 'youtube',
+      title,
+      channelTitle,
+      ...(channelId ? { channelId } : {}),
+      thumbnailUrl,
+      durationSec,
+      isLive,
+      embeddable: true,
+    };
+  }
+
+  function extractTextFromRuns(node) {
+    if (!node) return '';
+    if (typeof node.simpleText === 'string') return node.simpleText.trim();
+    if (typeof node.content === 'string') return node.content.trim();
+    if (Array.isArray(node.runs)) {
+      return node.runs.map((r) => r?.text ?? '').join('').trim();
+    }
+    return '';
+  }
+
+  function extractTracksFromInitialData(root, seen, limit = 60) {
+    const tracks = [];
+    const stack = [root];
+    let visited = 0;
+
+    while (stack.length > 0 && tracks.length < limit && visited < 15000) {
+      const node = stack.pop();
+      visited += 1;
+      if (!node || typeof node !== 'object') continue;
+
+      if (Array.isArray(node)) {
+        for (let i = node.length - 1; i >= 0; i -= 1) {
+          stack.push(node[i]);
+        }
+        continue;
+      }
+
+      const vr = node.videoRenderer || node.compactVideoRenderer;
+      if (vr && typeof vr.videoId === 'string' && /^[A-Za-z0-9_-]{11}$/.test(vr.videoId)) {
+        if (!seen.has(vr.videoId)) {
+          seen.add(vr.videoId);
+          const title = extractTextFromRuns(vr.title) || 'YouTube Video';
+          const channelTitle =
+            extractTextFromRuns(vr.ownerText) ||
+            extractTextFromRuns(vr.shortBylineText) ||
+            extractTextFromRuns(vr.longBylineText) ||
+            'YouTube';
+          const browseId =
+            vr.ownerText?.runs?.[0]?.navigationEndpoint?.browseEndpoint?.browseId ||
+            vr.shortBylineText?.runs?.[0]?.navigationEndpoint?.browseEndpoint?.browseId;
+          const lengthText = extractTextFromRuns(vr.lengthText);
+          const badges = Array.isArray(vr.badges) ? vr.badges : [];
+          const isLive =
+            !lengthText &&
+            badges.some(
+              (b) =>
+                b?.metadataBadgeRenderer?.style === 'BADGE_STYLE_TYPE_LIVE_NOW' ||
+                /LIVE|TRỰC TIẾP/i.test(b?.metadataBadgeRenderer?.label || ''),
+            );
+          const thumbs = vr.thumbnail?.thumbnails;
+          const lastThumb = Array.isArray(thumbs) && thumbs.length > 0 ? thumbs[thumbs.length - 1]?.url : '';
+          tracks.push({
+            videoId: vr.videoId,
+            source: 'youtube',
+            title,
+            channelTitle,
+            ...(typeof browseId === 'string' && browseId.startsWith('UC') ? { channelId: browseId } : {}),
+            thumbnailUrl: lastThumb || `https://i.ytimg.com/vi/${vr.videoId}/hqdefault.jpg`,
+            durationSec: isLive ? null : parseDurationLabel(lengthText),
+            isLive,
+            embeddable: true,
+          });
+        }
+      }
+
+      const lvm = node.lockupViewModel;
+      if (
+        lvm &&
+        lvm.contentType === 'LOCKUP_CONTENT_TYPE_VIDEO' &&
+        typeof lvm.contentId === 'string' &&
+        /^[A-Za-z0-9_-]{11}$/.test(lvm.contentId)
+      ) {
+        if (!seen.has(lvm.contentId)) {
+          seen.add(lvm.contentId);
+          const meta = lvm.metadata?.lockupMetadataViewModel;
+          const title = extractTextFromRuns(meta?.title) || 'YouTube Video';
+          const rows = meta?.metadata?.contentMetadataViewModel?.metadataRows || [];
+          const channelTitle =
+            extractTextFromRuns(rows[0]?.metadataParts?.[0]?.text) || 'YouTube';
+          const overlays =
+            lvm.contentImage?.thumbnailViewModel?.overlays || [];
+          let badgeText = '';
+          for (const ov of overlays) {
+            const badges = ov?.thumbnailOverlayBadgeViewModel?.thumbnailBadges || [];
+            for (const b of badges) {
+              const t = b?.thumbnailBadgeViewModel?.text;
+              if (t) {
+                badgeText = String(t).trim();
+                break;
+              }
+            }
+            if (badgeText) break;
+          }
+          const isLive = /^(LIVE|TRỰC TIẾP)$/i.test(badgeText);
+          const sources = lvm.contentImage?.thumbnailViewModel?.image?.sources;
+          const thumbUrl =
+            Array.isArray(sources) && sources.length > 0
+              ? sources[sources.length - 1]?.url
+              : '';
+          tracks.push({
+            videoId: lvm.contentId,
+            source: 'youtube',
+            title,
+            channelTitle,
+            thumbnailUrl: thumbUrl || `https://i.ytimg.com/vi/${lvm.contentId}/hqdefault.jpg`,
+            durationSec: isLive ? null : parseDurationLabel(badgeText),
+            isLive,
+            embeddable: true,
+          });
+        }
+      }
+
+      const keys = Object.keys(node);
+      for (let i = keys.length - 1; i >= 0; i -= 1) {
+        const val = node[keys[i]];
+        if (val && typeof val === 'object') {
+          stack.push(val);
+        }
+      }
+    }
+
+    return tracks;
+  }
+
+  function parseYtInitialDataFromHtml(html) {
+    const marker = 'var ytInitialData = ';
+    const idx = html.indexOf(marker);
+    if (idx === -1) return null;
+    const start = idx + marker.length;
+    const end = html.indexOf(';</script>', start);
+    if (end === -1) return null;
+    try {
+      return JSON.parse(html.slice(start, end));
+    } catch {
+      return null;
+    }
+  }
+
+  function sendHomeFeedIfChanged(tracks) {
+    if (!tracks || tracks.length === 0) return;
+    const sliced = tracks.slice(0, 60);
+    const sig = sliced.map((t) => t.videoId).join(',');
+    if (sig === lastHomeFeedSig) return;
+    lastHomeFeedSig = sig;
+    chrome.runtime.sendMessage({
+      type: 'yuno.tv_home_feed',
+      tracks: sliced,
+    });
+  }
+
+  async function fetchPersonalizedHomeFeedFromYouTube(force = false) {
+    if (!active || homeFetchInFlight) return;
+    const now = Date.now();
+    if (!force && now - lastHomeFetchAt < 20_000) return;
+    homeFetchInFlight = true;
+    lastHomeFetchAt = now;
+    try {
+      const res = await fetch('https://www.youtube.com/', { credentials: 'include' });
+      if (!res.ok) return;
+      const html = await res.text();
+      const data = parseYtInitialDataFromHtml(html);
+      if (!data) return;
+      const tracks = extractTracksFromInitialData(data, new Set(), 60);
+      sendHomeFeedIfChanged(tracks);
+    } catch {
+      // Ignore network errors on background home feed refresh
+    } finally {
+      homeFetchInFlight = false;
+    }
+  }
+
   function extractAndSyncHomeFeed() {
-    if (!active || isWatchPage()) return;
+    if (!active) return;
+    if (isWatchPage()) {
+      void fetchPersonalizedHomeFeedFromYouTube(false);
+      return;
+    }
     const path = window.location.pathname;
     if (path !== '/' && path !== '/feed/subscriptions') return;
 
-    const cards = document.querySelectorAll('ytd-rich-item-renderer');
-    if (!cards.length) return;
-
+    const cards = document.querySelectorAll(
+      'ytd-rich-item-renderer, ytd-rich-grid-media, yt-lockup-view-model',
+    );
     const seen = new Set();
     const tracks = [];
 
     for (const card of cards) {
-      if (tracks.length >= 24) break;
-      const link = card.querySelector('a[href*="/watch?v="]');
-      if (!link) continue;
-
-      let videoId = null;
-      try {
-        videoId = new URL(link.href, window.location.origin).searchParams.get('v');
-      } catch {
-        continue;
-      }
-      if (!videoId || !/^[A-Za-z0-9_-]{11}$/.test(videoId) || seen.has(videoId)) {
-        continue;
-      }
-      seen.add(videoId);
-
-      const titleEl = card.querySelector(
-        '#video-title, #video-title-link, .yt-lockup-metadata-view-model__title, h3 a',
-      );
-      const title =
-        titleEl?.textContent?.trim() ||
-        link.getAttribute('title')?.trim() ||
-        'YouTube Video';
-
-      const chEl = card.querySelector(
-        'ytd-channel-name a, #channel-name a, .yt-content-metadata-view-model__metadata-row a',
-      );
-      const channelTitle = chEl?.textContent?.trim() || 'YouTube';
-      let channelId;
-      const chHref = chEl?.getAttribute('href') || '';
-      const chMatch = /\/channel\/(UC[A-Za-z0-9_-]+)/.exec(chHref);
-      if (chMatch) channelId = chMatch[1];
-
-      const img = card.querySelector('img');
-      const thumbSrc = img?.getAttribute('src') || '';
-      const thumbnailUrl = thumbSrc.startsWith('http')
-        ? thumbSrc
-        : `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
-
-      const badgeText =
-        card
-          .querySelector(
-            'ytd-thumbnail-overlay-time-status-renderer #text, .badge-shape-wiz__text, .yt-badge-shape__text',
-          )
-          ?.textContent?.trim() || '';
-      const isLive = /^(LIVE|TRỰC TIẾP)$/i.test(badgeText);
-      const durationSec = isLive ? null : parseDurationLabel(badgeText);
-
-      tracks.push({
-        videoId,
-        source: 'youtube',
-        title,
-        channelTitle,
-        ...(channelId ? { channelId } : {}),
-        thumbnailUrl,
-        durationSec,
-        isLive,
-        embeddable: true,
-      });
+      if (tracks.length >= 60) break;
+      const track = extractTrackFromElement(card, seen);
+      if (track) tracks.push(track);
     }
 
-    if (tracks.length === 0) return;
-    const sig = tracks.map((t) => t.videoId).join(',');
-    if (sig === lastHomeFeedSig) return;
-    lastHomeFeedSig = sig;
-
-    chrome.runtime.sendMessage({
-      type: 'yuno.tv_home_feed',
-      tracks,
-    });
+    if (tracks.length > 0) {
+      sendHomeFeedIfChanged(tracks);
+    }
+    if (tracks.length < 24) {
+      void fetchPersonalizedHomeFeedFromYouTube(false);
+    }
   }
 
   function scheduleHomeFeedSync(delayMs = 900) {
-    if (!active || isWatchPage()) return;
+    if (!active) return;
     if (homeFeedTimer) clearTimeout(homeFeedTimer);
     homeFeedTimer = setTimeout(() => {
       homeFeedTimer = null;
       extractAndSyncHomeFeed();
+    }, delayMs);
+  }
+
+  function extractAndSyncRelatedFeed() {
+    if (!active || !isWatchPage()) return;
+    const videoId = getVideoIdFromUrl() || currentVideoId;
+    if (!videoId) return;
+
+    const cards = document.querySelectorAll(
+      '#related ytd-compact-video-renderer, #related yt-lockup-view-model, ytd-watch-next-secondary-results-renderer ytd-compact-video-renderer, ytd-watch-next-secondary-results-renderer yt-lockup-view-model',
+    );
+    if (!cards.length) return;
+
+    const seen = new Set([videoId]);
+    const tracks = [];
+    for (const card of cards) {
+      if (tracks.length >= 30) break;
+      const track = extractTrackFromElement(card, seen);
+      if (track) tracks.push(track);
+    }
+
+    if (tracks.length === 0) return;
+    const sig = `${videoId}:${tracks.map((t) => t.videoId).join(',')}`;
+    if (sig === lastRelatedFeedSig) return;
+    lastRelatedFeedSig = sig;
+
+    chrome.runtime.sendMessage({
+      type: 'yuno.tv_related_feed',
+      videoId,
+      tracks,
+    });
+  }
+
+  function scheduleRelatedFeedSync(delayMs = 900) {
+    if (!active || !isWatchPage()) return;
+    if (relatedFeedTimer) clearTimeout(relatedFeedTimer);
+    relatedFeedTimer = setTimeout(() => {
+      relatedFeedTimer = null;
+      extractAndSyncRelatedFeed();
     }, delayMs);
   }
 
@@ -1035,6 +1256,7 @@
           if (!active) return;
           if (isWatchPage()) {
             bindVideoElement();
+            scheduleRelatedFeedSync(900);
           } else {
             scheduleHomeFeedSync(1000);
           }
@@ -1062,6 +1284,8 @@
       }
 
       showOverlay(3500, 'command');
+      scheduleRelatedFeedSync(800);
+      void fetchPersonalizedHomeFeedFromYouTube(false);
     } else {
       document.documentElement.classList.remove(
         'yuno-tv-active',
@@ -1076,6 +1300,7 @@
           if (!active) return;
           if (isWatchPage()) {
             bindVideoElement();
+            scheduleRelatedFeedSync(900);
           } else {
             scheduleHomeFeedSync(1000);
           }
@@ -1113,6 +1338,11 @@
       clearTimeout(homeFeedTimer);
       homeFeedTimer = null;
     }
+    if (relatedFeedTimer) {
+      clearTimeout(relatedFeedTimer);
+      relatedFeedTimer = null;
+    }
+    lastRelatedFeedSig = '';
     if (clockTimer) {
       clearInterval(clockTimer);
       clockTimer = null;
@@ -1264,6 +1494,11 @@
       clearTimeout(homeFeedTimer);
       homeFeedTimer = null;
     }
+    if (relatedFeedTimer) {
+      clearTimeout(relatedFeedTimer);
+      relatedFeedTimer = null;
+    }
+    lastRelatedFeedSig = '';
     handshake();
   });
 

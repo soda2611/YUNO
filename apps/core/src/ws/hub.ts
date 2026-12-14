@@ -75,6 +75,24 @@ export class WsHub {
     });
   }
 
+  public broadcastFeedUpdate(payload: {
+    kind: 'home' | 'related';
+    videoId?: string;
+    tracks: unknown[];
+  }): void {
+    const json = JSON.stringify({
+      v: 1,
+      type: 'feed.updated',
+      timestampMs: Date.now(),
+      payload,
+    });
+    for (const ws of this.mobileSockets) {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(json);
+      }
+    }
+  }
+
   public broadcastState(): void {
     const state = this.options.engine.getState();
     this.options.inhibitor.syncPlaybackActive(state.playback.status === 'PLAYING');

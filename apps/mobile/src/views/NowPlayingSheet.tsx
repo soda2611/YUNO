@@ -50,6 +50,7 @@ interface NowPlayingSheetProps {
   onSetAutoplay: (enabled: boolean) => void;
   onSetAspectMode: (mode: 'contain' | 'cover') => void;
   onFetchRelated: (videoId: string) => Promise<VideoTrack[]>;
+  liveRelatedFeed?: { videoId: string; tracks: VideoTrack[] } | null;
   onPlayTrack: (track: VideoTrack) => void;
   onSeekLive: () => void;
   onStop: () => void;
@@ -79,6 +80,7 @@ export function NowPlayingSheet({
   onSetAutoplay,
   onSetAspectMode,
   onFetchRelated,
+  liveRelatedFeed,
   onPlayTrack,
   onSeekLive,
   onStop,
@@ -114,6 +116,16 @@ export function NowPlayingSheet({
       cancelled = true;
     };
   }, [liveVideoId, liveSource, onFetchRelated]);
+
+  useEffect(() => {
+    if (!liveVideoId || !liveRelatedFeed || liveRelatedFeed.videoId !== liveVideoId) {
+      return;
+    }
+    if (liveRelatedFeed.tracks.length > 0) {
+      setRelated(liveRelatedFeed.tracks);
+      setRelatedLoading(false);
+    }
+  }, [liveVideoId, liveRelatedFeed]);
   const lastItemRef = useRef(liveItem);
   if (liveItem) lastItemRef.current = liveItem;
 

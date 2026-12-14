@@ -467,7 +467,33 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           {
             method: 'POST',
             headers: await screenHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ tracks: message.tracks.slice(0, 32) }),
+            body: JSON.stringify({ tracks: message.tracks.slice(0, 60) }),
+          },
+        );
+      })().catch(() => {});
+    }
+    return false;
+  }
+
+  if (message.type === 'yuno.tv_related_feed') {
+    if (
+      tvModeEnabled &&
+      sender.tab &&
+      sender.tab.id === tvTabId &&
+      typeof message.videoId === 'string' &&
+      Array.isArray(message.tracks)
+    ) {
+      void (async () => {
+        const room = await getTvRoomId();
+        await fetch(
+          `${CORE_HTTP_BASE}/api/screen/related-feed?roomId=${encodeURIComponent(room)}`,
+          {
+            method: 'POST',
+            headers: await screenHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({
+              videoId: message.videoId,
+              tracks: message.tracks.slice(0, 30),
+            }),
           },
         );
       })().catch(() => {});

@@ -17,6 +17,7 @@ export interface RoomContext {
   library: LibraryStore;
   hub: WsHub;
   tvHomeFeed: VideoTrack[];
+  tvRelatedFeed: { videoId: string; tracks: VideoTrack[] } | null;
   lastActivityMs: number;
 }
 
@@ -86,6 +87,7 @@ export class RoomManager {
       library,
       hub,
       tvHomeFeed: [],
+      tvRelatedFeed: null,
       lastActivityMs: Date.now(),
     };
     this.rooms.set(cleanId, ctx);

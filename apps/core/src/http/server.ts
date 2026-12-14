@@ -46,6 +46,7 @@ export function createHttpApp(options: {
   const { config, engine, pairing, youtube, library, localMedia, rooms, onPaired, onEffects } = options;
   const app = express();
   let tvHomeFeed: VideoTrack[] = [];
+  let tvRelatedFeed: { videoId: string; tracks: VideoTrack[] } | null = null;
 
   const allowRemoteScreen = Boolean(config.publicUrl);
 
@@ -240,7 +241,7 @@ export function createHttpApp(options: {
       return;
     }
     const parsed = z
-      .object({ tracks: z.array(VideoTrackSchema).max(40) })
+      .object({ tracks: z.array(VideoTrackSchema).max(60) })
       .safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({
@@ -250,8 +251,40 @@ export function createHttpApp(options: {
     }
     if (room) {
       room.tvHomeFeed = parsed.data.tracks;
+      room.hub.broadcastFeedUpdate({ kind: 'home', tracks: parsed.data.tracks });
     } else {
       tvHomeFeed = parsed.data.tracks;
+    }
+    res.json({ ok: true, count: parsed.data.tracks.length });
+  });
+
+  app.post('/api/screen/related-feed', (req: Request, res: Response) => {
+    const room = resolveScreenRoom(req);
+    if (!canAccessScreen(req, room)) {
+      res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Forbidden.' } });
+      return;
+    }
+    const parsed = z
+      .object({
+        videoId: z.string().min(1).max(32),
+        tracks: z.array(VideoTrackSchema).max(40),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: { code: 'INVALID_BODY', message: 'Invalid related feed payload.' },
+      });
+      return;
+    }
+    if (room) {
+      room.tvRelatedFeed = parsed.data;
+      room.hub.broadcastFeedUpdate({
+        kind: 'related',
+        videoId: parsed.data.videoId,
+        tracks: parsed.data.tracks,
+      });
+    } else {
+      tvRelatedFeed = parsed.data;
     }
     res.json({ ok: true, count: parsed.data.tracks.length });
   });
@@ -373,9 +406,13 @@ export function createHttpApp(options: {
     const activeFeed = room ? room.tvHomeFeed : tvHomeFeed;
     const category = typeof req.query.category === 'string' ? req.query.category : undefined;
     const page = Number(req.query.page ?? 0) || 0;
-    if (!category && page === 0 && activeFeed.length > 0) {
-      res.json({ results: activeFeed, regionCode: config.regionCode, source: 'tv-youtube' });
-      return;
+    if (!category && activeFeed.length > 0) {
+      const pageSize = 20;
+      const slice = activeFeed.slice(page * pageSize, (page + 1) * pageSize);
+      if (slice.length > 0) {
+        res.json({ results: slice, regionCode: config.regionCode, source: 'tv-youtube' });
+        return;
+      }
     }
     try {
       const results = await youtube.getPopularVideos(category, config.regionCode, page);
@@ -394,9 +431,15 @@ export function createHttpApp(options: {
   });
 
   app.get('/api/related', requireMobileAuth, async (req: Request, res: Response) => {
+    const room = (req as Request & { yunoRoom?: RoomContext }).yunoRoom;
+    const activeRelated = room ? room.tvRelatedFeed : tvRelatedFeed;
     const videoId = typeof req.query.videoId === 'string' ? req.query.videoId : '';
     if (!videoId) {
       res.json({ results: [] });
+      return;
+    }
+    if (activeRelated && activeRelated.videoId === videoId && activeRelated.tracks.length > 0) {
+      res.json({ results: activeRelated.tracks, source: 'tv-youtube' });
       return;
     }
     try {
