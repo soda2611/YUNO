@@ -441,15 +441,16 @@ export class YouTubeClient {
     return track;
   }
 
-  public async searchVideos(rawQuery: string): Promise<VideoTrack[]> {
+  public async searchVideos(rawQuery: string, page = 0): Promise<VideoTrack[]> {
     const query = rawQuery.trim();
     if (!query) return [];
 
-    const cacheKey = query.toLowerCase();
+    const safePage = Math.max(0, Math.floor(page));
+    const cacheKey = `${query.toLowerCase()}:${safePage}`;
     const cached = this.searchCache.get(cacheKey);
     if (cached) return cached;
 
-    if (this.apiKey) {
+    if (safePage === 0 && this.apiKey) {
       try {
         const searchUrl = new URL('https://www.googleapis.com/youtube/v3/search');
         searchUrl.searchParams.set('part', 'snippet');
@@ -488,7 +489,10 @@ export class YouTubeClient {
       }
     }
 
-    const guestResults = await this.searchVideosGuest(query);
+    const suffixes = ['mới nhất', 'hay nhất', 'full', 'official', 'remix', 'cover', 'highlight', 'top'];
+    const effectiveQuery =
+      safePage === 0 ? query : `${query} ${suffixes[(safePage - 1) % suffixes.length]}`;
+    const guestResults = await this.searchVideosGuest(effectiveQuery);
     for (const track of guestResults) {
       this.videoCache.set(track.videoId, track);
     }
@@ -536,34 +540,82 @@ export class YouTubeClient {
   public async getPopularVideos(
     categoryId?: string,
     regionCode = 'VN',
+    page = 0,
   ): Promise<VideoTrack[]> {
     const cat = categoryId?.trim() || '';
+    const safePage = Math.max(0, Math.floor(page));
     if (cat === 'live') {
-      return this.getLiveVideos(regionCode);
+      return this.getLiveVideos(regionCode, safePage);
     }
 
-    const cacheKey = `guest:${regionCode}:${cat || 'all'}`;
+    const cacheKey = `guest:${regionCode}:${cat || 'all'}:${safePage}`;
     const cached = this.feedCache.get(cacheKey);
     if (cached) return cached;
 
+    const categoryQueries: Record<string, string[]> = {
+      '10': [
+        'nhạc trẻ việt nam mới nhất vpop',
+        'nhạc chill lofi việt nam hay nhất',
+        'top hit vpop ballad việt nam',
+        'nhạc remix việt nam sôi động',
+        'acoustic việt nam indie hay nhất',
+      ],
+      '17': [
+        'bóng đá việt nam highlights thể thao',
+        'v-league đội tuyển việt nam mới nhất',
+        'highlights cúp c1 ngoại hạng anh bình luận tiếng việt',
+        'cầu lông tennis thể thao việt nam',
+      ],
+      '25': [
+        'thời sự vtv24 tin tức việt nam hôm nay',
+        'tin tức 24h mới nhất việt nam',
+        'chuyển động 24h thời sự trong nước',
+        'kinh tế tài chính việt nam mới nhất',
+      ],
+      '28': [
+        'review công nghệ việt nam mới nhất',
+        'đánh giá điện thoại laptop việt nam',
+        'ai lập trình công nghệ việt nam',
+        'setup góc làm việc công nghệ',
+      ],
+    };
+
     let tracks: VideoTrack[] = [];
 
-    if (cat === '10') {
-      tracks = await this.searchVideosGuest('nhạc trẻ việt nam mới nhất vpop', regionCode);
-    } else if (cat === '17') {
-      tracks = await this.searchVideosGuest('bóng đá việt nam highlights thể thao', regionCode);
-    } else if (cat === '25') {
-      tracks = await this.searchVideosGuest('thời sự vtv24 tin tức việt nam hôm nay', regionCode);
-    } else if (cat === '28') {
-      tracks = await this.searchVideosGuest('review công nghệ việt nam mới nhất', regionCode);
+    if (categoryQueries[cat]) {
+      const list = categoryQueries[cat];
+      tracks = await this.searchVideosGuest(list[safePage % list.length], regionCode);
     } else {
-      // Vietnam-focused Guest Home feed fallback (when TV Home Sync has not populated yet)
-      const settled = await Promise.allSettled([
-        this.searchVideosGuest('nhạc việt mới nhất thịnh hành', regionCode),
-        this.searchVideosGuest('giải trí hài vlog việt nam mới nhất', regionCode),
-        this.searchVideosGuest('review công nghệ việt nam', regionCode),
-        this.searchVideosGuest('tin tức vtv24 hôm nay', regionCode),
-      ]);
+      const homeBatches = [
+        [
+          'nhạc việt mới nhất thịnh hành',
+          'giải trí hài vlog việt nam mới nhất',
+          'review công nghệ việt nam',
+          'tin tức vtv24 hôm nay',
+        ],
+        [
+          'nhạc chill lofi việt nam',
+          'podcast việt nam hay nhất',
+          'ẩm thực du lịch việt nam',
+          'highlights bóng đá bình luận tiếng việt',
+        ],
+        [
+          'vpop hit mới nhất',
+          'hài kịch gameshow việt nam',
+          'khoa học khám phá tiếng việt',
+          'xe cộ ô tô việt nam',
+        ],
+        [
+          'acoustic việt nam',
+          'phim ngắn việt nam hay nhất',
+          'esports liên quân lol việt nam',
+          'nhà đẹp kiến trúc việt nam',
+        ],
+      ];
+      const batch = homeBatches[safePage % homeBatches.length];
+      const settled = await Promise.allSettled(
+        batch.map((q) => this.searchVideosGuest(q, regionCode)),
+      );
 
       const buckets = settled
         .filter((s): s is PromiseFulfilledResult<VideoTrack[]> => s.status === 'fulfilled')
@@ -591,13 +643,20 @@ export class YouTubeClient {
     return tracks;
   }
 
-  public async getLiveVideos(regionCode = 'VN'): Promise<VideoTrack[]> {
-    const cacheKey = `guest:live:${regionCode}`;
+  public async getLiveVideos(regionCode = 'VN', page = 0): Promise<VideoTrack[]> {
+    const safePage = Math.max(0, Math.floor(page));
+    const cacheKey = `guest:live:${regionCode}:${safePage}`;
     const cached = this.liveCache.get(cacheKey);
     if (cached) return cached;
 
-    const results = await this.searchVideosGuest(
+    const liveQueries = [
       'trực tiếp vtv24 bóng đá game việt nam',
+      'lofi chill radio 24/7 trực tiếp',
+      'trực tiếp liên quân esports việt nam',
+      'trực tiếp tin tức thời sự việt nam',
+    ];
+    const results = await this.searchVideosGuest(
+      liveQueries[safePage % liveQueries.length],
       regionCode,
     );
     const liveItems = results.filter((t) => t.isLive);

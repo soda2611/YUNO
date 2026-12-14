@@ -205,13 +205,17 @@ export function useYunoSession() {
   const searchVideos = useCallback(
     async (
       query: string,
+      page = 0,
     ): Promise<{ results: VideoTrack[]; errorCode?: string; errorMessage?: string }> => {
       if (!token) {
         return { results: [], errorCode: 'UNAUTHORIZED', errorMessage: 'Not paired.' };
       }
-      const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await fetch(
+        `/api/search?q=${encodeURIComponent(query)}&page=${page}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
       const body = (await res.json()) as {
         results?: VideoTrack[];
         error?: { code?: string; message?: string };
@@ -322,12 +326,16 @@ export function useYunoSession() {
   const fetchFeed = useCallback(
     async (
       categoryId?: string,
+      page = 0,
     ): Promise<{ results: VideoTrack[]; errorCode?: string; errorMessage?: string }> => {
       if (!token) {
         return { results: [], errorCode: 'UNAUTHORIZED', errorMessage: 'Not paired.' };
       }
-      const q = categoryId ? `?category=${encodeURIComponent(categoryId)}` : '';
-      const res = await fetch(`/api/feed${q}`, {
+      const params = new URLSearchParams();
+      if (categoryId) params.set('category', categoryId);
+      if (page > 0) params.set('page', String(page));
+      const qs = params.toString();
+      const res = await fetch(`/api/feed${qs ? `?${qs}` : ''}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const body = (await res.json()) as {

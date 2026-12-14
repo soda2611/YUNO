@@ -21,7 +21,7 @@ interface DiscoverViewProps {
   onPlayNow: (track: VideoTrack) => void;
   onToggleFavorite: (track: VideoTrack) => void;
   onOpenChannel: (channel: { channelId: string; title: string }) => void;
-  onSearch: (query: string) => Promise<{
+  onSearch: (query: string, page?: number) => Promise<{
     results: VideoTrack[];
     errorCode?: string;
     errorMessage?: string;
@@ -30,7 +30,7 @@ interface DiscoverViewProps {
     track?: VideoTrack;
     errorMessage?: string;
   }>;
-  onFetchFeed: (categoryId?: string) => Promise<{
+  onFetchFeed: (categoryId?: string, page?: number) => Promise<{
     results: VideoTrack[];
     errorCode?: string;
     errorMessage?: string;
@@ -66,8 +66,19 @@ export function DiscoverView({
   const [apiKeyMissing, setApiKeyMissing] = useState(!searchEnabled);
   const [categoryId, setCategoryId] = useState('');
   const [feedResults, setFeedResults] = useState<VideoTrack[]>([]);
+  const [feedPage, setFeedPage] = useState(0);
+  const [feedHasMore, setFeedHasMore] = useState(true);
+  const [loadingMoreFeed, setLoadingMoreFeed] = useState(false);
+
   const [resolvedTrack, setResolvedTrack] = useState<VideoTrack | null>(null);
   const [searchResults, setSearchResults] = useState<VideoTrack[] | null>(null);
+  const [activeSearchQuery, setActiveSearchQuery] = useState('');
+  const [searchPage, setSearchPage] = useState(0);
+  const [searchHasMore, setSearchHasMore] = useState(true);
+  const [loadingMoreSearch, setLoadingMoreSearch] = useState(false);
+
+  const feedSentinelRef = useRef<HTMLDivElement | null>(null);
+  const searchSentinelRef = useRef<HTMLDivElement | null>(null);
   const lastAutoResolvedRef = useRef<string>('');
 
   const supportsClipboardRead =
@@ -81,13 +92,17 @@ export function DiscoverView({
   useEffect(() => {
     let cancelled = false;
     setFeedLoading(true);
-    onFetchFeed(categoryId)
+    setFeedPage(0);
+    setFeedHasMore(true);
+    onFetchFeed(categoryId, 0)
       .then((res) => {
         if (cancelled) return;
         if (res.errorMessage) {
           setFeedResults([]);
+          setFeedHasMore(false);
         } else {
           setFeedResults(res.results);
+          setFeedHasMore(res.results.length > 0);
         }
       })
       .finally(() => {
@@ -97,6 +112,94 @@ export function DiscoverView({
       cancelled = true;
     };
   }, [categoryId, onFetchFeed]);
+
+  useEffect(() => {
+    const el = feedSentinelRef.current;
+    if (!el || feedLoading || loadingMoreFeed || !feedHasMore) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries[0]?.isIntersecting) return;
+        const nextPage = feedPage + 1;
+        setLoadingMoreFeed(true);
+        void onFetchFeed(categoryId, nextPage)
+          .then((res) => {
+            if (res.errorMessage || res.results.length === 0) {
+              setFeedHasMore(false);
+              return;
+            }
+            setFeedPage(nextPage);
+            setFeedResults((prev) => {
+              const seen = new Set(prev.map((t) => t.videoId));
+              const fresh = res.results.filter((t) => !seen.has(t.videoId));
+              if (fresh.length === 0 && nextPage >= 5) {
+                setFeedHasMore(false);
+              }
+              return [...prev, ...fresh];
+            });
+          })
+          .finally(() => {
+            setLoadingMoreFeed(false);
+          });
+      },
+      { rootMargin: '260px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [categoryId, feedPage, feedLoading, loadingMoreFeed, feedHasMore, onFetchFeed]);
+
+  useEffect(() => {
+    const el = searchSentinelRef.current;
+    if (
+      !el ||
+      !activeSearchQuery ||
+      searchResults === null ||
+      loading ||
+      loadingMoreSearch ||
+      !searchHasMore
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries[0]?.isIntersecting) return;
+        const nextPage = searchPage + 1;
+        setLoadingMoreSearch(true);
+        void onSearch(activeSearchQuery, nextPage)
+          .then((res) => {
+            if (res.errorMessage || res.results.length === 0) {
+              setSearchHasMore(false);
+              return;
+            }
+            setSearchPage(nextPage);
+            setSearchResults((prev) => {
+              const base = prev ?? [];
+              const seen = new Set(base.map((t) => t.videoId));
+              const fresh = res.results.filter((t) => !seen.has(t.videoId));
+              if (fresh.length === 0 && nextPage >= 5) {
+                setSearchHasMore(false);
+              }
+              return [...base, ...fresh];
+            });
+          })
+          .finally(() => {
+            setLoadingMoreSearch(false);
+          });
+      },
+      { rootMargin: '260px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [
+    activeSearchQuery,
+    searchResults,
+    searchPage,
+    loading,
+    loadingMoreSearch,
+    searchHasMore,
+    onSearch,
+  ]);
 
   const runInput = async (raw: string) => {
     const trimmed = raw.trim();
@@ -119,7 +222,7 @@ export function DiscoverView({
       return;
     }
 
-    const res = await onSearch(trimmed);
+    const res = await onSearch(trimmed, 0);
     setLoading(false);
     if (res.errorCode === 'API_KEY_MISSING') {
       setApiKeyMissing(true);
@@ -130,6 +233,9 @@ export function DiscoverView({
       setError(res.errorMessage);
       return;
     }
+    setActiveSearchQuery(trimmed);
+    setSearchPage(0);
+    setSearchHasMore(res.results.length > 0);
     setSearchResults(res.results);
     if (res.results.length === 0) {
       setError('No embeddable videos matched your search.');
@@ -307,6 +413,11 @@ export function DiscoverView({
               onOpenChannel={onOpenChannel}
             />
           ))}
+          <div ref={searchSentinelRef} className="flex justify-center py-3">
+            {loadingMoreSearch && (
+              <Loader2 className="h-5 w-5 animate-spin text-[#FF0033]" />
+            )}
+          </div>
         </div>
       )}
 
@@ -364,6 +475,11 @@ export function DiscoverView({
                   onOpenChannel={onOpenChannel}
                 />
               ))}
+              <div ref={feedSentinelRef} className="flex justify-center py-3">
+                {loadingMoreFeed && (
+                  <Loader2 className="h-5 w-5 animate-spin text-[#FF0033]" />
+                )}
+              </div>
             </div>
           )}
 
@@ -384,6 +500,11 @@ export function DiscoverView({
                   onOpenChannel={onOpenChannel}
                 />
               ))}
+              <div ref={feedSentinelRef} className="flex justify-center py-3">
+                {loadingMoreFeed && (
+                  <Loader2 className="h-5 w-5 animate-spin text-[#FF0033]" />
+                )}
+              </div>
             </div>
           )}
 
@@ -404,6 +525,11 @@ export function DiscoverView({
                   onOpenChannel={onOpenChannel}
                 />
               ))}
+              <div ref={feedSentinelRef} className="flex justify-center py-3">
+                {loadingMoreFeed && (
+                  <Loader2 className="h-5 w-5 animate-spin text-[#FF0033]" />
+                )}
+              </div>
             </div>
           )}
         </>

@@ -258,8 +258,9 @@ export function createHttpApp(options: {
 
   app.get('/api/search', requireMobileAuth, async (req: Request, res: Response) => {
     const q = typeof req.query.q === 'string' ? req.query.q : '';
+    const page = Number(req.query.page ?? 0) || 0;
     try {
-      const results = await youtube.searchVideos(q);
+      const results = await youtube.searchVideos(q, page);
       res.json({ results });
     } catch (err) {
       if (err instanceof YouTubeServiceError) {
@@ -276,12 +277,13 @@ export function createHttpApp(options: {
 
   app.get('/api/feed', requireMobileAuth, async (req: Request, res: Response) => {
     const category = typeof req.query.category === 'string' ? req.query.category : undefined;
-    if (!category && tvHomeFeed.length > 0) {
+    const page = Number(req.query.page ?? 0) || 0;
+    if (!category && page === 0 && tvHomeFeed.length > 0) {
       res.json({ results: tvHomeFeed, regionCode: config.regionCode, source: 'tv-youtube' });
       return;
     }
     try {
-      const results = await youtube.getPopularVideos(category, config.regionCode);
+      const results = await youtube.getPopularVideos(category, config.regionCode, page);
       res.json({ results, regionCode: config.regionCode });
     } catch (err) {
       if (err instanceof YouTubeServiceError) {
