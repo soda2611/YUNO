@@ -696,9 +696,141 @@ export function useYunoSession() {
       );
       if (!id) {
         showToast({ level: 'warn', message: 'Reconnecting to TV…' });
+        return;
       }
+
+      try {
+        navigator.vibrate?.(8);
+      } catch {
+        // ignore unsupported vibration
+      }
+
+      // Optimistic UI update so remote feels instant even over cloud relay
+      setSession((prev) => {
+        if (!prev) return prev;
+        const now = Date.now();
+        const pb = prev.playback;
+        switch (type) {
+          case 'cmd.play':
+            if (!pb.currentItem && prev.queue.length === 0) return prev;
+            return {
+              ...prev,
+              playback: { ...pb, status: 'PLAYING', positionUpdatedAtMs: now },
+            };
+          case 'cmd.pause':
+            if (!pb.currentItem) return prev;
+            return {
+              ...prev,
+              playback: {
+                ...pb,
+                status: 'PAUSED',
+                positionSec: livePositionSec,
+                positionUpdatedAtMs: now,
+              },
+            };
+          case 'cmd.seek': {
+            const p = payload as CommandPayloadMap['cmd.seek'];
+            setLivePositionSec(p.positionSec);
+            return {
+              ...prev,
+              playback: { ...pb, positionSec: p.positionSec, positionUpdatedAtMs: now },
+            };
+          }
+          case 'cmd.set_volume': {
+            const p = payload as CommandPayloadMap['cmd.set_volume'];
+            return {
+              ...prev,
+              playback: { ...pb, volume: p.volume, muted: false },
+            };
+          }
+          case 'cmd.set_mute': {
+            const p = payload as CommandPayloadMap['cmd.set_mute'];
+            return {
+              ...prev,
+              playback: { ...pb, muted: p.muted },
+            };
+          }
+          case 'cmd.set_playback_rate': {
+            const p = payload as CommandPayloadMap['cmd.set_playback_rate'];
+            return {
+              ...prev,
+              playback: { ...pb, playbackRate: p.rate },
+            };
+          }
+          case 'cmd.set_captions': {
+            const p = payload as CommandPayloadMap['cmd.set_captions'];
+            return {
+              ...prev,
+              playback: { ...pb, captionsEnabled: p.enabled },
+            };
+          }
+          case 'cmd.set_repeat': {
+            const p = payload as CommandPayloadMap['cmd.set_repeat'];
+            return {
+              ...prev,
+              playback: { ...pb, repeatMode: p.mode },
+            };
+          }
+          case 'cmd.set_autoplay': {
+            const p = payload as CommandPayloadMap['cmd.set_autoplay'];
+            return {
+              ...prev,
+              playback: { ...pb, autoplayEnabled: p.enabled },
+            };
+          }
+          case 'cmd.set_aspect_mode': {
+            const p = payload as CommandPayloadMap['cmd.set_aspect_mode'];
+            return {
+              ...prev,
+              playback: { ...pb, aspectMode: p.mode },
+            };
+          }
+          case 'cmd.set_sponsor_block': {
+            const p = payload as CommandPayloadMap['cmd.set_sponsor_block'];
+            return {
+              ...prev,
+              playback: { ...pb, sponsorBlockEnabled: p.enabled },
+            };
+          }
+          case 'cmd.set_sleep_timer': {
+            const p = payload as CommandPayloadMap['cmd.set_sleep_timer'];
+            return {
+              ...prev,
+              playback: {
+                ...pb,
+                sleepTimerMode: p.mode,
+                sleepTimerEndsAtMs:
+                  p.mode === 'duration'
+                    ? now + (p.minutes ?? 30) * 60_000
+                    : null,
+              },
+            };
+          }
+          case 'cmd.open_app': {
+            const p = payload as CommandPayloadMap['cmd.open_app'];
+            return {
+              ...prev,
+              activeApp: p.appId,
+            };
+          }
+          case 'cmd.queue_remove': {
+            const p = payload as CommandPayloadMap['cmd.queue_remove'];
+            return {
+              ...prev,
+              queue: prev.queue.filter((item) => item.queueItemId !== p.queueItemId),
+            };
+          }
+          case 'cmd.queue_clear':
+            return {
+              ...prev,
+              queue: [],
+            };
+          default:
+            return prev;
+        }
+      });
     },
-    [session?.stateVersion, showToast],
+    [livePositionSec, session?.stateVersion, showToast],
   );
 
   const searchVideos = useCallback(

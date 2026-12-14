@@ -132,6 +132,19 @@ export const CoreToScreenMessageSchema = z.discriminatedUnion('type', [
     }),
   }),
   EventEnvelopeBase.extend({
+    type: z.literal('screen.open_app'),
+    payload: z.object({
+      appId: z.enum(['home', 'youtube', 'ytmusic', 'games', 'web']),
+      url: z.string().optional(),
+    }),
+  }),
+  EventEnvelopeBase.extend({
+    type: z.literal('screen.dpad'),
+    payload: z.object({
+      key: z.enum(['up', 'down', 'left', 'right', 'enter', 'back']),
+    }),
+  }),
+  EventEnvelopeBase.extend({
     type: z.literal('library.updated'),
     payload: z.object({
       library: LibrarySnapshotSchema,

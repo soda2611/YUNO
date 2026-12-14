@@ -266,7 +266,13 @@ export class WsHub {
     }
 
     if (this.screenSocket && this.screenSocket !== ws) {
-      this.screenSocket.terminate();
+      const oldSocket = this.screenSocket;
+      this.screenSocket = null;
+      try {
+        oldSocket.close(4000, 'Replaced by another TV screen');
+      } catch {
+        oldSocket.terminate();
+      }
     }
 
     ws.isAlive = true;

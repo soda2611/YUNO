@@ -8,13 +8,23 @@ body,
   height: 100%;
   margin: 0;
   background-color: #0a0a0c;
+  overscroll-behavior-y: contain;
   -webkit-tap-highlight-color: transparent;
+}
+
+button,
+[role='button'],
+a {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 input[type='range'].yuno-slider {
   -webkit-appearance: none;
   appearance: none;
   background: transparent;
+  touch-action: pan-x;
   cursor: pointer;
 }
 

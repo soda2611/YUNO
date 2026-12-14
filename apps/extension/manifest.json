@@ -7,6 +7,7 @@
   "permissions": ["tabs", "storage", "alarms"],
   "host_permissions": [
     "https://www.youtube.com/*",
+    "https://music.youtube.com/*",
     "http://127.0.0.1:7420/*",
     "http://localhost:7420/*",
     "https://*.onrender.com/*",
@@ -30,8 +31,16 @@
     },
     {
       "matches": [
+        "https://music.youtube.com/*"
+      ],
+      "js": ["web_adapter.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
         "http://127.0.0.1:7420/screen/*",
-        "http://localhost:7420/screen/*"
+        "http://localhost:7420/screen/*",
+        "https://*.onrender.com/screen/*"
       ],
       "js": ["screen_bridge.js"],
       "run_at": "document_idle"

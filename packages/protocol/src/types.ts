@@ -91,6 +91,7 @@ export const SessionStateSchema = z.object({
   deviceName: z.string(),
   stateVersion: z.number().int().nonnegative(),
   serverTimeMs: z.number().int().nonnegative(),
+  activeApp: z.string().default('home'),
   tvDisplayMode: TvDisplayModeSchema,
   screenConnected: z.boolean(),
   playback: PlaybackStateSchema,

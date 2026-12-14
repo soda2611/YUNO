@@ -123,6 +123,7 @@ export function NowPlayingSheet({
   const [dragY, setDragY] = useState(0);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const touchStartYRef = useRef<number | null>(null);
+  const lastVolumeSentAtRef = useRef<number>(0);
   const [related, setRelated] = useState<VideoTrack[]>([]);
   const [playlistTitle, setPlaylistTitle] = useState<string | undefined>(undefined);
   const [playlistTracks, setPlaylistTracks] = useState<VideoTrack[]>([]);
@@ -425,18 +426,20 @@ export function NowPlayingSheet({
                   disabled={duration <= 0}
                   value={Math.min(displayPos, duration > 0 ? duration : 100)}
                   onChange={(e) => setScrubbingVal(Number(e.target.value))}
-                  onMouseUp={() => {
+                  onPointerUp={() => {
                     if (scrubbingVal !== null) {
                       onSeek(scrubbingVal);
                       setScrubbingVal(null);
                     }
                   }}
+                  onPointerCancel={() => setScrubbingVal(null)}
                   onTouchEnd={() => {
                     if (scrubbingVal !== null) {
                       onSeek(scrubbingVal);
                       setScrubbingVal(null);
                     }
                   }}
+                  onTouchCancel={() => setScrubbingVal(null)}
                   className="yuno-slider absolute inset-0 h-5 w-full"
                 />
               </div>
@@ -557,19 +560,29 @@ export function NowPlayingSheet({
               max={100}
               step={1}
               value={displayVol}
-              onChange={(e) => setVolumeDrag(Number(e.target.value))}
-              onMouseUp={() => {
+              onChange={(e) => {
+                const nextVol = Number(e.target.value);
+                setVolumeDrag(nextVol);
+                const now = Date.now();
+                if (now - lastVolumeSentAtRef.current >= 120) {
+                  lastVolumeSentAtRef.current = now;
+                  onSetVolume(nextVol);
+                }
+              }}
+              onPointerUp={() => {
                 if (volumeDrag !== null) {
                   onSetVolume(volumeDrag);
                   setVolumeDrag(null);
                 }
               }}
+              onPointerCancel={() => setVolumeDrag(null)}
               onTouchEnd={() => {
                 if (volumeDrag !== null) {
                   onSetVolume(volumeDrag);
                   setVolumeDrag(null);
                 }
               }}
+              onTouchCancel={() => setVolumeDrag(null)}
               className="yuno-slider absolute inset-0 h-5 w-full"
               aria-label="TV Volume"
             />

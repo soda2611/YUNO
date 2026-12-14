@@ -48,7 +48,9 @@ export type ScreenDirective =
   | { type: 'screen.set_aspect_mode'; payload: { mode: 'contain' | 'cover' } }
   | { type: 'screen.seek_live'; payload: Record<string, never> }
   | { type: 'screen.set_autoplay'; payload: { enabled: boolean } }
-  | { type: 'screen.set_sponsor_block'; payload: { enabled: boolean } };
+  | { type: 'screen.set_sponsor_block'; payload: { enabled: boolean } }
+  | { type: 'screen.open_app'; payload: { appId: 'home' | 'youtube' | 'ytmusic' | 'games' | 'web'; url?: string } }
+  | { type: 'screen.dpad'; payload: { key: 'up' | 'down' | 'left' | 'right' | 'enter' | 'back' } };
 
 export interface TransitionEffects {
   directives: ScreenDirective[];
@@ -128,6 +130,7 @@ export class PlaybackEngine {
       deviceName: options.deviceName,
       stateVersion: 1,
       serverTimeMs: nowMs,
+      activeApp: canRestoreItem ? 'youtube' : 'home',
       tvDisplayMode: 'IDLE',
       screenConnected: false,
       playback: {
@@ -332,7 +335,8 @@ export class PlaybackEngine {
       command.type === 'cmd.set_playback_rate' ||
       command.type === 'cmd.set_captions' ||
       command.type === 'cmd.set_repeat' ||
-      command.type === 'cmd.set_aspect_mode';
+      command.type === 'cmd.set_aspect_mode' ||
+      command.type === 'cmd.open_app';
 
     if (!this.state.screenConnected && !allowOffline) {
       return {
@@ -903,6 +907,47 @@ export class PlaybackEngine {
         effects.persist = true;
         return { ok: true, effects };
       }
+
+      case 'cmd.open_app': {
+        const { appId, url } = command.payload;
+        if (appId === 'home') {
+          this.stopToIdle(effects);
+          this.state.activeApp = 'home';
+          if (this.state.screenConnected) {
+            effects.directives.push({
+              type: 'screen.open_app',
+              payload: { appId: 'home' },
+            });
+          }
+          this.bumpVersion();
+          effects.broadcastState = true;
+          return { ok: true, effects };
+        }
+
+        if (this.state.playback.currentItem && appId !== 'youtube') {
+          this.stopToIdle(effects);
+        }
+        this.state.activeApp = appId;
+        if (this.state.screenConnected) {
+          effects.directives.push({
+            type: 'screen.open_app',
+            payload: { appId, ...(url ? { url } : {}) },
+          });
+        }
+        this.bumpVersion();
+        effects.broadcastState = true;
+        return { ok: true, effects };
+      }
+
+      case 'cmd.dpad': {
+        if (this.state.screenConnected) {
+          effects.directives.push({
+            type: 'screen.dpad',
+            payload: { key: command.payload.key },
+          });
+        }
+        return { ok: true, effects };
+      }
     }
   }
 
@@ -1297,6 +1342,7 @@ export class PlaybackEngine {
   ): void {
     const nowMs = this.nowFn();
     this.pendingAutoplayOnLoad = autoplay;
+    this.state.activeApp = item.track.source === 'local' ? 'home' : 'youtube';
     this.state.playback.currentItem = item;
     this.state.playback.status = 'LOADING';
     this.state.playback.positionSec = startSec;
@@ -1364,6 +1410,7 @@ export class PlaybackEngine {
     this.state.playback.durationSec = null;
     this.state.playback.positionUpdatedAtMs = nowMs;
     this.state.playback.lastError = null;
+    this.state.activeApp = 'home';
     this.state.tvDisplayMode = 'IDLE';
 
     effects.cancelPendingTimers = true;

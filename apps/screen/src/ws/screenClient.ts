@@ -42,11 +42,13 @@ export class ScreenWsClient {
 
   public start(): void {
     this.closedByCaller = false;
+    window.addEventListener('focus', this.handleWindowFocus);
     void this.connect();
   }
 
   public stop(): void {
     this.closedByCaller = true;
+    window.removeEventListener('focus', this.handleWindowFocus);
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -54,6 +56,14 @@ export class ScreenWsClient {
     this.ws?.close();
     this.ws = null;
   }
+
+  private handleWindowFocus = (): void => {
+    if (this.closedByCaller) return;
+    if (!this.ws || this.ws.readyState === WebSocket.CLOSED) {
+      this.reconnectAttempt = 0;
+      void this.connect();
+    }
+  };
 
   public send(
     type: ScreenToCoreMessage['type'],
@@ -213,9 +223,13 @@ export class ScreenWsClient {
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
         if (this.ws === ws) this.ws = null;
         this.handlers.onClose();
+        // Code 4000 = replaced by another active TV screen; wait until this tab is focused again
+        if (ev.code === 4000) {
+          return;
+        }
         this.scheduleReconnect();
       };
 

@@ -136,6 +136,19 @@ export const MobileCommandSchema = z.discriminatedUnion('type', [
       enabled: z.boolean(),
     }),
   }),
+  CommandEnvelopeBase.extend({
+    type: z.literal('cmd.open_app'),
+    payload: z.object({
+      appId: z.enum(['home', 'youtube', 'ytmusic', 'games', 'web']),
+      url: z.string().url().optional(),
+    }),
+  }),
+  CommandEnvelopeBase.extend({
+    type: z.literal('cmd.dpad'),
+    payload: z.object({
+      key: z.enum(['up', 'down', 'left', 'right', 'enter', 'back']),
+    }),
+  }),
 ]);
 
 export type MobileCommand = z.infer<typeof MobileCommandSchema>;

@@ -2009,6 +2009,35 @@
           sponsorBlockEnabled ? 'Skip Sponsors On' : 'Skip Sponsors Off',
         );
         break;
+      case 'screen.dpad': {
+        const key = msg.payload?.key;
+        if (key === 'up') {
+          window.scrollBy({ top: -320, behavior: 'smooth' });
+        } else if (key === 'down') {
+          window.scrollBy({ top: 320, behavior: 'smooth' });
+        } else if (key === 'left') {
+          if (isWatchPage() && boundVideo) {
+            boundVideo.currentTime = Math.max(0, (boundVideo.currentTime || 0) - 10);
+            showOverlay(2000, 'command', '-10s');
+          }
+        } else if (key === 'right') {
+          if (isWatchPage() && boundVideo) {
+            boundVideo.currentTime = (boundVideo.currentTime || 0) + 10;
+            showOverlay(2000, 'command', '+10s');
+          }
+        } else if (key === 'enter') {
+          if (isWatchPage() && boundVideo) {
+            if (boundVideo.paused) {
+              attemptPlayVideo(boundVideo, boundVideo.muted);
+            } else {
+              boundVideo.pause();
+            }
+          }
+        } else if (key === 'back') {
+          window.history.back();
+        }
+        break;
+      }
       case 'screen.set_aspect_mode':
         document.documentElement.classList.toggle(
           'yuno-aspect-cover',

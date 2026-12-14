@@ -2,7 +2,11 @@ import { YUNO_SERVER_URL } from './config.js';
 
 const CORE_HTTP_BASE = YUNO_SERVER_URL.replace(/\/+$/, '');
 const CORE_WS_BASE = CORE_HTTP_BASE.replace(/^http(s?):/, 'ws$1:');
-const IDLE_SCREEN_URL = 'https://www.youtube.com/';
+const HOME_OS_URL = `${CORE_HTTP_BASE}/screen/?ext=1`;
+const YOUTUBE_HOME_URL = 'https://www.youtube.com/';
+const YTMUSIC_URL = 'https://music.youtube.com/';
+const GAMES_OS_URL = `${CORE_HTTP_BASE}/screen/?ext=1&app=games`;
+const IDLE_SCREEN_URL = HOME_OS_URL;
 const LOCAL_MEDIA_SCREEN_URL = `${CORE_HTTP_BASE}/screen/?ext=1`;
 
 let tvRoomId = null;
@@ -30,6 +34,7 @@ let tvTabId = null;
 let suppressedTabId = null;
 let ws = null;
 let wsConnected = false;
+let replacedByScreen = false;
 let reconnectAttempt = 0;
 let reconnectTimer = null;
 let keepaliveTimer = null;
@@ -423,6 +428,9 @@ function isSameYoutubeTarget(currentUrl, targetUrl) {
     if (tgt.origin === 'https://www.youtube.com' && tgt.pathname === '/') {
       return cur.origin === 'https://www.youtube.com' && cur.pathname === '/';
     }
+    if (tgt.pathname.startsWith('/screen') && cur.origin === tgt.origin && cur.pathname === tgt.pathname) {
+      return (cur.searchParams.get('app') || '') === (tgt.searchParams.get('app') || '');
+    }
   } catch {
     // ignore
   }
@@ -431,7 +439,13 @@ function isSameYoutubeTarget(currentUrl, targetUrl) {
 
 async function findExistingYoutubeTab() {
   try {
-    const tabs = await chrome.tabs.query({ url: 'https://www.youtube.com/*' });
+    const tabs = await chrome.tabs.query({
+      url: [
+        'https://www.youtube.com/*',
+        'https://music.youtube.com/*',
+        `${CORE_HTTP_BASE}/screen/*`,
+      ],
+    });
     if (!Array.isArray(tabs) || tabs.length === 0) return null;
     const activeInCurrentWin = tabs.find((t) => t.active && t.id !== undefined);
     if (activeInCurrentWin) return activeInCurrentWin;
@@ -507,6 +521,21 @@ async function sendToTvTab(message) {
     await chrome.tabs.sendMessage(tvTabId, message);
   } catch {
     // content script may still be loading after navigation
+  }
+}
+
+async function navigateToTvApp(appId, customUrl) {
+  pendingLoad = null;
+  if (appId === 'youtube') {
+    await ensureTvTab(YOUTUBE_HOME_URL, true);
+  } else if (appId === 'ytmusic') {
+    await ensureTvTab(YTMUSIC_URL, true);
+  } else if (appId === 'games') {
+    await ensureTvTab(GAMES_OS_URL, true);
+  } else if (appId === 'web' && typeof customUrl === 'string' && /^https?:\/\//i.test(customUrl)) {
+    await ensureTvTab(customUrl, true);
+  } else {
+    await ensureTvTab(HOME_OS_URL, true);
   }
 }
 
@@ -587,6 +616,11 @@ async function handleCoreDirective(msg) {
       }
       break;
     }
+    case 'screen.open_app': {
+      await navigateToTvApp(msg.payload?.appId, msg.payload?.url);
+      await sendToTvTab({ type: 'yuno.directive', msg });
+      break;
+    }
     case 'screen.stop': {
       pendingLoad = null;
       await ensureTvTab(IDLE_SCREEN_URL);
@@ -652,7 +686,7 @@ async function connectCoreWs() {
       }
     };
 
-    socket.onclose = () => {
+    socket.onclose = (ev) => {
       if (ws === socket) {
         ws = null;
         wsConnected = false;
@@ -660,6 +694,11 @@ async function connectCoreWs() {
       if (keepaliveTimer) {
         clearInterval(keepaliveTimer);
         keepaliveTimer = null;
+      }
+      // Replaced by another active TV screen; don't fight in a reconnect loop
+      if (ev.code === 4000) {
+        replacedByScreen = true;
+        return;
       }
       scheduleReconnect();
     };
@@ -716,7 +755,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 chrome.alarms.create('yuno-keepalive', { periodInMinutes: 1 });
 chrome.alarms.onAlarm.addListener(async () => {
   await restoreState();
-  if (tvModeEnabled && (!ws || ws.readyState !== WebSocket.OPEN)) {
+  if (tvModeEnabled && !replacedByScreen && (!ws || ws.readyState !== WebSocket.OPEN)) {
     void connectCoreWs();
   }
 });
@@ -744,6 +783,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
 
       if (tvModeEnabled && senderTabId === tvTabId) {
+        replacedByScreen = false;
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+          void connectCoreWs();
+        }
         const needsStateRefresh =
           !latestSession ||
           Date.now() >= (latestSession.pairing?.expiresAtMs ?? 0);
@@ -880,6 +923,14 @@ async function postScreenJson(pathWithQuery, bodyObj) {
     void (async () => {
       try {
         await restoreState();
+        replacedByScreen = false;
+        if (sender.tab?.id !== undefined && tvTabId === null && tvModeEnabled) {
+          tvTabId = sender.tab.id;
+          await saveState();
+        }
+        if (message.commandType === 'cmd.open_app') {
+          await navigateToTvApp(message.payload?.appId, message.payload?.url);
+        }
         const room = await getTvRoomId();
         const res = await postScreenJson(
           `/api/screen/command?roomId=${encodeURIComponent(room)}`,
@@ -961,6 +1012,7 @@ async function postScreenJson(pathWithQuery, bodyObj) {
   if (message.type === 'yuno.start_tv') {
     void (async () => {
       await restoreState();
+      replacedByScreen = false;
       suppressedTabId = null;
       tvModeEnabled = true;
       await ensureTvTab(IDLE_SCREEN_URL, true);

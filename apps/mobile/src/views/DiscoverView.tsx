@@ -25,6 +25,8 @@ import { formatDuration, isLikelyYouTubeInput } from '../utils/format';
 
 interface DiscoverViewProps {
   searchEnabled: boolean;
+  searchOpen?: boolean;
+  onCloseSearch?: () => void;
   currentVideoId: string | null;
   library: LibrarySnapshot;
   localMedia: VideoTrack[];
@@ -65,6 +67,8 @@ const CATEGORIES = [
 
 export function DiscoverView({
   searchEnabled,
+  searchOpen = false,
+  onCloseSearch,
   currentVideoId,
   library,
   localMedia,
@@ -93,6 +97,14 @@ export function DiscoverView({
   const [searchResults, setSearchResults] = useState<VideoTrack[] | null>(null);
   const [activeSearchQuery, setActiveSearchQuery] = useState('');
   const [searchPage, setSearchPage] = useState(0);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (searchOpen) {
+      const id = window.setTimeout(() => searchInputRef.current?.focus(), 60);
+      return () => window.clearTimeout(id);
+    }
+  }, [searchOpen]);
   const [searchHasMore, setSearchHasMore] = useState(true);
   const [loadingMoreSearch, setLoadingMoreSearch] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>(() =>
@@ -304,134 +316,154 @@ export function DiscoverView({
   };
 
   const showingSearchOrLink = Boolean(resolvedTrack || searchResults !== null);
+  const showSearchBar = searchOpen || showingSearchOrLink;
 
   return (
-    <div className="flex flex-col gap-3.5 px-3 pb-6 pt-2 min-[360px]:gap-4 min-[360px]:px-4 md:px-6">
-      {/* Unified Pill Search / Link Bar */}
-      <form onSubmit={handleSubmit} className="relative">
-        <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-[#141418] py-1.5 pl-3 pr-1.5 transition focus-within:border-[#FF0033] min-[360px]:gap-2 min-[360px]:pl-4">
-          {isLikelyYouTubeInput(query) ? (
-            <Link2 className="h-4 w-4 shrink-0 text-[#FF0033]" />
-          ) : (
-            <Search className="h-4 w-4 shrink-0 text-zinc-400" />
-          )}
-          <input
-            type="text"
-            value={query}
-            onFocus={() => setSearchFocused(true)}
-            onBlur={() => {
-              window.setTimeout(() => setSearchFocused(false), 160);
-            }}
-            onChange={(e) => {
-              const val = e.target.value;
-              setQuery(val);
-              const trimmed = val.trim();
-              if (!trimmed) {
-                handleClear();
-                return;
-              }
-              if (
-                /^https?:\/\//i.test(trimmed) &&
-                isLikelyYouTubeInput(trimmed) &&
-                trimmed !== lastAutoResolvedRef.current
-              ) {
-                void runInput(trimmed);
-              }
-            }}
-            onPaste={(e) => {
-              const pasted = e.clipboardData.getData('text').trim();
-              if (isLikelyYouTubeInput(pasted) && pasted !== lastAutoResolvedRef.current) {
-                setTimeout(() => void runInput(pasted), 20);
-              }
-            }}
-            placeholder="Search YouTube or paste a link…"
-            className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-zinc-500 focus:outline-none"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={handleClear}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 hover:bg-white/5 hover:text-white"
-              aria-label="Clear input"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-          <button
-            type="submit"
-            disabled={!query.trim() || loading}
-            className="flex h-9 shrink-0 items-center justify-center rounded-full bg-[#FF0033] px-3 text-sm font-medium text-white transition hover:bg-[#FF2A4B] disabled:opacity-40 min-[360px]:px-4"
-          >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Go'}
-          </button>
-        </div>
-      </form>
-
-      {/* Optional Quick Paste Chip */}
-      {!query.trim() && supportsClipboardRead && (
-        <div className="flex items-center">
-          <button
-            type="button"
-            onClick={() => void handlePasteFromClipboard()}
-            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#141418] px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-[#FF0033]/50 hover:text-white"
-          >
-            <ClipboardPaste className="h-3.5 w-3.5 text-[#FF0033]" />
-            <span>Paste YouTube Link</span>
-          </button>
-        </div>
-      )}
-
-      {/* Locally Saved Recent Searches */}
-      {!showingSearchOrLink &&
-        !query.trim() &&
-        searchFocused &&
-        recentSearches.length > 0 && (
-          <div className="yuno-fade-in rounded-2xl border border-white/10 bg-[#141418] p-3">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-                Recent Searches
-              </span>
+    <div className="flex flex-col gap-3 px-3 pb-5 pt-1.5 min-[360px]:gap-3.5 min-[360px]:px-4 md:px-6">
+      {showSearchBar && (
+        <div
+          data-open="true"
+          className="yuno-pop sticky top-0 z-10 -mx-3 flex flex-col gap-2 bg-[#0A0A0C]/95 px-3 pb-2 pt-1 backdrop-blur-md min-[360px]:-mx-4 min-[360px]:px-4 md:-mx-6 md:px-6"
+        >
+          {/* Unified Pill Search / Link Bar */}
+          <form onSubmit={handleSubmit} className="relative">
+            <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-[#141418] py-1 pl-3 pr-1 transition focus-within:border-[#FF0033] min-[360px]:gap-2 min-[360px]:pl-3.5">
+              {isLikelyYouTubeInput(query) ? (
+                <Link2 className="h-4 w-4 shrink-0 text-[#FF0033]" />
+              ) : (
+                <Search className="h-4 w-4 shrink-0 text-zinc-400" />
+              )}
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={query}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => {
+                  window.setTimeout(() => setSearchFocused(false), 160);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && !showingSearchOrLink) {
+                    onCloseSearch?.();
+                  }
+                }}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setQuery(val);
+                  const trimmed = val.trim();
+                  if (!trimmed) {
+                    handleClear();
+                    return;
+                  }
+                  if (
+                    /^https?:\/\//i.test(trimmed) &&
+                    isLikelyYouTubeInput(trimmed) &&
+                    trimmed !== lastAutoResolvedRef.current
+                  ) {
+                    void runInput(trimmed);
+                  }
+                }}
+                onPaste={(e) => {
+                  const pasted = e.clipboardData.getData('text').trim();
+                  if (isLikelyYouTubeInput(pasted) && pasted !== lastAutoResolvedRef.current) {
+                    setTimeout(() => void runInput(pasted), 20);
+                  }
+                }}
+                placeholder="Search YouTube or paste a link…"
+                className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-zinc-500 focus:outline-none"
+              />
+              {(query || (!showingSearchOrLink && onCloseSearch)) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (query) {
+                      handleClear();
+                    } else {
+                      onCloseSearch?.();
+                    }
+                  }}
+                  className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-400 hover:bg-white/5 hover:text-white"
+                  aria-label={query ? 'Clear input' : 'Close search'}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
               <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => setRecentSearches(clearSearchHistory())}
-                className="text-xs font-medium text-zinc-400 hover:text-[#FF2A4B]"
+                type="submit"
+                disabled={!query.trim() || loading}
+                className="flex h-8 shrink-0 items-center justify-center rounded-full bg-[#FF0033] px-3 text-xs font-semibold text-white transition hover:bg-[#FF2A4B] disabled:opacity-40 min-[360px]:px-3.5"
               >
-                Clear
+                {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Go'}
               </button>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {recentSearches.map((item) => (
-                <div
-                  key={item}
-                  className="inline-flex max-w-full items-center gap-1 rounded-full border border-white/10 bg-[#1E1E24] pl-3 pr-1.5 py-1 text-xs text-zinc-200"
-                >
+          </form>
+
+          {/* Optional Quick Paste Chip */}
+          {!query.trim() && supportsClipboardRead && (
+            <div className="flex items-center">
+              <button
+                type="button"
+                onClick={() => void handlePasteFromClipboard()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#141418] px-3 py-1 text-xs font-medium text-zinc-200 transition hover:border-[#FF0033]/50 hover:text-white"
+              >
+                <ClipboardPaste className="h-3.5 w-3.5 text-[#FF0033]" />
+                <span>Paste YouTube Link</span>
+              </button>
+            </div>
+          )}
+
+          {/* Locally Saved Recent Searches */}
+          {!showingSearchOrLink &&
+            !query.trim() &&
+            searchFocused &&
+            recentSearches.length > 0 && (
+              <div className="yuno-fade-in rounded-2xl border border-white/10 bg-[#141418] p-2.5">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                    Recent Searches
+                  </span>
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      setQuery(item);
-                      void runInput(item);
-                    }}
-                    className="inline-flex min-w-0 items-center gap-1.5 truncate hover:text-white"
+                    onClick={() => setRecentSearches(clearSearchHistory())}
+                    className="text-xs font-medium text-zinc-400 hover:text-[#FF2A4B]"
                   >
-                    <Clock className="h-3 w-3 shrink-0 text-zinc-400" />
-                    <span className="truncate">{item}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => setRecentSearches(removeSearchQuery(item))}
-                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-white"
-                    aria-label={`Remove ${item}`}
-                  >
-                    <X className="h-3 w-3" />
+                    Clear
                   </button>
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
+                <div className="flex flex-wrap gap-1.5">
+                  {recentSearches.map((item) => (
+                    <div
+                      key={item}
+                      className="inline-flex max-w-full items-center gap-1 rounded-full border border-white/10 bg-[#1E1E24] py-1 pl-2.5 pr-1.5 text-xs text-zinc-200"
+                    >
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          setQuery(item);
+                          void runInput(item);
+                        }}
+                        className="inline-flex min-w-0 items-center gap-1.5 truncate hover:text-white"
+                      >
+                        <Clock className="h-3 w-3 shrink-0 text-zinc-400" />
+                        <span className="truncate">{item}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => setRecentSearches(removeSearchQuery(item))}
+                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-white"
+                        aria-label={`Remove ${item}`}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+        </div>
+      )}
 
       {error && (
         <div className="yuno-fade-in rounded-2xl border border-[#FF0033]/30 bg-[#FF0033]/10 px-4 py-3 text-sm text-red-200">
@@ -579,7 +611,7 @@ export function DiscoverView({
             </div>
           ) : (
             <div className="flex flex-col gap-2">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
                 {feedResults.map((track, idx) => (
                   <FeedCard
                     key={track.videoId}

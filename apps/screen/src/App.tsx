@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, Volume2 } from 'lucide-react';
-import type { LibrarySnapshot, OverlayPayload, SessionState } from '@yuno/protocol';
+import type { LibrarySnapshot, OverlayPayload, SessionState, VideoTrack } from '@yuno/protocol';
 import { CompositePlaybackAdapter } from './player/CompositePlaybackAdapter';
 import type { PlaybackAdapter } from './player/PlaybackAdapter';
 import {
+  getScreenRoomId,
   loadCachedScreenSession,
   saveCachedScreenLibrary,
   saveCachedScreenSession,
 } from './store/localStorage';
+import { ArcadeView } from './views/ArcadeView';
 import { IdleView } from './views/IdleView';
 import { OverlayHud } from './views/OverlayHud';
 import { ScreenWsClient } from './ws/screenClient';
@@ -19,6 +21,7 @@ export function App() {
   const hideTimerRef = useRef<number | null>(null);
   const volumeRef = useRef<number>(80);
   const sessionRef = useRef<SessionState | null>(null);
+  const dpadSeqRef = useRef<number>(0);
 
   const [session, setSession] = useState<SessionState | null>(
     () => loadCachedScreenSession()?.state ?? null,
@@ -28,6 +31,13 @@ export function App() {
   const [overlay, setOverlay] = useState<OverlayPayload | null>(null);
   const [overlayVisible, setOverlayVisible] = useState(false);
   const [autoplayMutedBanner, setAutoplayMutedBanner] = useState(false);
+  const [arcadeOpen, setArcadeOpen] = useState<boolean>(
+    () => new URLSearchParams(window.location.search).get('app') === 'games',
+  );
+  const [lastDpad, setLastDpad] = useState<{
+    key: 'up' | 'down' | 'left' | 'right' | 'enter' | 'back';
+    seq: number;
+  } | null>(null);
 
   const triggerOverlay = (payload: OverlayPayload) => {
     if (hideTimerRef.current !== null) {
@@ -107,6 +117,31 @@ export function App() {
         case 'screen.seek_live':
           adapter.seekLive?.();
           break;
+        case 'screen.open_app': {
+          const p = msg.payload as { appId: string; url?: string };
+          if (p.appId === 'games') {
+            setArcadeOpen(true);
+          } else if (p.appId === 'home') {
+            setArcadeOpen(false);
+          } else if (!isExtensionManaged) {
+            if (p.appId === 'youtube') {
+              window.location.href = 'https://www.youtube.com/';
+            } else if (p.appId === 'ytmusic') {
+              window.location.href = 'https://music.youtube.com/';
+            } else if (p.appId === 'web' && p.url && /^https?:\/\//i.test(p.url)) {
+              window.location.href = p.url;
+            }
+          }
+          break;
+        }
+        case 'screen.dpad': {
+          const p = msg.payload as {
+            key: 'up' | 'down' | 'left' | 'right' | 'enter' | 'back';
+          };
+          dpadSeqRef.current += 1;
+          setLastDpad({ key: p.key, seq: dpadSeqRef.current });
+          break;
+        }
         case 'screen.stop':
           adapter.stop();
           setOverlayVisible(false);
@@ -287,6 +322,35 @@ export function App() {
     setAutoplayMutedBanner(false);
   };
 
+  const sendScreenCommand = (type: string, payload: unknown) => {
+    const isExt = new URLSearchParams(window.location.search).get('ext') === '1';
+    if (isExt) {
+      window.postMessage(
+        { channel: 'yuno-screen-to-ext-cmd', commandType: type, payload },
+        window.location.origin,
+      );
+      return;
+    }
+    const roomId = getScreenRoomId();
+    const qs = roomId ? `?roomId=${encodeURIComponent(roomId)}` : '';
+    void fetch(`/api/screen/command${qs}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type, payload }),
+    }).catch(() => {});
+  };
+
+  const handleOpenApp = (appId: 'youtube' | 'ytmusic' | 'games') => {
+    if (appId === 'games') {
+      setArcadeOpen(true);
+    }
+    sendScreenCommand('cmd.open_app', { appId });
+  };
+
+  const handlePlayTrack = (track: VideoTrack) => {
+    sendScreenCommand('cmd.play_now', { track });
+  };
+
   return (
     <div
       onClick={handleScreenUnmuteClick}
@@ -335,7 +399,7 @@ export function App() {
         )}
       </div>
 
-      {/* TV IDLE Canvas */}
+      {/* TV IDLE Canvas / Home OS / Arcade */}
       <div
         className={`absolute inset-0 z-10 transition-all duration-300 ease-out ${
           !hasActiveMedia
@@ -343,7 +407,23 @@ export function App() {
             : 'opacity-0 scale-[0.985] pointer-events-none'
         }`}
       >
-        <IdleView session={session} coreConnected={coreConnected} />
+        {arcadeOpen ? (
+          <ArcadeView
+            lastDpad={lastDpad}
+            onExit={() => {
+              setArcadeOpen(false);
+              sendScreenCommand('cmd.open_app', { appId: 'home' });
+            }}
+          />
+        ) : (
+          <IdleView
+            session={session}
+            coreConnected={coreConnected}
+            lastDpad={lastDpad}
+            onOpenApp={handleOpenApp}
+            onPlayTrack={handlePlayTrack}
+          />
+        )}
       </div>
 
       {/* Autoplay muted fallback pill */}

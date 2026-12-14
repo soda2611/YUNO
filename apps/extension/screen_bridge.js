@@ -15,6 +15,12 @@
         eventType: ev.data.type,
         payload: ev.data.payload,
       });
+    } else if (ev.data?.channel === 'yuno-screen-to-ext-cmd' && ev.data?.commandType) {
+      chrome.runtime.sendMessage({
+        type: 'yuno.tv_command',
+        commandType: ev.data.commandType,
+        payload: ev.data.payload || {},
+      });
     }
   });
 })();

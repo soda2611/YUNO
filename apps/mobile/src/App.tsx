@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Home, Library, Tv } from 'lucide-react';
+import { Home, Library, Search, Tv } from 'lucide-react';
 import { ChannelSheet } from './components/ChannelSheet';
 import { MiniPlayerBar } from './components/MiniPlayerBar';
 import {
@@ -14,6 +14,7 @@ import { DiscoverView } from './views/DiscoverView';
 import { LibraryView } from './views/LibraryView';
 import { NowPlayingSheet } from './views/NowPlayingSheet';
 import { PairView } from './views/PairView';
+import { TvRemoteView } from './views/TvRemoteView';
 
 type Tab = 'home' | 'library';
 
@@ -27,9 +28,12 @@ export function App() {
   const [tab, setTab] = useState<Tab>('home');
   const [tabDir, setTabDir] = useState<'left' | 'right' | null>(null);
 
+  const [searchOpen, setSearchOpen] = useState(false);
+
   const switchTab = (next: Tab) => {
     if (next === tab) return;
     setTabDir(TAB_ORDER[next] > TAB_ORDER[tab] ? 'right' : 'left');
+    setSearchOpen(false);
     setTab(next);
   };
   const [nowPlayingOpen, setNowPlayingOpen] = useState(false);
@@ -161,13 +165,15 @@ export function App() {
   }
 
   const screenOnline = yuno.session?.screenConnected ?? false;
+  const activeApp = yuno.session?.activeApp ?? 'youtube';
+  const isYoutubeMode = activeApp === 'youtube';
   const currentVideoId =
     yuno.session?.playback.currentItem?.track.videoId ?? null;
 
   const statusTone = !yuno.wsConnected
     ? 'border-amber-500/30 text-amber-300'
     : screenOnline
-      ? yuno.session?.playback.status === 'PLAYING'
+      ? currentVideoId && yuno.session?.playback.status === 'PLAYING'
         ? 'border-[#FF0033]/40 text-white'
         : 'border-white/10 text-zinc-200'
       : 'border-white/10 text-zinc-400';
@@ -175,7 +181,7 @@ export function App() {
   const statusLabel = !yuno.wsConnected
     ? 'Reconnecting'
     : screenOnline
-      ? yuno.session?.playback.status === 'PLAYING'
+      ? currentVideoId && yuno.session?.playback.status === 'PLAYING'
         ? 'Playing on TV'
         : 'TV Ready'
       : 'TV Offline';
@@ -185,30 +191,83 @@ export function App() {
       {/* Top Minimal Sticky Header */}
       <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-2 bg-[#0A0A0C]/90 px-3 pb-2.5 pt-3.5 backdrop-blur-md min-[360px]:px-4 min-[360px]:pt-4 md:px-6">
         <div className="flex items-center gap-2">
-          <svg
-            viewBox="0 0 24 24"
-            className="h-6 w-7 shrink-0"
-            aria-hidden="true"
-          >
-            <path
-              fill="#FF0033"
-              d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814z"
-            />
-            <polygon points="9.545 15.568 15.818 12 9.545 8.432" fill="#FFFFFF" />
-          </svg>
-          <span className="text-lg font-semibold tracking-tight text-white">
-            YouTube
-          </span>
+          {isYoutubeMode ? (
+            <>
+              <svg
+                viewBox="0 0 24 24"
+                className="h-6 w-7 shrink-0"
+                aria-hidden="true"
+              >
+                <path
+                  fill="#FF0033"
+                  d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814z"
+                />
+                <polygon points="9.545 15.568 15.818 12 9.545 8.432" fill="#FFFFFF" />
+              </svg>
+              <span className="text-lg font-semibold tracking-tight text-white">
+                YouTube
+              </span>
+            </>
+          ) : (
+            <>
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FF0033] text-xs font-bold text-white">
+                Y
+              </div>
+              <span className="text-lg font-semibold tracking-tight text-white">
+                {activeApp === 'games'
+                  ? 'Arcade'
+                  : activeApp === 'ytmusic'
+                    ? 'YT Music'
+                    : activeApp === 'web'
+                      ? 'Web TV'
+                      : 'YUNO OS'}
+              </span>
+            </>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setStatusOpen(true)}
-          className={`yuno-press flex max-w-[148px] items-center gap-1.5 rounded-full border bg-[#141418] px-2.5 py-1.5 text-xs font-medium hover:border-white/20 min-[360px]:max-w-none min-[360px]:px-3 ${statusTone}`}
-        >
-          <Tv className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{statusLabel}</span>
-        </button>
+        <div className="flex items-center gap-1.5 min-[360px]:gap-2">
+          {isYoutubeMode && tab === 'home' && (
+            <button
+              type="button"
+              onClick={() => setSearchOpen((prev) => !prev)}
+              className={`yuno-press flex h-8 w-8 items-center justify-center rounded-full border transition ${
+                searchOpen
+                  ? 'border-[#FF0033]/50 bg-[#FF0033]/15 text-[#FF0033]'
+                  : 'border-white/10 bg-[#141418] text-zinc-300 hover:border-white/20 hover:text-white'
+              }`}
+              aria-label={searchOpen ? 'Close search' : 'Search YouTube'}
+              title={searchOpen ? 'Close search' : 'Search YouTube'}
+            >
+              <Search className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {isYoutubeMode && (
+            <button
+              type="button"
+              onClick={() => {
+                setNowPlayingOpen(false);
+                setSearchOpen(false);
+                yuno.sendCommand('cmd.open_app', { appId: 'home' });
+              }}
+              className="yuno-press flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-[#141418] px-2.5 text-xs font-medium text-zinc-300 hover:border-white/20 hover:text-white"
+              aria-label="Back to Home OS"
+              title="Back to Home OS"
+            >
+              <Home className="h-3.5 w-3.5 text-[#FF0033]" />
+              <span className="hidden min-[360px]:inline">Home OS</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setStatusOpen(true)}
+            className={`yuno-press flex max-w-[148px] items-center gap-1.5 rounded-full border bg-[#141418] px-2.5 py-1.5 text-xs font-medium hover:border-white/20 min-[360px]:max-w-none min-[360px]:px-3 ${statusTone}`}
+          >
+            <Tv className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{statusLabel}</span>
+          </button>
+        </div>
       </header>
 
       {/* Transient Toast */}
@@ -229,112 +288,134 @@ export function App() {
         </div>
       )}
 
-      {/* Main Scrollable Content */}
-      <main
-        key={tab}
-        className={`flex-1 overflow-y-auto ${
-          tabDir === 'right'
-            ? 'yuno-tab-right'
-            : tabDir === 'left'
-              ? 'yuno-tab-left'
-              : 'yuno-fade-in'
-        }`}
-      >
-        {tab === 'home' ? (
-          <DiscoverView
-            searchEnabled={yuno.searchEnabled}
-            currentVideoId={currentVideoId}
-            library={yuno.library}
-            localMedia={yuno.localMedia}
-            isFavorite={yuno.isFavorite}
-            onPlayNow={(track) => yuno.sendCommand('cmd.play_now', { track })}
-            onAddToQueue={(track) => {
-              yuno.sendCommand('cmd.queue_add', { track, position: 'end' });
-              yuno.showToast({ level: 'info', message: 'Added to queue' });
-            }}
-            onToggleFavorite={(track) => void yuno.toggleFavorite(track)}
-            onOpenChannel={(ch) => setActiveChannel(ch)}
-            onSearch={yuno.searchVideos}
-            onResolveUrl={yuno.resolveUrl}
-            onFetchFeed={yuno.fetchFeed}
-            liveHomeFeed={yuno.liveHomeFeed}
-          />
-        ) : (
-          <LibraryView
-            library={yuno.library}
-            localMedia={yuno.localMedia}
-            currentVideoId={currentVideoId}
-            isFavorite={yuno.isFavorite}
-            onPlayNow={(track) => yuno.sendCommand('cmd.play_now', { track })}
-            onToggleFavorite={(track) => void yuno.toggleFavorite(track)}
-            onOpenChannel={(ch) => setActiveChannel(ch)}
-            onUnfollowChannel={(ch) => void yuno.toggleChannel(ch)}
-            onClearHistory={() => void yuno.clearHistory()}
-            onRefreshLocalMedia={() => void yuno.refreshLocalMedia()}
-          />
-        )}
-      </main>
-
-      {/* Persistent One-Handed Bottom Dock */}
-      <div className="mx-auto w-full max-w-lg shrink-0 bg-[#0A0A0C]/95 pb-2 pt-1 backdrop-blur-md">
-        {yuno.session && (
-          <MiniPlayerBar
-            session={yuno.session}
-            livePositionSec={yuno.livePositionSec}
-            barRef={miniBarRef}
-            artRef={miniArtRef}
-            hideArtwork={Boolean(morphState)}
-            onExpand={handleExpandPlayer}
-            onPlay={() => yuno.sendCommand('cmd.play', {})}
-            onPause={() => yuno.sendCommand('cmd.pause', {})}
-            onNext={() => yuno.sendCommand('cmd.next', {})}
-          />
-        )}
-
-        <nav className="relative grid grid-cols-2 border-t border-white/5 px-4 pt-2 pb-1">
-          <div
-            className="pointer-events-none absolute left-4 right-4 top-0 h-[2px]"
-            aria-hidden="true"
+      {/* Adaptive Body: Full-screen TV OS / Gamepad / Web Remote OR YouTube UI */}
+      {!isYoutubeMode ? (
+        <TvRemoteView
+          activeApp={activeApp}
+          session={yuno.session}
+          recentTracks={yuno.library.history.slice(0, 4)}
+          onOpenApp={(appId, url) =>
+            yuno.sendCommand('cmd.open_app', { appId, ...(url ? { url } : {}) })
+          }
+          onPlayTrack={(track) => yuno.sendCommand('cmd.play_now', { track })}
+          onDpad={(key) => yuno.sendCommand('cmd.dpad', { key })}
+          onPlay={() => yuno.sendCommand('cmd.play', {})}
+          onPause={() => yuno.sendCommand('cmd.pause', {})}
+          onSetVolume={(volume) => yuno.sendCommand('cmd.set_volume', { volume })}
+          onSetMute={(muted) => yuno.sendCommand('cmd.set_mute', { muted })}
+        />
+      ) : (
+        <>
+          {/* Main Scrollable Content */}
+          <main
+            key={tab}
+            className={`flex-1 overflow-y-auto ${
+              tabDir === 'right'
+                ? 'yuno-tab-right'
+                : tabDir === 'left'
+                  ? 'yuno-tab-left'
+                  : 'yuno-fade-in'
+            }`}
           >
-            <div
-              className="h-full w-1/2 px-10 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
-              style={{ transform: `translateX(${TAB_ORDER[tab] * 100}%)` }}
-            >
-              <div className="h-full w-full rounded-full bg-[#FF0033] shadow-[0_0_8px_rgba(255,0,51,0.7)]" />
-            </div>
+            {tab === 'home' ? (
+              <DiscoverView
+                searchEnabled={yuno.searchEnabled}
+                searchOpen={searchOpen}
+                onCloseSearch={() => setSearchOpen(false)}
+                currentVideoId={currentVideoId}
+                library={yuno.library}
+                localMedia={yuno.localMedia}
+                isFavorite={yuno.isFavorite}
+                onPlayNow={(track) => yuno.sendCommand('cmd.play_now', { track })}
+                onAddToQueue={(track) => {
+                  yuno.sendCommand('cmd.queue_add', { track, position: 'end' });
+                  yuno.showToast({ level: 'info', message: 'Added to queue' });
+                }}
+                onToggleFavorite={(track) => void yuno.toggleFavorite(track)}
+                onOpenChannel={(ch) => setActiveChannel(ch)}
+                onSearch={yuno.searchVideos}
+                onResolveUrl={yuno.resolveUrl}
+                onFetchFeed={yuno.fetchFeed}
+                liveHomeFeed={yuno.liveHomeFeed}
+              />
+            ) : (
+              <LibraryView
+                library={yuno.library}
+                localMedia={yuno.localMedia}
+                currentVideoId={currentVideoId}
+                isFavorite={yuno.isFavorite}
+                onPlayNow={(track) => yuno.sendCommand('cmd.play_now', { track })}
+                onToggleFavorite={(track) => void yuno.toggleFavorite(track)}
+                onOpenChannel={(ch) => setActiveChannel(ch)}
+                onUnfollowChannel={(ch) => void yuno.toggleChannel(ch)}
+                onClearHistory={() => void yuno.clearHistory()}
+                onRefreshLocalMedia={() => void yuno.refreshLocalMedia()}
+              />
+            )}
+          </main>
+
+          {/* Persistent One-Handed Bottom Dock */}
+          <div className="mx-auto w-full max-w-lg shrink-0 bg-[#0A0A0C]/95 pb-2 pt-1 backdrop-blur-md">
+            {yuno.session && (
+              <MiniPlayerBar
+                session={yuno.session}
+                livePositionSec={yuno.livePositionSec}
+                barRef={miniBarRef}
+                artRef={miniArtRef}
+                hideArtwork={Boolean(morphState)}
+                onExpand={handleExpandPlayer}
+                onPlay={() => yuno.sendCommand('cmd.play', {})}
+                onPause={() => yuno.sendCommand('cmd.pause', {})}
+                onNext={() => yuno.sendCommand('cmd.next', {})}
+              />
+            )}
+
+            <nav className="relative grid grid-cols-2 border-t border-white/5 px-4 pt-2 pb-1">
+              <div
+                className="pointer-events-none absolute left-4 right-4 top-0 h-[2px]"
+                aria-hidden="true"
+              >
+                <div
+                  className="h-full w-1/2 px-10 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+                  style={{ transform: `translateX(${TAB_ORDER[tab] * 100}%)` }}
+                >
+                  <div className="h-full w-full rounded-full bg-[#FF0033] shadow-[0_0_8px_rgba(255,0,51,0.7)]" />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => switchTab('home')}
+                className={`yuno-press flex flex-col items-center gap-1 py-1 text-xs font-medium ${
+                  tab === 'home' ? 'text-[#FF0033]' : 'text-zinc-400'
+                }`}
+              >
+                <Home
+                  className={`h-5 w-5 transition-transform duration-200 ${
+                    tab === 'home' ? 'scale-110' : 'scale-100'
+                  }`}
+                />
+                <span>Home</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => switchTab('library')}
+                className={`yuno-press flex flex-col items-center gap-1 py-1 text-xs font-medium ${
+                  tab === 'library' ? 'text-[#FF0033]' : 'text-zinc-400'
+                }`}
+              >
+                <Library
+                  className={`h-5 w-5 transition-transform duration-200 ${
+                    tab === 'library' ? 'scale-110' : 'scale-100'
+                  }`}
+                />
+                <span>Library</span>
+              </button>
+            </nav>
           </div>
-
-          <button
-            type="button"
-            onClick={() => switchTab('home')}
-            className={`yuno-press flex flex-col items-center gap-1 py-1 text-xs font-medium ${
-              tab === 'home' ? 'text-[#FF0033]' : 'text-zinc-400'
-            }`}
-          >
-            <Home
-              className={`h-5 w-5 transition-transform duration-200 ${
-                tab === 'home' ? 'scale-110' : 'scale-100'
-              }`}
-            />
-            <span>Home</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => switchTab('library')}
-            className={`yuno-press flex flex-col items-center gap-1 py-1 text-xs font-medium ${
-              tab === 'library' ? 'text-[#FF0033]' : 'text-zinc-400'
-            }`}
-          >
-            <Library
-              className={`h-5 w-5 transition-transform duration-200 ${
-                tab === 'library' ? 'scale-110' : 'scale-100'
-              }`}
-            />
-            <span>Library</span>
-          </button>
-        </nav>
-      </div>
+        </>
+      )}
 
       {/* Expanded Now Playing Sheet */}
       {yuno.session && (
