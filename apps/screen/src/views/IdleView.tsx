@@ -214,6 +214,7 @@ export function IdleView({
   focusIndexRef.current = focusIndex;
   const lastHandledSeqRef = useRef<number>(0);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const videoRefs = useRef<Array<HTMLVideoElement | null>>([]);
 
   const activateFocused = useCallback(
     (idx: number) => {
@@ -386,6 +387,31 @@ export function IdleView({
   const focusedApp = focusIndex < apps.length ? apps[focusIndex] : apps[0];
   const currentWall = AMBIENT_WALLPAPERS[wallIdx];
 
+  useEffect(() => {
+    const timers: number[] = [];
+    AMBIENT_WALLPAPERS.forEach((w, idx) => {
+      if (w.type !== 'video') return;
+      const vid = videoRefs.current[idx];
+      if (!vid) return;
+      if (!focusedTrack && idx === wallIdx) {
+        try {
+          vid.currentTime = 0;
+        } catch {
+          // ignore if metadata not yet loaded
+        }
+        void vid.play().catch(() => {});
+      } else {
+        const t = window.setTimeout(() => {
+          vid.pause();
+        }, 1850);
+        timers.push(t);
+      }
+    });
+    return () => {
+      for (const t of timers) window.clearTimeout(t);
+    };
+  }, [wallIdx, focusedTrack]);
+
   return (
     <div className="yuno-tv-enter relative flex h-full w-full flex-col justify-between overflow-hidden bg-[#070709] px-10 py-8 lg:px-16 lg:py-10">
       {/* Dynamic Ambient Wallpaper / Video / Focused Video Backdrop */}
@@ -394,6 +420,9 @@ export function IdleView({
           w.type === 'video' ? (
             <video
               key={w.url}
+              ref={(el) => {
+                videoRefs.current[idx] = el;
+              }}
               src={w.url}
               poster={w.poster}
               autoPlay
