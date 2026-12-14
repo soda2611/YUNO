@@ -17,7 +17,8 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { SessionState, VideoTrack } from '@yuno/protocol';
+import type { GamepadProfile, SessionState, VideoTrack } from '@yuno/protocol';
+import { AdaptiveGamepad, type GameInputEvent } from '../components/AdaptiveGamepad';
 
 interface TvRemoteViewProps {
   activeApp: string;
@@ -29,6 +30,8 @@ interface TvRemoteViewProps {
   ) => void;
   onPlayTrack: (track: VideoTrack) => void;
   onDpad: (key: 'up' | 'down' | 'left' | 'right' | 'enter' | 'back') => void;
+  onGameInput: (input: GameInputEvent) => void;
+  onChangeGamepadProfile: (profile: GamepadProfile) => void;
   onPlay: () => void;
   onPause: () => void;
   onSetVolume: (vol: number) => void;
@@ -42,6 +45,8 @@ export function TvRemoteView({
   onOpenApp,
   onPlayTrack,
   onDpad,
+  onGameInput,
+  onChangeGamepadProfile,
   onPlay,
   onPause,
   onSetVolume,
@@ -137,10 +142,25 @@ export function TvRemoteView({
     },
   ];
 
+  const isGameMode = activeApp === 'games' || activeApp === 'web';
+  const gamepadProfile: GamepadProfile = session?.gamepadProfile ?? 'dpad';
+
   return (
     <div className="yuno-fade-in flex flex-1 flex-col overflow-y-auto px-4 pb-5 pt-2 md:px-6">
+      {isGameMode && (
+        <div className="mb-3">
+          <AdaptiveGamepad
+            profile={gamepadProfile}
+            onChangeProfile={onChangeGamepadProfile}
+            onGameInput={onGameInput}
+            onDpad={onDpad}
+            onExitHome={() => onOpenApp('home')}
+          />
+        </div>
+      )}
+
       {/* MOBILE: Full-height Vertical Handheld TV Remote */}
-      <div className="mx-auto flex w-full max-w-[360px] flex-1 flex-col items-center gap-4 rounded-[42px] border border-white/10 bg-gradient-to-b from-[#18181E] to-[#101014] px-5 py-6 shadow-[0_24px_60px_rgba(0,0,0,0.7)] md:hidden">
+      <div className={`mx-auto flex w-full max-w-[360px] flex-1 flex-col items-center gap-4 rounded-[42px] border border-white/10 bg-gradient-to-b from-[#18181E] to-[#101014] px-5 py-6 shadow-[0_24px_60px_rgba(0,0,0,0.7)] md:hidden ${isGameMode ? 'hidden' : ''}`}>
         {/* D-Pad Wheel */}
         <div className="relative flex h-[252px] w-[252px] shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#22222A] shadow-inner">
           <button

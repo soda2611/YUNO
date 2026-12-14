@@ -145,6 +145,18 @@ export const CoreToScreenMessageSchema = z.discriminatedUnion('type', [
     }),
   }),
   EventEnvelopeBase.extend({
+    type: z.literal('screen.game_input'),
+    payload: z.object({
+      kind: z.enum(['key', 'pointer_move', 'pointer_click']),
+      action: z.enum(['down', 'up', 'tap']).optional(),
+      key: z.string().max(32).optional(),
+      code: z.string().max(32).optional(),
+      dx: z.number().optional(),
+      dy: z.number().optional(),
+      button: z.enum(['left', 'right']).optional(),
+    }),
+  }),
+  EventEnvelopeBase.extend({
     type: z.literal('library.updated'),
     payload: z.object({
       library: LibrarySnapshotSchema,

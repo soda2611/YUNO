@@ -46,6 +46,16 @@
       ],
       "js": ["screen_bridge.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://*/*", "http://*/*"],
+      "exclude_matches": [
+        "https://www.youtube.com/*",
+        "https://music.youtube.com/*"
+      ],
+      "js": ["game_bridge.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
     }
   ]
 }

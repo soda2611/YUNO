@@ -299,6 +299,10 @@ export function App() {
           }
           onPlayTrack={(track) => yuno.sendCommand('cmd.play_now', { track })}
           onDpad={(key) => yuno.sendCommand('cmd.dpad', { key })}
+          onGameInput={(input) => yuno.sendCommand('cmd.game_input', input)}
+          onChangeGamepadProfile={(profile) =>
+            yuno.sendCommand('cmd.set_gamepad_profile', { profile })
+          }
           onPlay={() => yuno.sendCommand('cmd.play', {})}
           onPause={() => yuno.sendCommand('cmd.pause', {})}
           onSetVolume={(volume) => yuno.sendCommand('cmd.set_volume', { volume })}

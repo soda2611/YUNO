@@ -86,12 +86,22 @@ export const PairingInfoSchema = z.object({
 });
 export type PairingInfo = z.infer<typeof PairingInfoSchema>;
 
+export const GamepadProfileSchema = z.enum([
+  'dpad',
+  'platformer',
+  'arcade',
+  'racing',
+  'trackpad',
+]);
+export type GamepadProfile = z.infer<typeof GamepadProfileSchema>;
+
 export const SessionStateSchema = z.object({
   sessionId: z.string(),
   deviceName: z.string(),
   stateVersion: z.number().int().nonnegative(),
   serverTimeMs: z.number().int().nonnegative(),
   activeApp: z.string().default('home'),
+  gamepadProfile: GamepadProfileSchema.default('dpad'),
   tvDisplayMode: TvDisplayModeSchema,
   screenConnected: z.boolean(),
   playback: PlaybackStateSchema,

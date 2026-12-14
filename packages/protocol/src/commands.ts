@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { VideoTrackSchema } from './types.js';
+import { GamepadProfileSchema, VideoTrackSchema } from './types.js';
 
 export const CommandEnvelopeBase = z.object({
   v: z.literal(1),
@@ -147,6 +147,24 @@ export const MobileCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('cmd.dpad'),
     payload: z.object({
       key: z.enum(['up', 'down', 'left', 'right', 'enter', 'back']),
+    }),
+  }),
+  CommandEnvelopeBase.extend({
+    type: z.literal('cmd.set_gamepad_profile'),
+    payload: z.object({
+      profile: GamepadProfileSchema,
+    }),
+  }),
+  CommandEnvelopeBase.extend({
+    type: z.literal('cmd.game_input'),
+    payload: z.object({
+      kind: z.enum(['key', 'pointer_move', 'pointer_click']),
+      action: z.enum(['down', 'up', 'tap']).optional(),
+      key: z.string().max(32).optional(),
+      code: z.string().max(32).optional(),
+      dx: z.number().optional(),
+      dy: z.number().optional(),
+      button: z.enum(['left', 'right']).optional(),
     }),
   }),
 ]);

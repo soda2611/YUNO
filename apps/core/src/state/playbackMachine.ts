@@ -50,7 +50,19 @@ export type ScreenDirective =
   | { type: 'screen.set_autoplay'; payload: { enabled: boolean } }
   | { type: 'screen.set_sponsor_block'; payload: { enabled: boolean } }
   | { type: 'screen.open_app'; payload: { appId: 'home' | 'youtube' | 'ytmusic' | 'games' | 'web'; url?: string } }
-  | { type: 'screen.dpad'; payload: { key: 'up' | 'down' | 'left' | 'right' | 'enter' | 'back' } };
+  | { type: 'screen.dpad'; payload: { key: 'up' | 'down' | 'left' | 'right' | 'enter' | 'back' } }
+  | {
+      type: 'screen.game_input';
+      payload: {
+        kind: 'key' | 'pointer_move' | 'pointer_click';
+        action?: 'down' | 'up' | 'tap';
+        key?: string;
+        code?: string;
+        dx?: number;
+        dy?: number;
+        button?: 'left' | 'right';
+      };
+    };
 
 export interface TransitionEffects {
   directives: ScreenDirective[];
@@ -131,6 +143,7 @@ export class PlaybackEngine {
       stateVersion: 1,
       serverTimeMs: nowMs,
       activeApp: canRestoreItem ? 'youtube' : 'home',
+      gamepadProfile: 'dpad',
       tvDisplayMode: 'IDLE',
       screenConnected: false,
       playback: {
@@ -944,6 +957,21 @@ export class PlaybackEngine {
           effects.directives.push({
             type: 'screen.dpad',
             payload: { key: command.payload.key },
+          });
+        }
+        return { ok: true, effects };
+      }
+      case 'cmd.set_gamepad_profile': {
+        this.state.gamepadProfile = command.payload.profile;
+        this.bumpVersion();
+        effects.broadcastState = true;
+        return { ok: true, effects };
+      }
+      case 'cmd.game_input': {
+        if (this.state.screenConnected) {
+          effects.directives.push({
+            type: 'screen.game_input',
+            payload: command.payload,
           });
         }
         return { ok: true, effects };
