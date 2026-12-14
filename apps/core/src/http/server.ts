@@ -733,6 +733,12 @@ export function createHttpApp(options: {
     const rawCategory = typeof req.query.category === 'string' ? req.query.category : undefined;
     const category = feedAppId === 'ytmusic' ? (rawCategory || '10') : rawCategory;
     const page = Number(req.query.page ?? 0) || 0;
+    if (feedAppId === 'ytmusic') {
+      const pageSize = 20;
+      const slice = activeFeed.slice(page * pageSize, (page + 1) * pageSize);
+      res.json({ results: slice, regionCode: config.regionCode, source: 'tv-ytmusic' });
+      return;
+    }
     if (!rawCategory && activeFeed.length > 0) {
       const pageSize = 20;
       const slice = activeFeed.slice(page * pageSize, (page + 1) * pageSize);
