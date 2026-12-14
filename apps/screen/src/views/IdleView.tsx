@@ -25,24 +25,24 @@ interface IdleViewProps {
 
 const AMBIENT_WALLPAPERS = [
   {
-    url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=80',
-    caption: 'Yosemite Valley · Dusk',
+    url: 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1920&q=80',
+    caption: 'Vịnh Hạ Long · Quảng Ninh',
   },
   {
-    url: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1920&q=80',
-    caption: 'Alpine Starlight',
+    url: 'https://images.unsplash.com/photo-1609412058473-c199497c3c5d?auto=format&fit=crop&w=1920&q=80',
+    caption: 'Mù Cang Chải · Tây Bắc',
   },
   {
-    url: 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=1920&q=80',
-    caption: 'Midnight Skyline',
+    url: 'https://images.unsplash.com/photo-1596401057633-54a8fe8ef647?auto=format&fit=crop&w=1920&q=80',
+    caption: 'Phố cổ Hội An · Quảng Nam',
   },
   {
-    url: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=1920&q=80',
-    caption: 'Arctic Aurora',
+    url: 'https://images.unsplash.com/photo-1504457047772-27faf1c00561?auto=format&fit=crop&w=1920&q=80',
+    caption: 'Tràng An · Ninh Bình',
   },
   {
-    url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1920&q=80',
-    caption: 'Ocean Horizon',
+    url: 'https://images.unsplash.com/photo-1705253920175-8df4e2408113?auto=format&fit=crop&w=1920&q=80',
+    caption: 'Sài Gòn · Đêm',
   },
 ];
 
