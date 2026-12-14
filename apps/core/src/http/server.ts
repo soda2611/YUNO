@@ -72,7 +72,7 @@ export function createHttpApp(options: {
   };
 
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '64kb' }));
+  app.use(express.json({ limit: '256kb' }));
 
   // Allow standalone Remote web apps on any origin to connect to TV Core over LAN
   app.use((req: Request, res: Response, next: NextFunction) => {
@@ -241,7 +241,7 @@ export function createHttpApp(options: {
       return;
     }
     const parsed = z
-      .object({ tracks: z.array(VideoTrackSchema).max(60) })
+      .object({ tracks: z.array(z.unknown()).max(80) })
       .safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({
@@ -249,13 +249,17 @@ export function createHttpApp(options: {
       });
       return;
     }
+    const validTracks = parsed.data.tracks
+      .map((item) => VideoTrackSchema.safeParse(item))
+      .filter((r): r is { success: true; data: VideoTrack } => r.success)
+      .map((r) => r.data);
     if (room) {
-      room.tvHomeFeed = parsed.data.tracks;
-      room.hub.broadcastFeedUpdate({ kind: 'home', tracks: parsed.data.tracks });
+      room.tvHomeFeed = validTracks;
+      room.hub.broadcastFeedUpdate({ kind: 'home', tracks: validTracks });
     } else {
-      tvHomeFeed = parsed.data.tracks;
+      tvHomeFeed = validTracks;
     }
-    res.json({ ok: true, count: parsed.data.tracks.length });
+    res.json({ ok: true, count: validTracks.length });
   });
 
   app.post('/api/screen/related-feed', (req: Request, res: Response) => {
@@ -267,7 +271,7 @@ export function createHttpApp(options: {
     const parsed = z
       .object({
         videoId: z.string().min(1).max(32),
-        tracks: z.array(VideoTrackSchema).max(40),
+        tracks: z.array(z.unknown()).max(50),
       })
       .safeParse(req.body);
     if (!parsed.success) {
@@ -276,17 +280,22 @@ export function createHttpApp(options: {
       });
       return;
     }
+    const validTracks = parsed.data.tracks
+      .map((item) => VideoTrackSchema.safeParse(item))
+      .filter((r): r is { success: true; data: VideoTrack } => r.success)
+      .map((r) => r.data);
+    const payload = { videoId: parsed.data.videoId, tracks: validTracks };
     if (room) {
-      room.tvRelatedFeed = parsed.data;
+      room.tvRelatedFeed = payload;
       room.hub.broadcastFeedUpdate({
         kind: 'related',
-        videoId: parsed.data.videoId,
-        tracks: parsed.data.tracks,
+        videoId: payload.videoId,
+        tracks: validTracks,
       });
     } else {
-      tvRelatedFeed = parsed.data;
+      tvRelatedFeed = payload;
     }
-    res.json({ ok: true, count: parsed.data.tracks.length });
+    res.json({ ok: true, count: validTracks.length });
   });
 
   app.post('/api/pair/exchange', (req: Request, res: Response) => {

@@ -926,7 +926,7 @@
   async function fetchPersonalizedHomeFeedFromYouTube(force = false) {
     if (!active || homeFetchInFlight) return;
     const now = Date.now();
-    if (!force && now - lastHomeFetchAt < 20_000) return;
+    if (!force && lastHomeFeedSig && now - lastHomeFetchAt < 20_000) return;
     homeFetchInFlight = true;
     lastHomeFetchAt = now;
     try {
@@ -982,6 +982,41 @@
     }, delayMs);
   }
 
+  let relatedFetchVideoId = null;
+
+  async function fetchPersonalizedRelatedFromYouTube(videoId) {
+    if (!active || !videoId || relatedFetchVideoId === videoId) return;
+    relatedFetchVideoId = videoId;
+    try {
+      const res = await fetch(
+        `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
+        { credentials: 'include' },
+      );
+      if (!res.ok) return;
+      const html = await res.text();
+      const data = parseYtInitialDataFromHtml(html);
+      if (!data) return;
+      const secondary =
+        data?.contents?.twoColumnWatchNextResults?.secondaryResults?.secondaryResults;
+      const tracks = extractTracksFromInitialData(
+        secondary || data,
+        new Set([videoId]),
+        30,
+      );
+      if (tracks.length === 0) return;
+      const sig = `${videoId}:${tracks.map((t) => t.videoId).join(',')}`;
+      if (sig === lastRelatedFeedSig) return;
+      lastRelatedFeedSig = sig;
+      chrome.runtime.sendMessage({
+        type: 'yuno.tv_related_feed',
+        videoId,
+        tracks,
+      });
+    } catch {
+      // Ignore network errors
+    }
+  }
+
   function extractAndSyncRelatedFeed() {
     if (!active || !isWatchPage()) return;
     const videoId = getVideoIdFromUrl() || currentVideoId;
@@ -990,8 +1025,6 @@
     const cards = document.querySelectorAll(
       '#related ytd-compact-video-renderer, #related yt-lockup-view-model, ytd-watch-next-secondary-results-renderer ytd-compact-video-renderer, ytd-watch-next-secondary-results-renderer yt-lockup-view-model',
     );
-    if (!cards.length) return;
-
     const seen = new Set([videoId]);
     const tracks = [];
     for (const card of cards) {
@@ -1000,7 +1033,11 @@
       if (track) tracks.push(track);
     }
 
+    if (tracks.length < 5) {
+      void fetchPersonalizedRelatedFromYouTube(videoId);
+    }
     if (tracks.length === 0) return;
+
     const sig = `${videoId}:${tracks.map((t) => t.videoId).join(',')}`;
     if (sig === lastRelatedFeedSig) return;
     lastRelatedFeedSig = sig;
@@ -1343,6 +1380,7 @@
       relatedFeedTimer = null;
     }
     lastRelatedFeedSig = '';
+    relatedFetchVideoId = null;
     if (clockTimer) {
       clearInterval(clockTimer);
       clockTimer = null;
@@ -1499,6 +1537,7 @@
       relatedFeedTimer = null;
     }
     lastRelatedFeedSig = '';
+    relatedFetchVideoId = null;
     handshake();
   });
 

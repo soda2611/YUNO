@@ -24,15 +24,6 @@ async function getTvRoomId() {
   return tvRoomId;
 }
 
-async function screenHeaders(extra = {}) {
-  const room = await getTvRoomId();
-  return {
-    'x-yuno-room': room,
-    ...(screenToken ? { 'x-yuno-screen-token': screenToken } : {}),
-    ...extra,
-  };
-}
-
 let tvModeEnabled = false;
 let autoAttach = true;
 let tvTabId = null;
@@ -52,7 +43,7 @@ function makeId() {
 
 async function saveState() {
   try {
-    await chrome.storage.session.set({ tvModeEnabled, tvTabId });
+    await chrome.storage.session.set({ tvModeEnabled, tvTabId, screenToken });
   } catch {
     // ignore
   }
@@ -61,11 +52,14 @@ async function saveState() {
 async function restoreState() {
   try {
     const [sessionData, localData] = await Promise.all([
-      chrome.storage.session.get(['tvModeEnabled', 'tvTabId']),
+      chrome.storage.session.get(['tvModeEnabled', 'tvTabId', 'screenToken']),
       chrome.storage.local.get(['autoAttach']),
     ]);
     tvModeEnabled = Boolean(sessionData.tvModeEnabled);
     tvTabId = typeof sessionData.tvTabId === 'number' ? sessionData.tvTabId : null;
+    if (typeof sessionData.screenToken === 'string' && sessionData.screenToken) {
+      screenToken = sessionData.screenToken;
+    }
     if (typeof localData.autoAttach === 'boolean') {
       autoAttach = localData.autoAttach;
     } else {
@@ -74,6 +68,36 @@ async function restoreState() {
   } catch {
     // ignore
   }
+}
+
+async function ensureScreenToken(forceRefresh = false) {
+  if (screenToken && !forceRefresh) return screenToken;
+  try {
+    const room = await getTvRoomId();
+    const res = await fetch(
+      `${CORE_HTTP_BASE}/api/screen/bootstrap?roomId=${encodeURIComponent(room)}`,
+    );
+    if (!res.ok) return screenToken;
+    const boot = await res.json();
+    if (boot?.screenToken) {
+      screenToken = boot.screenToken;
+      sessionId = boot.sessionId || sessionId;
+      await saveState();
+    }
+  } catch {
+    // ignore
+  }
+  return screenToken;
+}
+
+async function screenHeaders(extra = {}) {
+  const room = await getTvRoomId();
+  await ensureScreenToken(false);
+  return {
+    'x-yuno-room': room,
+    ...(screenToken ? { 'x-yuno-screen-token': screenToken } : {}),
+    ...extra,
+  };
 }
 
 async function isCoreOnline() {
@@ -458,46 +482,59 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
 
+async function postScreenJson(pathWithQuery, bodyObj) {
+  let res = await fetch(`${CORE_HTTP_BASE}${pathWithQuery}`, {
+    method: 'POST',
+    headers: await screenHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(bodyObj),
+  });
+  if (res.status === 403) {
+    await ensureScreenToken(true);
+    res = await fetch(`${CORE_HTTP_BASE}${pathWithQuery}`, {
+      method: 'POST',
+      headers: await screenHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(bodyObj),
+    });
+  }
+  return res;
+}
+
   if (message.type === 'yuno.tv_home_feed') {
-    if (tvModeEnabled && sender.tab && sender.tab.id === tvTabId && Array.isArray(message.tracks)) {
-      void (async () => {
-        const room = await getTvRoomId();
-        await fetch(
-          `${CORE_HTTP_BASE}/api/screen/home-feed?roomId=${encodeURIComponent(room)}`,
-          {
-            method: 'POST',
-            headers: await screenHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ tracks: message.tracks.slice(0, 60) }),
-          },
-        );
-      })().catch(() => {});
-    }
+    void (async () => {
+      await restoreState();
+      if (!tvModeEnabled || !sender.tab || sender.tab.id !== tvTabId || !Array.isArray(message.tracks)) {
+        return;
+      }
+      const room = await getTvRoomId();
+      await postScreenJson(
+        `/api/screen/home-feed?roomId=${encodeURIComponent(room)}`,
+        { tracks: message.tracks.slice(0, 60) },
+      );
+    })().catch(() => {});
     return false;
   }
 
   if (message.type === 'yuno.tv_related_feed') {
-    if (
-      tvModeEnabled &&
-      sender.tab &&
-      sender.tab.id === tvTabId &&
-      typeof message.videoId === 'string' &&
-      Array.isArray(message.tracks)
-    ) {
-      void (async () => {
-        const room = await getTvRoomId();
-        await fetch(
-          `${CORE_HTTP_BASE}/api/screen/related-feed?roomId=${encodeURIComponent(room)}`,
-          {
-            method: 'POST',
-            headers: await screenHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({
-              videoId: message.videoId,
-              tracks: message.tracks.slice(0, 30),
-            }),
-          },
-        );
-      })().catch(() => {});
-    }
+    void (async () => {
+      await restoreState();
+      if (
+        !tvModeEnabled ||
+        !sender.tab ||
+        sender.tab.id !== tvTabId ||
+        typeof message.videoId !== 'string' ||
+        !Array.isArray(message.tracks)
+      ) {
+        return;
+      }
+      const room = await getTvRoomId();
+      await postScreenJson(
+        `/api/screen/related-feed?roomId=${encodeURIComponent(room)}`,
+        {
+          videoId: message.videoId,
+          tracks: message.tracks.slice(0, 30),
+        },
+      );
+    })().catch(() => {});
     return false;
   }
 
