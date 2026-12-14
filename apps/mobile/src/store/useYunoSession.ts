@@ -129,6 +129,9 @@ export function useYunoSession() {
   const [liveHomeFeed, setLiveHomeFeed] = useState<VideoTrack[] | null>(null);
   const [liveRelatedFeed, setLiveRelatedFeed] = useState<{
     videoId: string;
+    playlistId?: string;
+    playlistTitle?: string;
+    playlistTracks: VideoTrack[];
     tracks: VideoTrack[];
   } | null>(null);
   const [library, setLibrary] = useState<LibrarySnapshot>({
@@ -370,6 +373,9 @@ export function useYunoSession() {
               payload?: {
                 kind?: 'home' | 'related';
                 videoId?: string;
+                playlistId?: string;
+                playlistTitle?: string;
+                playlistTracks?: VideoTrack[];
                 tracks?: VideoTrack[];
               };
             };
@@ -379,6 +385,11 @@ export function useYunoSession() {
               } else if (raw.payload.kind === 'related' && raw.payload.videoId) {
                 setLiveRelatedFeed({
                   videoId: raw.payload.videoId,
+                  playlistId: raw.payload.playlistId,
+                  playlistTitle: raw.payload.playlistTitle,
+                  playlistTracks: Array.isArray(raw.payload.playlistTracks)
+                    ? raw.payload.playlistTracks
+                    : [],
                   tracks: raw.payload.tracks,
                 });
               }
@@ -540,18 +551,35 @@ export function useYunoSession() {
   }, [token, currentTrackId, refreshLibrary]);
 
   const fetchRelated = useCallback(
-    async (videoId: string): Promise<VideoTrack[]> => {
-      if (!token || !videoId) return [];
+    async (
+      videoId: string,
+    ): Promise<{
+      tracks: VideoTrack[];
+      playlistId?: string;
+      playlistTitle?: string;
+      playlistTracks: VideoTrack[];
+    }> => {
+      if (!token || !videoId) return { tracks: [], playlistTracks: [] };
       try {
         const res = await fetch(
           apiUrl(`/api/related?videoId=${encodeURIComponent(videoId)}`),
           { headers: { Authorization: `Bearer ${token}` } },
         );
-        if (!res.ok) return [];
-        const body = (await res.json()) as { results?: VideoTrack[] };
-        return body.results ?? [];
+        if (!res.ok) return { tracks: [], playlistTracks: [] };
+        const body = (await res.json()) as {
+          results?: VideoTrack[];
+          playlistId?: string;
+          playlistTitle?: string;
+          playlistTracks?: VideoTrack[];
+        };
+        return {
+          tracks: body.results ?? [],
+          playlistId: body.playlistId,
+          playlistTitle: body.playlistTitle,
+          playlistTracks: body.playlistTracks ?? [],
+        };
       } catch {
-        return [];
+        return { tracks: [], playlistTracks: [] };
       }
     },
     [token],

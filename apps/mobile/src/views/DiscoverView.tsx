@@ -3,6 +3,8 @@ import {
   ClipboardPaste,
   Heart,
   Link2,
+  ListMusic,
+  ListPlus,
   Loader2,
   Play,
   Search,
@@ -19,6 +21,7 @@ interface DiscoverViewProps {
   localMedia: VideoTrack[];
   isFavorite: (videoId: string) => boolean;
   onPlayNow: (track: VideoTrack) => void;
+  onAddToQueue?: (track: VideoTrack) => void;
   onToggleFavorite: (track: VideoTrack) => void;
   onOpenChannel: (channel: { channelId: string; title: string }) => void;
   onSearch: (query: string, page?: number) => Promise<{
@@ -54,6 +57,7 @@ export function DiscoverView({
   localMedia,
   isFavorite,
   onPlayNow,
+  onAddToQueue,
   onToggleFavorite,
   onOpenChannel,
   onSearch,
@@ -420,6 +424,7 @@ export function DiscoverView({
                 isActive={track.videoId === currentVideoId}
                 fav={isFavorite(track.videoId)}
                 onPlay={() => onPlayNow(track)}
+                onQueue={onAddToQueue ? () => onAddToQueue(track) : undefined}
                 onToggleFav={() => onToggleFavorite(track)}
                 onOpenChannel={onOpenChannel}
               />
@@ -487,6 +492,7 @@ export function DiscoverView({
                     isActive={track.videoId === currentVideoId}
                     fav={isFavorite(track.videoId)}
                     onPlay={() => onPlayNow(track)}
+                    onQueue={onAddToQueue ? () => onAddToQueue(track) : undefined}
                     onToggleFav={() => onToggleFavorite(track)}
                     onOpenChannel={onOpenChannel}
                   />
@@ -558,6 +564,7 @@ function FeedCard({
   isActive,
   fav,
   onPlay,
+  onQueue,
   onToggleFav,
   onOpenChannel,
 }: {
@@ -566,6 +573,7 @@ function FeedCard({
   isActive: boolean;
   fav: boolean;
   onPlay: () => void;
+  onQueue?: () => void;
   onToggleFav: () => void;
   onOpenChannel: (channel: { channelId: string; title: string }) => void;
 }) {
@@ -578,7 +586,7 @@ function FeedCard({
       <button
         type="button"
         onClick={onPlay}
-        className={`yuno-press block w-full overflow-hidden rounded-2xl border text-left ${
+        className={`yuno-press relative block w-full overflow-hidden rounded-2xl border text-left ${
           isActive ? 'border-[#FF0033]/60' : 'border-white/5'
         }`}
         aria-label={`Play ${track.title}`}
@@ -588,9 +596,15 @@ function FeedCard({
           isActive={isActive}
           className="aspect-video w-full h-auto rounded-none"
         />
+        {track.playlistId && (
+          <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-md bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+            <ListMusic className="h-3 w-3 text-[#FF2A4B]" />
+            <span>Mix / Playlist</span>
+          </span>
+        )}
       </button>
 
-      <div className="flex items-start gap-3 px-0.5">
+      <div className="flex items-start gap-2.5 px-0.5 min-[360px]:gap-3">
         <button
           type="button"
           onClick={() => {
@@ -638,16 +652,29 @@ function FeedCard({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onToggleFav}
-          className={`yuno-press flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#141418] ${
-            fav ? 'text-[#FF0033]' : 'text-zinc-400 hover:text-white'
-          }`}
-          aria-label="Favorite"
-        >
-          <Heart className={`h-4 w-4 ${fav ? 'yuno-heart-pop fill-current' : ''}`} />
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          {onQueue && (
+            <button
+              type="button"
+              onClick={onQueue}
+              className="yuno-press flex h-9 w-9 items-center justify-center rounded-xl bg-[#141418] text-zinc-400 hover:text-white"
+              aria-label="Add to queue"
+              title="Add to queue"
+            >
+              <ListPlus className="h-4 w-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onToggleFav}
+            className={`yuno-press flex h-9 w-9 items-center justify-center rounded-xl bg-[#141418] ${
+              fav ? 'text-[#FF0033]' : 'text-zinc-400 hover:text-white'
+            }`}
+            aria-label="Favorite"
+          >
+            <Heart className={`h-4 w-4 ${fav ? 'yuno-heart-pop fill-current' : ''}`} />
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -659,6 +686,7 @@ function TrackRow({
   isActive,
   fav,
   onPlay,
+  onQueue,
   onToggleFav,
   onOpenChannel,
 }: {
@@ -667,6 +695,7 @@ function TrackRow({
   isActive: boolean;
   fav: boolean;
   onPlay: () => void;
+  onQueue?: () => void;
   onToggleFav: () => void;
   onOpenChannel: (channel: { channelId: string; title: string }) => void;
 }) {
@@ -721,16 +750,29 @@ function TrackRow({
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={onToggleFav}
-        className={`yuno-press flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1E1E24] ${
-          fav ? 'text-[#FF0033]' : 'text-zinc-400 hover:text-white'
-        }`}
-        aria-label="Favorite"
-      >
-        <Heart className={`h-4 w-4 ${fav ? 'yuno-heart-pop fill-current' : ''}`} />
-      </button>
+      <div className="flex shrink-0 items-center gap-1">
+        {onQueue && (
+          <button
+            type="button"
+            onClick={onQueue}
+            className="yuno-press flex h-8 w-8 items-center justify-center rounded-xl bg-[#1E1E24] text-zinc-400 hover:text-white min-[360px]:h-9 min-[360px]:w-9"
+            aria-label="Add to queue"
+            title="Add to queue"
+          >
+            <ListPlus className="h-3.5 w-3.5 min-[360px]:h-4 min-[360px]:w-4" />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onToggleFav}
+          className={`yuno-press flex h-8 w-8 items-center justify-center rounded-xl bg-[#1E1E24] min-[360px]:h-9 min-[360px]:w-9 ${
+            fav ? 'text-[#FF0033]' : 'text-zinc-400 hover:text-white'
+          }`}
+          aria-label="Favorite"
+        >
+          <Heart className={`h-3.5 w-3.5 min-[360px]:h-4 min-[360px]:w-4 ${fav ? 'yuno-heart-pop fill-current' : ''}`} />
+        </button>
+      </div>
     </div>
   );
 }

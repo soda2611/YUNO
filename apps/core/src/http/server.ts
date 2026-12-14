@@ -46,7 +46,13 @@ export function createHttpApp(options: {
   const { config, engine, pairing, youtube, library, localMedia, rooms, onPaired, onEffects } = options;
   const app = express();
   let tvHomeFeed: VideoTrack[] = [];
-  let tvRelatedFeed: { videoId: string; tracks: VideoTrack[] } | null = null;
+  let tvRelatedFeed: {
+    videoId: string;
+    playlistId?: string;
+    playlistTitle?: string;
+    playlistTracks?: VideoTrack[];
+    tracks: VideoTrack[];
+  } | null = null;
 
   const allowRemoteScreen = Boolean(config.publicUrl);
 
@@ -271,6 +277,9 @@ export function createHttpApp(options: {
     const parsed = z
       .object({
         videoId: z.string().min(1).max(32),
+        playlistId: z.string().min(2).max(128).optional(),
+        playlistTitle: z.string().max(200).optional(),
+        playlistTracks: z.array(z.unknown()).max(80).optional(),
         tracks: z.array(z.unknown()).max(50),
       })
       .safeParse(req.body);
@@ -284,18 +293,35 @@ export function createHttpApp(options: {
       .map((item) => VideoTrackSchema.safeParse(item))
       .filter((r): r is { success: true; data: VideoTrack } => r.success)
       .map((r) => r.data);
-    const payload = { videoId: parsed.data.videoId, tracks: validTracks };
+    const validPlaylistTracks = (parsed.data.playlistTracks ?? [])
+      .map((item) => VideoTrackSchema.safeParse(item))
+      .filter((r): r is { success: true; data: VideoTrack } => r.success)
+      .map((r) => r.data);
+    const payload = {
+      videoId: parsed.data.videoId,
+      ...(parsed.data.playlistId ? { playlistId: parsed.data.playlistId } : {}),
+      ...(parsed.data.playlistTitle ? { playlistTitle: parsed.data.playlistTitle } : {}),
+      ...(validPlaylistTracks.length > 0 ? { playlistTracks: validPlaylistTracks } : {}),
+      tracks: validTracks,
+    };
     if (room) {
       room.tvRelatedFeed = payload;
       room.hub.broadcastFeedUpdate({
         kind: 'related',
         videoId: payload.videoId,
+        playlistId: payload.playlistId,
+        playlistTitle: payload.playlistTitle,
+        playlistTracks: payload.playlistTracks,
         tracks: validTracks,
       });
     } else {
       tvRelatedFeed = payload;
     }
-    res.json({ ok: true, count: validTracks.length });
+    res.json({
+      ok: true,
+      count: validTracks.length,
+      playlistCount: validPlaylistTracks.length,
+    });
   });
 
   app.post('/api/pair/exchange', (req: Request, res: Response) => {
@@ -447,8 +473,18 @@ export function createHttpApp(options: {
       res.json({ results: [] });
       return;
     }
-    if (activeRelated && activeRelated.videoId === videoId && activeRelated.tracks.length > 0) {
-      res.json({ results: activeRelated.tracks, source: 'tv-youtube' });
+    if (
+      activeRelated &&
+      activeRelated.videoId === videoId &&
+      (activeRelated.tracks.length > 0 || (activeRelated.playlistTracks?.length ?? 0) > 0)
+    ) {
+      res.json({
+        results: activeRelated.tracks,
+        playlistId: activeRelated.playlistId,
+        playlistTitle: activeRelated.playlistTitle,
+        playlistTracks: activeRelated.playlistTracks ?? [],
+        source: 'tv-youtube',
+      });
       return;
     }
     try {

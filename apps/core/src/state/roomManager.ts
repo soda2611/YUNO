@@ -17,7 +17,13 @@ export interface RoomContext {
   library: LibraryStore;
   hub: WsHub;
   tvHomeFeed: VideoTrack[];
-  tvRelatedFeed: { videoId: string; tracks: VideoTrack[] } | null;
+  tvRelatedFeed: {
+    videoId: string;
+    playlistId?: string;
+    playlistTitle?: string;
+    playlistTracks?: VideoTrack[];
+    tracks: VideoTrack[];
+  } | null;
   lastActivityMs: number;
 }
 

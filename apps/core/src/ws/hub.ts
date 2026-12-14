@@ -78,6 +78,9 @@ export class WsHub {
   public broadcastFeedUpdate(payload: {
     kind: 'home' | 'related';
     videoId?: string;
+    playlistId?: string;
+    playlistTitle?: string;
+    playlistTracks?: unknown[];
     tracks: unknown[];
   }): void {
     const json = JSON.stringify({

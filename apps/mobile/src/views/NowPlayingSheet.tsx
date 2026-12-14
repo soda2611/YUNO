@@ -6,6 +6,7 @@ import {
   Eye,
   Gauge,
   Heart,
+  ListMusic,
   Loader2,
   Maximize,
   Minimize,
@@ -49,8 +50,19 @@ interface NowPlayingSheetProps {
   onSetRepeat: (mode: 'off' | 'one') => void;
   onSetAutoplay: (enabled: boolean) => void;
   onSetAspectMode: (mode: 'contain' | 'cover') => void;
-  onFetchRelated: (videoId: string) => Promise<VideoTrack[]>;
-  liveRelatedFeed?: { videoId: string; tracks: VideoTrack[] } | null;
+  onFetchRelated: (videoId: string) => Promise<{
+    tracks: VideoTrack[];
+    playlistId?: string;
+    playlistTitle?: string;
+    playlistTracks: VideoTrack[];
+  }>;
+  liveRelatedFeed?: {
+    videoId: string;
+    playlistId?: string;
+    playlistTitle?: string;
+    playlistTracks: VideoTrack[];
+    tracks: VideoTrack[];
+  } | null;
   onPlayTrack: (track: VideoTrack) => void;
   onSeekLive: () => void;
   onStop: () => void;
@@ -92,6 +104,8 @@ export function NowPlayingSheet({
   const [dragY, setDragY] = useState(0);
   const touchStartYRef = useRef<number | null>(null);
   const [related, setRelated] = useState<VideoTrack[]>([]);
+  const [playlistTitle, setPlaylistTitle] = useState<string | undefined>(undefined);
+  const [playlistTracks, setPlaylistTracks] = useState<VideoTrack[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(false);
 
   const liveItem = session.playback.currentItem;
@@ -101,13 +115,19 @@ export function NowPlayingSheet({
   useEffect(() => {
     if (!liveVideoId || liveSource === 'local') {
       setRelated([]);
+      setPlaylistTitle(undefined);
+      setPlaylistTracks([]);
       return;
     }
     let cancelled = false;
     setRelatedLoading(true);
     onFetchRelated(liveVideoId)
-      .then((items) => {
-        if (!cancelled) setRelated(items);
+      .then((res) => {
+        if (!cancelled) {
+          setRelated(res.tracks);
+          setPlaylistTitle(res.playlistTitle);
+          setPlaylistTracks(res.playlistTracks);
+        }
       })
       .finally(() => {
         if (!cancelled) setRelatedLoading(false);
@@ -121,8 +141,10 @@ export function NowPlayingSheet({
     if (!liveVideoId || !liveRelatedFeed || liveRelatedFeed.videoId !== liveVideoId) {
       return;
     }
-    if (liveRelatedFeed.tracks.length > 0) {
+    if (liveRelatedFeed.tracks.length > 0 || liveRelatedFeed.playlistTracks.length > 0) {
       setRelated(liveRelatedFeed.tracks);
+      setPlaylistTitle(liveRelatedFeed.playlistTitle);
+      setPlaylistTracks(liveRelatedFeed.playlistTracks);
       setRelatedLoading(false);
     }
   }, [liveVideoId, liveRelatedFeed]);
@@ -652,9 +674,61 @@ export function NowPlayingSheet({
         </div>
         </div>
 
-        {/* Live YouTube Suggestions (Up Next) */}
+        {/* Live YouTube Mix / Playlist & Suggestions (Up Next) */}
         {track.source !== 'local' && (
-          <div className="mt-1 flex flex-col gap-2.5 lg:mt-0">
+          <div className="mt-1 flex flex-col gap-4 lg:mt-0">
+            {playlistTracks.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#FF2A4B]">
+                    <ListMusic className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">
+                      {playlistTitle || 'YouTube Mix / Playlist'}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[11px] text-zinc-500">
+                    {playlistTracks.length}
+                  </span>
+                </div>
+
+                <div className="flex max-h-64 flex-col gap-1.5 overflow-y-auto rounded-2xl border border-white/10 bg-[#111115] p-2">
+                  {playlistTracks.map((pt, idx) => {
+                    const isCurrent = pt.videoId === liveVideoId;
+                    return (
+                      <button
+                        key={`pl-${pt.videoId}`}
+                        type="button"
+                        onClick={() => onPlayTrack(pt)}
+                        className={`yuno-press flex items-center gap-2.5 rounded-xl p-1.5 text-left ${
+                          isCurrent
+                            ? 'bg-[#FF0033]/15 ring-1 ring-[#FF0033]/40'
+                            : 'hover:bg-white/5'
+                        }`}
+                      >
+                        <span className="w-4 shrink-0 text-center font-mono text-[10px] text-zinc-500">
+                          {isCurrent ? '▶' : idx + 1}
+                        </span>
+                        <TrackThumbnail
+                          track={pt}
+                          isActive={isCurrent}
+                          className="h-11 w-20 shrink-0 rounded-lg"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="line-clamp-1 text-xs font-medium text-white">
+                            {pt.title}
+                          </div>
+                          <div className="truncate text-[11px] text-zinc-400">
+                            {pt.channelTitle}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
                 Up Next &amp; Suggested
@@ -703,12 +777,20 @@ export function NowPlayingSheet({
                       track={sug}
                       className="h-14 w-24 shrink-0 rounded-xl"
                     />
-                    <div className="min-w-0 flex-1">
-                      {idx === 0 && (
-                        <span className="mb-1 inline-block rounded bg-[#FF0033]/20 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#FF2A4B]">
-                          {playback.autoplayEnabled !== false ? 'Autoplay Next' : 'Top Suggestion'}
-                        </span>
-                      )}
+                      <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1">
+                        {idx === 0 && (
+                          <span className="mb-0.5 inline-block rounded bg-[#FF0033]/20 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#FF2A4B]">
+                            {playback.autoplayEnabled !== false ? 'Autoplay Next' : 'Top Suggestion'}
+                          </span>
+                        )}
+                        {sug.playlistId && (
+                          <span className="mb-0.5 inline-flex items-center gap-0.5 rounded bg-white/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-zinc-200">
+                            <ListMusic className="h-2.5 w-2.5 text-[#FF2A4B]" />
+                            Mix
+                          </span>
+                        )}
+                      </div>
                       <div className="line-clamp-2 text-sm font-medium leading-snug text-white">
                         {sug.title}
                       </div>
@@ -720,6 +802,7 @@ export function NowPlayingSheet({
                 ))}
               </div>
             )}
+            </div>
           </div>
         )}
       </div>

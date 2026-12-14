@@ -25,6 +25,7 @@ export type ScreenDirective =
       payload: {
         queueItemId: string;
         videoId: string;
+        playlistId?: string;
         source?: 'youtube' | 'local';
         mediaUrl?: string;
         startSec: number;
@@ -190,6 +191,7 @@ export class PlaybackEngine {
         payload: {
           queueItemId: current.queueItemId,
           videoId: current.track.videoId,
+          ...(current.track.playlistId ? { playlistId: current.track.playlistId } : {}),
           source: current.track.source ?? 'youtube',
           mediaUrl: current.track.mediaUrl,
           startSec: this.state.playback.positionSec,
@@ -1108,6 +1110,7 @@ export class PlaybackEngine {
       payload: {
         queueItemId: item.queueItemId,
         videoId: item.track.videoId,
+        ...(item.track.playlistId ? { playlistId: item.track.playlistId } : {}),
         source: item.track.source ?? 'youtube',
         mediaUrl: item.track.mediaUrl,
         startSec,

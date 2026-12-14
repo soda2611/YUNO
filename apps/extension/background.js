@@ -242,14 +242,22 @@ async function handleCoreDirective(msg) {
         await ensureTvTab(LOCAL_MEDIA_SCREEN_URL);
         await sendToTvTab({ type: 'yuno.directive', msg });
       } else {
+        const listPart = msg.payload.playlistId
+          ? `&list=${encodeURIComponent(msg.payload.playlistId)}`
+          : '';
         const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(
           msg.payload.videoId,
-        )}`;
+        )}${listPart}`;
         let alreadyOnVideo = false;
         if (tvTabId !== null) {
           try {
             const tab = await chrome.tabs.get(tvTabId);
-            if (tab.url && tab.url.includes(`v=${msg.payload.videoId}`)) {
+            if (
+              tab.url &&
+              tab.url.includes(`v=${msg.payload.videoId}`) &&
+              (!msg.payload.playlistId ||
+                tab.url.includes(`list=${msg.payload.playlistId}`))
+            ) {
               alreadyOnVideo = true;
             }
           } catch {
@@ -531,6 +539,15 @@ async function postScreenJson(pathWithQuery, bodyObj) {
         `/api/screen/related-feed?roomId=${encodeURIComponent(room)}`,
         {
           videoId: message.videoId,
+          ...(typeof message.playlistId === 'string' && message.playlistId
+            ? { playlistId: message.playlistId }
+            : {}),
+          ...(typeof message.playlistTitle === 'string' && message.playlistTitle
+            ? { playlistTitle: message.playlistTitle }
+            : {}),
+          ...(Array.isArray(message.playlistTracks) && message.playlistTracks.length > 0
+            ? { playlistTracks: message.playlistTracks.slice(0, 60) }
+            : {}),
           tracks: message.tracks.slice(0, 30),
         },
       );

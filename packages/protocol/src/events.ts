@@ -46,6 +46,7 @@ export const CoreToScreenMessageSchema = z.discriminatedUnion('type', [
     payload: z.object({
       queueItemId: z.string(),
       videoId: z.string(),
+      playlistId: z.string().optional(),
       source: z.enum(['youtube', 'local']).optional(),
       mediaUrl: z.string().optional(),
       startSec: z.number().nonnegative(),

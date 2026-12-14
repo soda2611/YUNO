@@ -249,6 +249,10 @@ export function App() {
             localMedia={yuno.localMedia}
             isFavorite={yuno.isFavorite}
             onPlayNow={(track) => yuno.sendCommand('cmd.play_now', { track })}
+            onAddToQueue={(track) => {
+              yuno.sendCommand('cmd.queue_add', { track, position: 'end' });
+              yuno.showToast({ level: 'info', message: 'Added to queue' });
+            }}
             onToggleFavorite={(track) => void yuno.toggleFavorite(track)}
             onOpenChannel={(ch) => setActiveChannel(ch)}
             onSearch={yuno.searchVideos}

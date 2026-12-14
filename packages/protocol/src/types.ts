@@ -20,6 +20,7 @@ export type MediaSource = z.infer<typeof MediaSourceSchema>;
 
 export const VideoTrackSchema = z.object({
   videoId: z.string().min(6).max(64),
+  playlistId: z.string().min(2).max(128).optional(),
   source: MediaSourceSchema.optional(),
   mediaUrl: z.string().optional(),
   title: z.string().min(1),
