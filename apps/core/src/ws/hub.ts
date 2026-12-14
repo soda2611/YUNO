@@ -39,6 +39,8 @@ export class WsHub {
   private loadTimeoutTimer: NodeJS.Timeout | null = null;
   private autoSkipTimer: NodeJS.Timeout | null = null;
   private autoRecoverTimer: NodeJS.Timeout | null = null;
+  private sleepTimer: NodeJS.Timeout | null = null;
+  private sleepFadeTimer: NodeJS.Timeout | null = null;
   private screenGraceTimer: NodeJS.Timeout | null = null;
   private heartbeatTimer: NodeJS.Timeout | null = null;
   private persistTimer: NodeJS.Timeout | null = null;
@@ -174,6 +176,7 @@ export class WsHub {
   public async close(): Promise<void> {
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
     this.clearPlaybackTimers();
+    this.clearSleepTimers();
     if (this.screenGraceTimer) clearTimeout(this.screenGraceTimer);
     await this.persistNow();
 
@@ -444,6 +447,67 @@ export class WsHub {
         this.autoRecoverTimer = null;
         this.applyEffects(this.options.engine.onAutoRecoverTimer());
       }, effects.scheduleAutoRecoverMs);
+    }
+
+    if (effects.scheduleSleepTimerMs !== undefined) {
+      this.clearSleepTimers();
+      const totalMs = effects.scheduleSleepTimerMs;
+      if (totalMs && totalMs > 0) {
+        if (totalMs > 12_000) {
+          this.sleepFadeTimer = setTimeout(() => {
+            this.sleepFadeTimer = null;
+            this.runSleepVolumeFade();
+          }, totalMs - 10_000);
+        }
+        this.sleepTimer = setTimeout(() => {
+          this.sleepTimer = null;
+          this.applyEffects(this.options.engine.onSleepTimerExpired());
+        }, totalMs);
+      }
+    }
+  }
+
+  private runSleepVolumeFade(): void {
+    const state = this.options.engine.getState();
+    if (!this.screenSocket || this.screenSocket.readyState !== WebSocket.OPEN) return;
+    if (state.playback.muted || state.playback.volume <= 0) return;
+
+    const startVol = state.playback.volume;
+    const steps = [0.75, 0.5, 0.25, 0.1];
+    steps.forEach((factor, idx) => {
+      setTimeout(() => {
+        const cur = this.options.engine.getState();
+        if (
+          cur.playback.sleepTimerMode !== 'duration' ||
+          !this.screenSocket ||
+          this.screenSocket.readyState !== WebSocket.OPEN
+        ) {
+          return;
+        }
+        const msg: CoreToScreenMessage = {
+          v: 1,
+          type: 'screen.set_volume',
+          messageId: randomUUID(),
+          sessionId: cur.sessionId,
+          timestampMs: Date.now(),
+          payload: {
+            volume: Math.max(0, Math.round(startVol * factor)),
+            muted: false,
+          },
+        };
+        this.screenSocket.send(JSON.stringify(msg));
+      }, idx * 2500);
+    });
+  }
+
+  private clearSleepTimers(): void {
+    if (this.sleepFadeTimer) {
+      clearTimeout(this.sleepFadeTimer);
+      this.sleepFadeTimer = null;
+    }
+    if (this.sleepTimer) {
+      clearTimeout(this.sleepTimer);
+      this.sleepTimer = null;
     }
   }
 

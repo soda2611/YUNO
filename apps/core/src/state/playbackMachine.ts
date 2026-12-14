@@ -47,7 +47,8 @@ export type ScreenDirective =
   | { type: 'screen.set_captions'; payload: { enabled: boolean } }
   | { type: 'screen.set_aspect_mode'; payload: { mode: 'contain' | 'cover' } }
   | { type: 'screen.seek_live'; payload: Record<string, never> }
-  | { type: 'screen.set_autoplay'; payload: { enabled: boolean } };
+  | { type: 'screen.set_autoplay'; payload: { enabled: boolean } }
+  | { type: 'screen.set_sponsor_block'; payload: { enabled: boolean } };
 
 export interface TransitionEffects {
   directives: ScreenDirective[];
@@ -58,6 +59,7 @@ export interface TransitionEffects {
   scheduleAutoSkipMs?: number | null;
   scheduleAutoRecoverMs?: number | null;
   scheduleLoadTimeoutMs?: number | null;
+  scheduleSleepTimerMs?: number | null;
   cancelPendingTimers?: boolean;
 }
 
@@ -141,6 +143,9 @@ export class PlaybackEngine {
         repeatMode: seed?.repeatMode ?? 'off',
         autoplayEnabled: seed?.autoplayEnabled ?? true,
         aspectMode: seed?.aspectMode ?? 'contain',
+        sleepTimerMode: 'off',
+        sleepTimerEndsAtMs: null,
+        sponsorBlockEnabled: seed?.sponsorBlockEnabled ?? true,
         lastError: null,
       },
       queue: seed?.queue ?? [],
@@ -205,6 +210,9 @@ export class PlaybackEngine {
     }
     if (seed.aspectMode !== undefined) {
       this.state.playback.aspectMode = seed.aspectMode;
+    }
+    if (seed.sponsorBlockEnabled !== undefined) {
+      this.state.playback.sponsorBlockEnabled = seed.sponsorBlockEnabled;
     }
     this.state.queue = [...seed.queue];
 
@@ -271,6 +279,13 @@ export class PlaybackEngine {
       this.state.playback.status = 'IDLE';
       this.state.tvDisplayMode = 'IDLE';
       effects.directives.push({ type: 'screen.stop', payload: {} });
+    }
+
+    if (!this.state.playback.sponsorBlockEnabled) {
+      effects.directives.push({
+        type: 'screen.set_sponsor_block',
+        payload: { enabled: false },
+      });
     }
 
     this.bumpVersion();
@@ -820,6 +835,74 @@ export class PlaybackEngine {
         effects.broadcastState = true;
         return { ok: true, effects };
       }
+
+      case 'cmd.set_sleep_timer': {
+        const { mode, minutes } = command.payload;
+        if (mode === 'off') {
+          this.state.playback.sleepTimerMode = 'off';
+          this.state.playback.sleepTimerEndsAtMs = null;
+          effects.scheduleSleepTimerMs = null;
+        } else if (mode === 'end_of_video') {
+          this.state.playback.sleepTimerMode = 'end_of_video';
+          this.state.playback.sleepTimerEndsAtMs = null;
+          effects.scheduleSleepTimerMs = null;
+        } else {
+          const mins = Math.max(1, Math.min(240, Math.round(minutes ?? 30)));
+          const durationMs = mins * 60_000;
+          this.state.playback.sleepTimerMode = 'duration';
+          this.state.playback.sleepTimerEndsAtMs = nowMs + durationMs;
+          effects.scheduleSleepTimerMs = durationMs;
+        }
+
+        if (this.state.screenConnected && this.state.playback.currentItem) {
+          this.state.tvDisplayMode = 'OVERLAY';
+          effects.directives.push({
+            type: 'screen.overlay',
+            payload: {
+              visible: true,
+              reason: 'command',
+              message:
+                mode === 'off'
+                  ? 'Sleep timer off'
+                  : mode === 'end_of_video'
+                    ? 'Stopping after this video'
+                    : `Sleep timer: ${Math.max(1, Math.min(240, Math.round(minutes ?? 30)))} min`,
+              autoHideMs: 2500,
+            },
+          });
+        }
+        this.bumpVersion();
+        effects.broadcastState = true;
+        return { ok: true, effects };
+      }
+
+      case 'cmd.set_sponsor_block': {
+        this.state.playback.sponsorBlockEnabled = command.payload.enabled;
+        if (this.state.screenConnected) {
+          effects.directives.push({
+            type: 'screen.set_sponsor_block',
+            payload: { enabled: command.payload.enabled },
+          });
+          if (this.state.playback.currentItem) {
+            this.state.tvDisplayMode = 'OVERLAY';
+            effects.directives.push({
+              type: 'screen.overlay',
+              payload: {
+                visible: true,
+                reason: 'command',
+                message: command.payload.enabled
+                  ? 'Skip Sponsors On'
+                  : 'Skip Sponsors Off',
+                autoHideMs: 2500,
+              },
+            });
+          }
+        }
+        this.bumpVersion();
+        effects.broadcastState = true;
+        effects.persist = true;
+        return { ok: true, effects };
+      }
     }
   }
 
@@ -944,6 +1027,16 @@ export class PlaybackEngine {
           return effects;
         }
         effects.cancelPendingTimers = true;
+        if (this.state.playback.sleepTimerMode === 'end_of_video') {
+          this.state.playback.sleepTimerMode = 'off';
+          this.state.playback.sleepTimerEndsAtMs = null;
+          this.stopToIdle(effects);
+          effects.toasts.push({
+            level: 'info',
+            message: 'Sleep timer stopped playback.',
+          });
+          return effects;
+        }
         if (this.state.playback.repeatMode === 'one') {
           this.state.playback.status = 'PLAYING';
           this.state.playback.positionSec = 0;
@@ -1146,6 +1239,30 @@ export class PlaybackEngine {
     return effects;
   }
 
+  public onSleepTimerExpired(): TransitionEffects {
+    const effects = emptyEffects();
+    if (this.state.playback.sleepTimerMode !== 'duration') {
+      return effects;
+    }
+    this.state.playback.sleepTimerMode = 'off';
+    this.state.playback.sleepTimerEndsAtMs = null;
+    if (this.state.screenConnected && this.state.playback.currentItem) {
+      effects.directives.push({
+        type: 'screen.set_volume',
+        payload: {
+          volume: this.state.playback.volume,
+          muted: this.state.playback.muted,
+        },
+      });
+    }
+    this.stopToIdle(effects);
+    effects.toasts.push({
+      level: 'info',
+      message: 'Sleep timer ended playback.',
+    });
+    return effects;
+  }
+
   public getPersistenceSnapshot(): PersistedSessionSeed {
     const nowMs = this.nowFn();
     const isPlaying =
@@ -1166,6 +1283,7 @@ export class PlaybackEngine {
       repeatMode: this.state.playback.repeatMode,
       autoplayEnabled: this.state.playback.autoplayEnabled,
       aspectMode: this.state.playback.aspectMode,
+      sponsorBlockEnabled: this.state.playback.sponsorBlockEnabled,
       queue: [...this.state.queue],
       savedAtMs: nowMs,
     };

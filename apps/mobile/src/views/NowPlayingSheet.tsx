@@ -10,11 +10,13 @@ import {
   Loader2,
   Maximize,
   Minimize,
+  Moon,
   Pause,
   Play,
   Repeat1,
   RotateCcw,
   RotateCw,
+  ShieldCheck,
   SkipBack,
   SkipForward,
   Square,
@@ -29,6 +31,7 @@ import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { formatDuration } from '../utils/format';
 
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+const SLEEP_MINUTES_OPTIONS = [15, 30, 45, 60];
 
 interface NowPlayingSheetProps {
   open: boolean;
@@ -56,6 +59,8 @@ interface NowPlayingSheetProps {
   onSetRepeat: (mode: 'off' | 'one') => void;
   onSetAutoplay: (enabled: boolean) => void;
   onSetAspectMode: (mode: 'contain' | 'cover') => void;
+  onSetSleepTimer: (mode: 'off' | 'duration' | 'end_of_video', minutes?: number) => void;
+  onSetSponsorBlock: (enabled: boolean) => void;
   onFetchRelated: (videoId: string) => Promise<{
     tracks: VideoTrack[];
     playlistId?: string;
@@ -99,6 +104,8 @@ export function NowPlayingSheet({
   onSetRepeat,
   onSetAutoplay,
   onSetAspectMode,
+  onSetSleepTimer,
+  onSetSponsorBlock,
   onFetchRelated,
   liveRelatedFeed,
   onPlayTrack,
@@ -111,6 +118,8 @@ export function NowPlayingSheet({
   const [scrubbingVal, setScrubbingVal] = useState<number | null>(null);
   const [volumeDrag, setVolumeDrag] = useState<number | null>(null);
   const [speedOpen, setSpeedOpen] = useState(false);
+  const [sleepOpen, setSleepOpen] = useState(false);
+  const [sleepTickMs, setSleepTickMs] = useState(() => Date.now());
   const [dragY, setDragY] = useState(0);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const touchStartYRef = useRef<number | null>(null);
@@ -166,6 +175,16 @@ export function NowPlayingSheet({
   const isActive = open && Boolean(liveItem);
   const { mounted, visible } = useAnimatedPresence(isActive, 320);
   const speedPresence = useAnimatedPresence(speedOpen && !liveItem?.track.isLive, 220);
+  const sleepPresence = useAnimatedPresence(sleepOpen, 220);
+
+  const sleepMode = session.playback.sleepTimerMode ?? 'off';
+  const sleepEndsAtMs = session.playback.sleepTimerEndsAtMs ?? null;
+  useEffect(() => {
+    if (!open || sleepMode !== 'duration' || !sleepEndsAtMs) return;
+    setSleepTickMs(Date.now());
+    const id = window.setInterval(() => setSleepTickMs(Date.now()), 15_000);
+    return () => window.clearInterval(id);
+  }, [open, sleepMode, sleepEndsAtMs]);
 
   const currentItem = liveItem ?? lastItemRef.current;
   if (!mounted || !currentItem) return null;
@@ -705,6 +724,104 @@ export function NowPlayingSheet({
             <Square className="h-3 w-3 fill-current" />
             <span>Stop</span>
           </button>
+        </div>
+
+        {/* Sleep Timer & SponsorBlock Quick Controls */}
+        <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setSleepOpen((v) => !v)}
+              className={`yuno-press flex items-center justify-center gap-1.5 rounded-2xl border py-2.5 text-xs font-medium transition ${
+                sleepMode !== 'off' || sleepOpen
+                  ? 'border-[#FF0033]/45 bg-[#1A1216] text-white'
+                  : 'border-white/5 bg-[#141418] text-zinc-300 hover:text-white'
+              }`}
+            >
+              <Moon className="h-3.5 w-3.5 text-[#FF0033]" />
+              <span>
+                {sleepMode === 'end_of_video'
+                  ? 'Sleep: End'
+                  : sleepMode === 'duration' && sleepEndsAtMs
+                    ? `Sleep: ${Math.max(1, Math.ceil((sleepEndsAtMs - sleepTickMs) / 60_000))}m`
+                    : 'Sleep Timer'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                onSetSponsorBlock(!(playback.sponsorBlockEnabled !== false))
+              }
+              className={`yuno-press flex items-center justify-center gap-1.5 rounded-2xl border py-2.5 text-xs font-medium transition ${
+                playback.sponsorBlockEnabled !== false
+                  ? 'border-[#FF0033]/45 bg-[#1A1216] text-white'
+                  : 'border-white/5 bg-[#141418] text-zinc-400 hover:text-white'
+              }`}
+            >
+              <ShieldCheck
+                className={`h-3.5 w-3.5 ${
+                  playback.sponsorBlockEnabled !== false
+                    ? 'text-[#FF0033]'
+                    : 'text-zinc-500'
+                }`}
+              />
+              <span>
+                {playback.sponsorBlockEnabled !== false
+                  ? 'Skip Sponsors'
+                  : 'Sponsors: Off'}
+              </span>
+            </button>
+          </div>
+
+          {sleepPresence.mounted && (
+            <div
+              data-open={sleepPresence.visible}
+              className="yuno-pop flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/10 bg-[#141418] p-1.5"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  onSetSleepTimer('off');
+                  setSleepOpen(false);
+                }}
+                className={`rounded-xl px-2.5 py-1.5 text-xs font-medium transition ${
+                  sleepMode === 'off'
+                    ? 'bg-[#FF0033] text-white'
+                    : 'text-zinc-300 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                Off
+              </button>
+              {SLEEP_MINUTES_OPTIONS.map((mins) => (
+                <button
+                  key={mins}
+                  type="button"
+                  onClick={() => {
+                    onSetSleepTimer('duration', mins);
+                    setSleepOpen(false);
+                  }}
+                  className="flex-1 rounded-xl py-1.5 font-mono text-xs font-medium text-zinc-300 transition hover:bg-white/5 hover:text-white"
+                >
+                  {mins}m
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  onSetSleepTimer('end_of_video');
+                  setSleepOpen(false);
+                }}
+                className={`rounded-xl px-2.5 py-1.5 text-xs font-medium transition ${
+                  sleepMode === 'end_of_video'
+                    ? 'bg-[#FF0033] text-white'
+                    : 'text-zinc-300 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                End of video
+              </button>
+            </div>
+          )}
         </div>
         </div>
 

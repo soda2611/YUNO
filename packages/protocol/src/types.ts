@@ -62,6 +62,9 @@ export const PlaybackStateSchema = z.object({
   repeatMode: z.enum(['off', 'one']).default('off'),
   autoplayEnabled: z.boolean().default(true),
   aspectMode: z.enum(['contain', 'cover']).default('contain'),
+  sleepTimerMode: z.enum(['off', 'duration', 'end_of_video']).default('off'),
+  sleepTimerEndsAtMs: z.number().int().nonnegative().nullable().default(null),
+  sponsorBlockEnabled: z.boolean().default(true),
   lastError: PlaybackErrorSchema.nullable(),
 });
 export type PlaybackState = z.infer<typeof PlaybackStateSchema>;
@@ -146,6 +149,7 @@ export const PersistedSessionSeedSchema = z.object({
   repeatMode: z.enum(['off', 'one']).optional(),
   autoplayEnabled: z.boolean().optional(),
   aspectMode: z.enum(['contain', 'cover']).optional(),
+  sponsorBlockEnabled: z.boolean().optional(),
   queue: z.array(QueueItemSchema),
   savedAtMs: z.number().int().nonnegative(),
 });

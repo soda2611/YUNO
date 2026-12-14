@@ -123,6 +123,19 @@ export const MobileCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('cmd.seek_live'),
     payload: z.object({}),
   }),
+  CommandEnvelopeBase.extend({
+    type: z.literal('cmd.set_sleep_timer'),
+    payload: z.object({
+      mode: z.enum(['off', 'duration', 'end_of_video']),
+      minutes: z.number().min(1).max(240).optional(),
+    }),
+  }),
+  CommandEnvelopeBase.extend({
+    type: z.literal('cmd.set_sponsor_block'),
+    payload: z.object({
+      enabled: z.boolean(),
+    }),
+  }),
 ]);
 
 export type MobileCommand = z.infer<typeof MobileCommandSchema>;

@@ -16,6 +16,11 @@
   let desiredPlaybackRate = 1;
   let desiredCaptions = false;
   let desiredAutoplay = true;
+  let sponsorBlockEnabled = true;
+  const sponsorSegmentsCache = new Map();
+  const sponsorFetchInFlight = new Set();
+  let skippedSponsorVideoId = null;
+  const skippedSponsorUuids = new Set();
   let hudRefs = null;
   let idleRefs = null;
   let autonavFallbackTimer = null;
@@ -1493,6 +1498,85 @@
     }
   }
 
+  const SPONSOR_CATEGORY_LABELS = {
+    sponsor: 'Skipped Sponsor',
+    selfpromo: 'Skipped Self-Promo',
+    intro: 'Skipped Intro',
+    outro: 'Skipped Outro',
+    interaction: 'Skipped Reminder',
+  };
+
+  function ensureSponsorSegments(videoId) {
+    if (!sponsorBlockEnabled || !videoId || videoId === '__ad__') return;
+    if (sponsorSegmentsCache.has(videoId) || sponsorFetchInFlight.has(videoId)) return;
+    sponsorFetchInFlight.add(videoId);
+    const categories = encodeURIComponent(
+      JSON.stringify(['sponsor', 'selfpromo', 'intro', 'outro', 'interaction']),
+    );
+    fetch(
+      `https://sponsor.ajay.app/api/skipSegments?videoID=${encodeURIComponent(videoId)}&categories=${categories}`,
+    )
+      .then((res) => (res.ok ? res.json() : []))
+      .then((items) => {
+        const clean = Array.isArray(items)
+          ? items
+              .filter(
+                (it) =>
+                  it &&
+                  typeof it.UUID === 'string' &&
+                  Array.isArray(it.segment) &&
+                  it.segment.length >= 2 &&
+                  Number.isFinite(it.segment[0]) &&
+                  Number.isFinite(it.segment[1]) &&
+                  it.segment[1] > it.segment[0],
+              )
+              .map((it) => ({
+                uuid: it.UUID,
+                start: Number(it.segment[0]),
+                end: Number(it.segment[1]),
+                category: String(it.category || 'sponsor'),
+              }))
+          : [];
+        sponsorSegmentsCache.set(videoId, clean);
+      })
+      .catch(() => {
+        sponsorSegmentsCache.set(videoId, []);
+      })
+      .finally(() => {
+        sponsorFetchInFlight.delete(videoId);
+      });
+  }
+
+  function checkAndSkipSponsorSegment(video) {
+    if (!sponsorBlockEnabled || !video || video.paused || video.ended || isAdActive()) {
+      return;
+    }
+    const vid = getVideoIdFromUrl() || currentVideoId;
+    if (!vid) return;
+    if (skippedSponsorVideoId !== vid) {
+      skippedSponsorVideoId = vid;
+      skippedSponsorUuids.clear();
+    }
+    ensureSponsorSegments(vid);
+    const segments = sponsorSegmentsCache.get(vid);
+    if (!segments || segments.length === 0) return;
+
+    const nowSec = video.currentTime || 0;
+    for (const seg of segments) {
+      if (skippedSponsorUuids.has(seg.uuid)) continue;
+      if (nowSec >= seg.start && nowSec < seg.end - 0.35) {
+        skippedSponsorUuids.add(seg.uuid);
+        video.currentTime = seg.end;
+        showOverlay(
+          2400,
+          'command',
+          SPONSOR_CATEGORY_LABELS[seg.category] || 'Skipped Segment',
+        );
+        break;
+      }
+    }
+  }
+
   function applyCaptionsState(enabled) {
     const btn = document.querySelector('#movie_player .ytp-subtitles-button');
     if (!btn) return;
@@ -1601,6 +1685,11 @@
         positionSec: Math.max(0, video.currentTime || 0),
         durationSec: getReportedDuration(video),
       });
+    });
+
+    video.addEventListener('timeupdate', () => {
+      if (!active || !isWatchPage()) return;
+      checkAndSkipSponsorSegment(video);
     });
 
     video.addEventListener('ended', () => {
@@ -1850,6 +1939,9 @@
           desiredPlaybackRate = latestSession.playback.playbackRate ?? 1;
           desiredCaptions = Boolean(latestSession.playback.captionsEnabled);
           desiredAutoplay = latestSession.playback.autoplayEnabled !== false;
+          if (typeof latestSession.playback.sponsorBlockEnabled === 'boolean') {
+            sponsorBlockEnabled = latestSession.playback.sponsorBlockEnabled;
+          }
           document.documentElement.classList.toggle(
             'yuno-aspect-cover',
             latestSession.playback.aspectMode === 'cover',
@@ -1905,6 +1997,17 @@
         desiredAutoplay = Boolean(msg.payload.enabled);
         syncYouTubeAutoplayPreference();
         showOverlay(2500, 'command', desiredAutoplay ? 'Autoplay On' : 'Autoplay Off');
+        break;
+      case 'screen.set_sponsor_block':
+        sponsorBlockEnabled = Boolean(msg.payload.enabled);
+        if (sponsorBlockEnabled && isWatchPage()) {
+          ensureSponsorSegments(getVideoIdFromUrl() || currentVideoId);
+        }
+        showOverlay(
+          2500,
+          'command',
+          sponsorBlockEnabled ? 'Skip Sponsors On' : 'Skip Sponsors Off',
+        );
         break;
       case 'screen.set_aspect_mode':
         document.documentElement.classList.toggle(

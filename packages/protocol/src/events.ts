@@ -126,6 +126,12 @@ export const CoreToScreenMessageSchema = z.discriminatedUnion('type', [
     }),
   }),
   EventEnvelopeBase.extend({
+    type: z.literal('screen.set_sponsor_block'),
+    payload: z.object({
+      enabled: z.boolean(),
+    }),
+  }),
+  EventEnvelopeBase.extend({
     type: z.literal('library.updated'),
     payload: z.object({
       library: LibrarySnapshotSchema,

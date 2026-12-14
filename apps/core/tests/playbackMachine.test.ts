@@ -322,4 +322,64 @@ describe('PlaybackEngine state machine', () => {
       true,
     );
   });
+
+  it('supports sleep timer (duration & end_of_video) and SponsorBlock toggle', () => {
+    const { engine } = createEngine();
+    engine.onScreenConnected();
+
+    const t1 = makeTrack('sleepvid001', 120);
+    engine.handleMobileCommand(makeCmd('cmd.play_now', { track: t1 }, 'c1'), 'p1');
+    engine.onScreenPlayerState({
+      ytState: 1,
+      videoId: t1.videoId,
+      positionSec: 10,
+      durationSec: 120,
+    });
+
+    const timerRes = engine.handleMobileCommand(
+      makeCmd('cmd.set_sleep_timer', { mode: 'duration', minutes: 15 }, 'c2'),
+      'p1',
+    );
+    expect(timerRes.ok).toBe(true);
+    expect(timerRes.effects.scheduleSleepTimerMs).toBe(15 * 60_000);
+    expect(engine.getState().playback.sleepTimerMode).toBe('duration');
+    expect(engine.getState().playback.sleepTimerEndsAtMs).not.toBeNull();
+
+    const expiredEffects = engine.onSleepTimerExpired();
+    expect(engine.getState().playback.status).toBe('IDLE');
+    expect(engine.getState().playback.sleepTimerMode).toBe('off');
+    expect(expiredEffects.directives.some((d) => d.type === 'screen.stop')).toBe(true);
+
+    // End of video mode stops even when queue has items
+    const t2 = makeTrack('sleepvid002', 120);
+    engine.handleMobileCommand(makeCmd('cmd.play_now', { track: t1 }, 'c3'), 'p1');
+    engine.handleMobileCommand(
+      makeCmd('cmd.queue_add', { track: t2, position: 'end' }, 'c4'),
+      'p1',
+    );
+    engine.handleMobileCommand(
+      makeCmd('cmd.set_sleep_timer', { mode: 'end_of_video' }, 'c5'),
+      'p1',
+    );
+    engine.onScreenPlayerState({
+      ytState: 0,
+      videoId: t1.videoId,
+      positionSec: 120,
+      durationSec: 120,
+    });
+    expect(engine.getState().playback.status).toBe('IDLE');
+    expect(engine.getState().playback.sleepTimerMode).toBe('off');
+
+    const sbRes = engine.handleMobileCommand(
+      makeCmd('cmd.set_sponsor_block', { enabled: false }, 'c6'),
+      'p1',
+    );
+    expect(sbRes.ok).toBe(true);
+    expect(engine.getState().playback.sponsorBlockEnabled).toBe(false);
+    expect(
+      sbRes.effects.directives.some(
+        (d) => d.type === 'screen.set_sponsor_block' && d.payload.enabled === false,
+      ),
+    ).toBe(true);
+  });
 });

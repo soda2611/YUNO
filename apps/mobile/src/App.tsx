@@ -374,6 +374,12 @@ export function App() {
           onSetAspectMode={(mode) =>
             yuno.sendCommand('cmd.set_aspect_mode', { mode })
           }
+          onSetSleepTimer={(mode, minutes) =>
+            yuno.sendCommand('cmd.set_sleep_timer', { mode, minutes })
+          }
+          onSetSponsorBlock={(enabled) =>
+            yuno.sendCommand('cmd.set_sponsor_block', { enabled })
+          }
           onFetchRelated={yuno.fetchRelated}
           liveRelatedFeed={yuno.liveRelatedFeed}
           onPlayTrack={(track) => yuno.sendCommand('cmd.play_now', { track })}
