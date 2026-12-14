@@ -212,12 +212,10 @@ export function App() {
 
       {/* Transient Toast */}
       {toastPresence.mounted && activeToast && (
-        <div
-          data-open={toastPresence.visible}
-          className="yuno-pop pointer-events-none fixed left-1/2 top-16 z-50 w-[90%] max-w-sm -translate-x-1/2"
-        >
+        <div className="pointer-events-none fixed inset-x-0 top-16 z-50 flex justify-center px-3 min-[360px]:px-4">
           <div
-            className={`rounded-2xl border px-4 py-2.5 text-center text-xs font-medium shadow-2xl ${
+            data-open={toastPresence.visible}
+            className={`yuno-pop w-fit max-w-full rounded-2xl border px-4 py-2.5 text-center text-xs font-medium shadow-2xl break-words sm:max-w-sm ${
               activeToast.level === 'error'
                 ? 'border-[#FF0033]/35 bg-[#1D1215] text-red-200'
                 : activeToast.level === 'warn'
