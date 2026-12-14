@@ -83,6 +83,7 @@ export function createHttpApp(options: {
   } = options;
   const app = express();
   let tvHomeFeed: VideoTrack[] = [];
+  const tvHomeFeedByApp: Record<string, VideoTrack[]> = {};
   let tvRelatedFeed: {
     videoId: string;
     playlistId?: string;
@@ -404,7 +405,10 @@ export function createHttpApp(options: {
       return;
     }
     const parsed = z
-      .object({ tracks: z.array(z.unknown()).max(80) })
+      .object({
+        appId: z.enum(['youtube', 'ytmusic']).optional(),
+        tracks: z.array(z.unknown()).max(80),
+      })
       .safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({
@@ -412,15 +416,22 @@ export function createHttpApp(options: {
       });
       return;
     }
+    const feedAppId = parsed.data.appId ?? 'youtube';
     const validTracks = parsed.data.tracks
       .map((item) => VideoTrackSchema.safeParse(item))
       .filter((r): r is { success: true; data: VideoTrack } => r.success)
       .map((r) => r.data);
     if (room) {
-      room.tvHomeFeed = validTracks;
-      room.hub.broadcastFeedUpdate({ kind: 'home', tracks: validTracks });
+      room.tvHomeFeedByApp[feedAppId] = validTracks;
+      if (feedAppId === 'youtube') room.tvHomeFeed = validTracks;
+      room.hub.broadcastFeedUpdate({
+        kind: 'home',
+        appId: feedAppId,
+        tracks: validTracks,
+      });
     } else {
-      tvHomeFeed = validTracks;
+      tvHomeFeedByApp[feedAppId] = validTracks;
+      if (feedAppId === 'youtube') tvHomeFeed = validTracks;
     }
     res.json({ ok: true, count: validTracks.length });
   });
@@ -714,10 +725,15 @@ export function createHttpApp(options: {
 
   app.get('/api/feed', requireMobileAuth, async (req: Request, res: Response) => {
     const room = (req as Request & { yunoRoom?: RoomContext }).yunoRoom;
-    const activeFeed = room ? room.tvHomeFeed : tvHomeFeed;
-    const category = typeof req.query.category === 'string' ? req.query.category : undefined;
+    const currentApp = (room?.engine ?? engine).getState().activeApp;
+    const feedAppId = currentApp === 'ytmusic' ? 'ytmusic' : 'youtube';
+    const activeFeed = room
+      ? (room.tvHomeFeedByApp[feedAppId] ?? (feedAppId === 'youtube' ? room.tvHomeFeed : []))
+      : (tvHomeFeedByApp[feedAppId] ?? (feedAppId === 'youtube' ? tvHomeFeed : []));
+    const rawCategory = typeof req.query.category === 'string' ? req.query.category : undefined;
+    const category = feedAppId === 'ytmusic' ? (rawCategory || '10') : rawCategory;
     const page = Number(req.query.page ?? 0) || 0;
-    if (!category && activeFeed.length > 0) {
+    if (!rawCategory && activeFeed.length > 0) {
       const pageSize = 20;
       const slice = activeFeed.slice(page * pageSize, (page + 1) * pageSize);
       if (slice.length > 0) {

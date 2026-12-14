@@ -544,7 +544,7 @@
     const sig = tracks.map((t) => t.videoId).join(',');
     if (sig === lastHomeFeedSig) return;
     lastHomeFeedSig = sig;
-    chrome.runtime.sendMessage({ type: 'yuno.tv_home_feed', tracks });
+    chrome.runtime.sendMessage({ type: 'yuno.tv_home_feed', appId: 'ytmusic', tracks });
   }
 
   function extractAndSyncYtmQueue() {
@@ -734,8 +734,16 @@
     }
 
     setTimeout(extractAndSyncYtmHomeFeed, 700);
+    setTimeout(extractAndSyncYtmHomeFeed, 1800);
+    setTimeout(extractAndSyncYtmHomeFeed, 3500);
     setTimeout(extractAndSyncYtmQueue, 1000);
   }
+
+  window.addEventListener('yt-navigate-finish', () => {
+    if (!active) return;
+    setTimeout(extractAndSyncYtmHomeFeed, 700);
+    setTimeout(extractAndSyncYtmQueue, 900);
+  });
 
   function deactivate() {
     active = false;

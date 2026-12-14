@@ -93,6 +93,7 @@ export class WsHub {
 
   public broadcastFeedUpdate(payload: {
     kind: 'home' | 'related';
+    appId?: string;
     videoId?: string;
     playlistId?: string;
     playlistTitle?: string;

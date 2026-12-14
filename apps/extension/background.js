@@ -884,7 +884,12 @@ async function postScreenJson(pathWithQuery, bodyObj) {
       const room = await getTvRoomId();
       await postScreenJson(
         `/api/screen/home-feed?roomId=${encodeURIComponent(room)}`,
-        { tracks: message.tracks.slice(0, 60) },
+        {
+          ...(message.appId === 'youtube' || message.appId === 'ytmusic'
+            ? { appId: message.appId }
+            : {}),
+          tracks: message.tracks.slice(0, 60),
+        },
       );
     })().catch(() => {});
     return false;

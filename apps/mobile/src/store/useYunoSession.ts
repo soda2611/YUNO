@@ -209,6 +209,12 @@ export function useYunoSession() {
 
   const updateSessionState = useCallback(
     (nextState: SessionState, forcePersist = false) => {
+      if (
+        sessionRef.current?.activeApp &&
+        nextState.activeApp !== sessionRef.current.activeApp
+      ) {
+        setLiveHomeFeed(null);
+      }
       setSession(nextState);
       setLivePositionSec(nextState.playback.positionSec);
       persistSessionSnapshot(nextState, forcePersist);

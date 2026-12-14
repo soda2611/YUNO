@@ -346,6 +346,7 @@ export function App() {
           >
             {tab === 'home' ? (
               <DiscoverView
+                key={activeApp}
                 searchEnabled={yuno.searchEnabled}
                 searchOpen={searchOpen}
                 onCloseSearch={() => setSearchOpen(false)}
