@@ -456,25 +456,28 @@ export function DiscoverView({
           </div>
 
           {feedLoading ? (
-            <div className="flex flex-col gap-2.5">
-              {[0, 1, 2, 3, 4].map((n) => (
+            <div className="flex flex-col gap-4">
+              {[0, 1, 2].map((n) => (
                 <div
                   key={n}
-                  style={{ animationDelay: `${n * 45}ms` }}
-                  className="yuno-stagger flex items-center gap-3 rounded-2xl border border-white/5 bg-[#141418] p-2"
+                  style={{ animationDelay: `${n * 55}ms` }}
+                  className="yuno-stagger flex flex-col gap-2.5"
                 >
-                  <div className="yuno-shimmer h-16 w-28 shrink-0 rounded-xl" />
-                  <div className="flex-1 space-y-2">
-                    <div className="yuno-shimmer h-3.5 w-4/5 rounded" />
-                    <div className="yuno-shimmer h-3 w-2/5 rounded" />
+                  <div className="yuno-shimmer aspect-video w-full rounded-2xl" />
+                  <div className="flex items-start gap-3 px-0.5">
+                    <div className="yuno-shimmer h-9 w-9 shrink-0 rounded-full" />
+                    <div className="flex-1 space-y-2 pt-0.5">
+                      <div className="yuno-shimmer h-3.5 w-11/12 rounded" />
+                      <div className="yuno-shimmer h-3 w-2/5 rounded" />
+                    </div>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-4">
               {feedResults.map((track, idx) => (
-                <TrackRow
+                <FeedCard
                   key={track.videoId}
                   index={idx}
                   track={track}
@@ -510,11 +513,6 @@ export function DiscoverView({
                   onOpenChannel={onOpenChannel}
                 />
               ))}
-              <div ref={feedSentinelRef} className="flex justify-center py-3">
-                {loadingMoreFeed && (
-                  <Loader2 className="h-5 w-5 animate-spin text-[#FF0033]" />
-                )}
-              </div>
             </div>
           )}
 
@@ -544,6 +542,107 @@ export function DiscoverView({
           )}
         </>
       )}
+    </div>
+  );
+}
+
+function FeedCard({
+  track,
+  index = 0,
+  isActive,
+  fav,
+  onPlay,
+  onToggleFav,
+  onOpenChannel,
+}: {
+  track: VideoTrack;
+  index?: number;
+  isActive: boolean;
+  fav: boolean;
+  onPlay: () => void;
+  onToggleFav: () => void;
+  onOpenChannel: (channel: { channelId: string; title: string }) => void;
+}) {
+  const initial = (track.channelTitle || 'Y').trim().charAt(0).toUpperCase();
+  return (
+    <div
+      style={{ animationDelay: `${Math.min(index, 8) * 32}ms` }}
+      className="yuno-stagger flex flex-col gap-2.5"
+    >
+      <button
+        type="button"
+        onClick={onPlay}
+        className={`yuno-press block w-full overflow-hidden rounded-2xl border text-left ${
+          isActive ? 'border-[#FF0033]/60' : 'border-white/5'
+        }`}
+        aria-label={`Play ${track.title}`}
+      >
+        <TrackThumbnail
+          track={track}
+          isActive={isActive}
+          className="aspect-video w-full h-auto rounded-none"
+        />
+      </button>
+
+      <div className="flex items-start gap-3 px-0.5">
+        <button
+          type="button"
+          onClick={() => {
+            if (track.channelId) {
+              onOpenChannel({
+                channelId: track.channelId,
+                title: track.channelTitle,
+              });
+            } else {
+              onPlay();
+            }
+          }}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1E1E24] text-xs font-semibold text-zinc-200"
+          aria-label={track.channelTitle}
+        >
+          {initial}
+        </button>
+
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={onPlay}
+            className="line-clamp-2 w-full text-left text-[15px] font-medium leading-snug text-white"
+          >
+            {track.title}
+          </button>
+
+          {track.channelId ? (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenChannel({
+                  channelId: track.channelId!,
+                  title: track.channelTitle,
+                })
+              }
+              className="mt-0.5 block max-w-full truncate text-left text-xs text-zinc-400 hover:text-white"
+            >
+              {track.channelTitle}
+            </button>
+          ) : (
+            <div className="mt-0.5 truncate text-xs text-zinc-400">
+              {track.channelTitle}
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={onToggleFav}
+          className={`yuno-press flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#141418] ${
+            fav ? 'text-[#FF0033]' : 'text-zinc-400 hover:text-white'
+          }`}
+          aria-label="Favorite"
+        >
+          <Heart className={`h-4 w-4 ${fav ? 'yuno-heart-pop fill-current' : ''}`} />
+        </button>
+      </div>
     </div>
   );
 }

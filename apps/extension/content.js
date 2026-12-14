@@ -677,6 +677,10 @@
     if (ad === lastAdActive) return;
     lastAdActive = ad;
 
+    if (!ad && boundVideo) {
+      syncExternalAutoplayTrack(boundVideo);
+    }
+
     sendPlayerEvent('screen.player_state', {
       ytState: ad ? 1 : boundVideo?.paused ? 2 : 1,
       videoId: ad ? '__ad__' : getVideoIdFromUrl() || currentVideoId,
@@ -1062,7 +1066,7 @@
     if (!active || !isWatchPage() || pendingLoad || isAdActive()) return;
     const urlVid = getVideoIdFromUrl();
     const sessionVid = latestSession?.playback?.currentItem?.track?.videoId || null;
-    if (!urlVid || !sessionVid || urlVid === sessionVid || lastSyncedAutoplayId === urlVid) {
+    if (!urlVid || urlVid === sessionVid || lastSyncedAutoplayId === urlVid) {
       return;
     }
 
@@ -1080,21 +1084,28 @@
       'YouTube Video';
     const channelTitle = channelEl?.textContent?.trim() || 'YouTube';
 
-    chrome.runtime.sendMessage({
-      type: 'yuno.tv_command',
-      commandType: 'cmd.play_now',
-      payload: {
-        track: {
-          videoId: urlVid,
-          title: rawTitle,
-          channelTitle,
-          thumbnailUrl: `https://i.ytimg.com/vi/${urlVid}/hqdefault.jpg`,
-          durationSec: getReportedDuration(video),
-          isLive: isLiveStream(video),
-          source: 'youtube',
+    chrome.runtime.sendMessage(
+      {
+        type: 'yuno.tv_command',
+        commandType: 'cmd.play_now',
+        payload: {
+          track: {
+            videoId: urlVid,
+            title: rawTitle,
+            channelTitle,
+            thumbnailUrl: `https://i.ytimg.com/vi/${urlVid}/hqdefault.jpg`,
+            durationSec: video ? getReportedDuration(video) : null,
+            isLive: video ? isLiveStream(video) : false,
+            source: 'youtube',
+          },
         },
       },
-    });
+      (resp) => {
+        if (resp?.state) latestSession = resp.state;
+      },
+    );
+    scheduleRelatedFeedSync(600);
+    void fetchPersonalizedHomeFeedFromYouTube(true);
   }
 
   function getReportedVideoId() {
@@ -1309,6 +1320,7 @@
           if (!active || !isWatchPage() || !boundVideo || boundVideo.paused || isAdActive()) {
             return;
           }
+          syncExternalAutoplayTrack(boundVideo);
           sendPlayerEvent('screen.telemetry', {
             videoId: getReportedVideoId(),
             positionSec: Math.max(0, boundVideo.currentTime || 0),

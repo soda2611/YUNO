@@ -541,16 +541,13 @@ async function postScreenJson(pathWithQuery, bodyObj) {
   if (message.type === 'yuno.tv_command') {
     void (async () => {
       try {
+        await restoreState();
         const room = await getTvRoomId();
-        const res = await fetch(
-          `${CORE_HTTP_BASE}/api/screen/command?roomId=${encodeURIComponent(room)}`,
+        const res = await postScreenJson(
+          `/api/screen/command?roomId=${encodeURIComponent(room)}`,
           {
-            method: 'POST',
-            headers: await screenHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({
-              type: message.commandType,
-              payload: message.payload || {},
-            }),
+            type: message.commandType,
+            payload: message.payload || {},
           },
         );
         const data = await res.json();
