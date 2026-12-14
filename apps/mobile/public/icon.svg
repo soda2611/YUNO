@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <rect width="128" height="128" rx="28" fill="#0A0A0C" />
-  <path d="M104.5 41.2a10.6 10.6 0 0 0-7.4-7.5C90.5 31.9 64 31.9 64 31.9s-26.5 0-33.1 1.8a10.6 10.6 0 0 0-7.4 7.5C21.7 47.8 21.7 64 21.7 64s0 16.2 1.8 22.8a10.6 10.6 0 0 0 7.4 7.5c6.6 1.8 33.1 1.8 33.1 1.8s26.5 0 33.1-1.8a10.6 10.6 0 0 0 7.4-7.5c1.8-6.6 1.8-22.8 1.8-22.8s0-16.2-1.8-22.8z" fill="#FF0033" />
-  <polygon points="54 75.5 74 64 54 52.5" fill="#FFFFFF" />
-  <path d="M74 47a16 16 0 0 1 16 16" fill="none" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="round" />
-  <path d="M74 39a24 24 0 0 1 24 24" fill="none" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="round" />
+  <path d="M97.5 47.2a8.8 8.8 0 0 0-6.2-6.2C85.8 39.5 64 39.5 64 39.5s-21.8 0-27.3 1.5a8.8 8.8 0 0 0-6.2 6.2C29 52.7 29 64 29 64s0 11.3 1.5 16.8a8.8 8.8 0 0 0 6.2 6.2C42.2 88.5 64 88.5 64 88.5s21.8 0 27.3-1.5a8.8 8.8 0 0 0 6.2-6.2C99 75.3 99 64 99 64s0-11.3-1.5-16.8z" fill="#FF0033" />
+  <polygon points="56.5 73.5 73 64 56.5 54.5" fill="#FFFFFF" />
+  <path d="M88 30a16 16 0 0 1 16 16" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" />
+  <path d="M88 21a25 25 0 0 1 25 25" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" />
 </svg>
