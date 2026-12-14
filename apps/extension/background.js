@@ -131,6 +131,19 @@ function sendWs(type, payload) {
   );
 }
 
+async function setTvWindowFullscreen(tabId, enabled) {
+  if (tabId === null || tabId === undefined) return;
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    if (tab?.windowId === undefined) return;
+    await chrome.windows.update(tab.windowId, {
+      state: enabled ? 'fullscreen' : 'normal',
+    });
+  } catch {
+    // ignore if window API unavailable
+  }
+}
+
 async function ensureTvTab(targetUrl, focusTab = false) {
   if (tvTabId !== null) {
     try {
@@ -383,6 +396,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           tvTabId = senderTabId;
           await saveState();
           await connectCoreWs();
+          await setTvWindowFullscreen(tvTabId, true);
           const [session, library, qrSvg] = await Promise.all([
             latestSession ? Promise.resolve(latestSession) : fetchLatestScreenState(),
             fetchScreenLibrary(),
@@ -524,6 +538,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       suppressedTabId = null;
       tvModeEnabled = true;
       await ensureTvTab(IDLE_SCREEN_URL, true);
+      await setTvWindowFullscreen(tvTabId, true);
       await saveState();
       await connectCoreWs();
       sendResponse({ ok: true, tvTabId });
@@ -533,6 +548,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === 'yuno.stop_tv') {
     void (async () => {
+      const prevTabId = tvTabId;
       if (tvTabId !== null) {
         suppressedTabId = tvTabId;
       }
@@ -540,6 +556,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       pendingLoad = null;
       disconnectCoreWs();
       await sendToTvTab({ type: 'yuno.deactivate' });
+      await setTvWindowFullscreen(prevTabId, false);
       tvTabId = null;
       await saveState();
       sendResponse({ ok: true });

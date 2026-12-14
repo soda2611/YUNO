@@ -86,6 +86,7 @@ function launchTvBrowser() {
   const args = [
     `--user-data-dir=${profileDir}`,
     `--load-extension=${extDir}`,
+    '--start-fullscreen',
     '--autoplay-policy=no-user-gesture-required',
     '--no-first-run',
     '--no-default-browser-check',
