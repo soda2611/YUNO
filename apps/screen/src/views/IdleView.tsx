@@ -234,103 +234,62 @@ export function IdleView({
     (key: 'up' | 'down' | 'left' | 'right') => {
       setFocusIndex((prev) => {
         if (totalItems <= 1) return 0;
-        const curEl = itemRefs.current[prev];
-        if (!curEl) return 0;
-        const curRect = curEl.getBoundingClientRect();
-        const curCx = curRect.left + curRect.width / 2;
-        const curCy = curRect.top + curRect.height / 2;
+        const safePrev = prev >= 0 && prev < totalItems ? prev : 0;
 
-        const boxes: Array<{
-          idx: number;
-          cx: number;
-          cy: number;
-          dx: number;
-          dy: number;
-        }> = [];
-        for (let i = 0; i < totalItems; i += 1) {
-          const el = itemRefs.current[i];
-          if (!el) continue;
-          const r = el.getBoundingClientRect();
-          const cx = r.left + r.width / 2;
-          const cy = r.top + r.height / 2;
-          boxes.push({ idx: i, cx, cy, dx: cx - curCx, dy: cy - curCy });
+        if (key === 'right') {
+          return (safePrev + 1) % totalItems;
+        }
+        if (key === 'left') {
+          return (safePrev - 1 + totalItems) % totalItems;
         }
 
-        let bestIdx = -1;
-        let bestScore = Infinity;
+        // Build exact logical grid rows:
+        // Row 0: Apps (grid-cols-3)
+        // Row 1+: Continue Watching (grid-cols-2 on < lg, grid-cols-4 on lg+)
+        const rows: number[][] = [];
+        if (apps.length > 0) {
+          rows.push(apps.map((_, i) => i));
+        }
+        const recentCols =
+          typeof window !== 'undefined' && window.innerWidth >= 1024 ? 4 : 2;
+        for (let i = 0; i < recentTracks.length; i += recentCols) {
+          const row: number[] = [];
+          for (let j = i; j < Math.min(i + recentCols, recentTracks.length); j += 1) {
+            row.push(apps.length + j);
+          }
+          rows.push(row);
+        }
 
-        for (const b of boxes) {
-          if (b.idx === prev) continue;
-          if (key === 'up' && b.dy >= -10) continue;
-          if (key === 'down' && b.dy <= 10) continue;
-          if (key === 'left' && (b.dx >= -10 || Math.abs(b.dy) > curRect.height * 0.7)) continue;
-          if (key === 'right' && (b.dx <= 10 || Math.abs(b.dy) > curRect.height * 0.7)) continue;
-
-          const score =
-            key === 'up' || key === 'down'
-              ? Math.abs(b.dy) * 2 + Math.abs(b.dx)
-              : Math.abs(b.dx) * 2 + Math.abs(b.dy);
-          if (score < bestScore) {
-            bestScore = score;
-            bestIdx = b.idx;
+        let curRow = 0;
+        let curCol = 0;
+        for (let r = 0; r < rows.length; r += 1) {
+          const c = rows[r].indexOf(safePrev);
+          if (c !== -1) {
+            curRow = r;
+            curCol = c;
+            break;
           }
         }
 
-        // Wrap-around across rows / columns when reaching an edge
-        if (bestIdx === -1 && boxes.length > 0) {
-          if (key === 'right') {
-            const below = boxes.filter((b) => b.dy > curRect.height * 0.5);
-            if (below.length > 0) {
-              const minCy = Math.min(...below.map((b) => b.cy));
-              const nextRow = below.filter((b) => Math.abs(b.cy - minCy) < 20);
-              nextRow.sort((a, b) => a.cx - b.cx);
-              bestIdx = nextRow[0]?.idx ?? -1;
-            } else {
-              const minCy = Math.min(...boxes.map((b) => b.cy));
-              const firstRow = boxes.filter((b) => Math.abs(b.cy - minCy) < 20);
-              firstRow.sort((a, b) => a.cx - b.cx);
-              bestIdx = firstRow[0]?.idx ?? -1;
-            }
-          } else if (key === 'left') {
-            const above = boxes.filter((b) => b.dy < -curRect.height * 0.5);
-            if (above.length > 0) {
-              const maxCy = Math.max(...above.map((b) => b.cy));
-              const prevRow = above.filter((b) => Math.abs(b.cy - maxCy) < 20);
-              prevRow.sort((a, b) => b.cx - a.cx);
-              bestIdx = prevRow[0]?.idx ?? -1;
-            } else {
-              const maxCy = Math.max(...boxes.map((b) => b.cy));
-              const lastRow = boxes.filter((b) => Math.abs(b.cy - maxCy) < 20);
-              lastRow.sort((a, b) => b.cx - a.cx);
-              bestIdx = lastRow[0]?.idx ?? -1;
-            }
-          } else if (key === 'down') {
-            const minCy = Math.min(...boxes.map((b) => b.cy));
-            const firstRow = boxes.filter((b) => Math.abs(b.cy - minCy) < 20);
-            firstRow.sort((a, b) => Math.abs(a.cx - curCx) - Math.abs(b.cx - curCx));
-            bestIdx = firstRow[0]?.idx ?? -1;
-          } else if (key === 'up') {
-            const maxCy = Math.max(...boxes.map((b) => b.cy));
-            const lastRow = boxes.filter((b) => Math.abs(b.cy - maxCy) < 20);
-            lastRow.sort((a, b) => Math.abs(a.cx - curCx) - Math.abs(b.cx - curCx));
-            bestIdx = lastRow[0]?.idx ?? -1;
-          }
-        }
-
-        if (bestIdx !== -1) {
-          itemRefs.current[bestIdx]?.scrollIntoView({
-            block: 'nearest',
-            behavior: 'smooth',
-          });
-          return bestIdx;
-        }
-        return prev;
+        const nextRow =
+          key === 'down'
+            ? (curRow + 1) % rows.length
+            : (curRow - 1 + rows.length) % rows.length;
+        const targetRow = rows[nextRow];
+        return targetRow[Math.min(curCol, targetRow.length - 1)] ?? safePrev;
       });
     },
-    [totalItems],
+    [totalItems, apps.length, recentTracks.length],
   );
   const moveFocusRef = useRef(moveFocus);
   moveFocusRef.current = moveFocus;
+
+  useEffect(() => {
+    itemRefs.current[focusIndex]?.scrollIntoView({
+      block: 'nearest',
+      behavior: 'smooth',
+    });
+  }, [focusIndex]);
 
   useEffect(() => {
     if (!lastDpad || lastDpad.seq === lastHandledSeqRef.current) return;

@@ -162,14 +162,17 @@ export function TvRemoteView({
       {/* MOBILE: Full-height Vertical Handheld TV Remote */}
       <div className={`mx-auto flex w-full max-w-[360px] flex-1 flex-col items-center gap-4 rounded-[42px] border border-white/10 bg-gradient-to-b from-[#18181E] to-[#101014] px-5 py-6 shadow-[0_24px_60px_rgba(0,0,0,0.7)] md:hidden ${isGameMode ? 'hidden' : ''}`}>
         {/* D-Pad Wheel */}
-        <div className="relative flex h-[252px] w-[252px] shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#22222A] shadow-inner">
+        <div className="relative flex h-[252px] w-[252px] shrink-0 touch-none select-none items-center justify-center rounded-full border border-white/10 bg-[#22222A] shadow-inner">
           <button
             type="button"
-            onPointerDown={() => startDpadHold('up')}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              startDpadHold('up');
+            }}
             onPointerUp={stopHold}
             onPointerLeave={stopHold}
             onPointerCancel={stopHold}
-            className="yuno-press absolute inset-x-0 top-2.5 mx-auto flex h-14 w-16 items-center justify-center rounded-full text-zinc-300 hover:text-white active:bg-white/10"
+            className="yuno-press absolute inset-x-0 top-2.5 mx-auto flex h-14 w-16 touch-none select-none items-center justify-center rounded-full text-zinc-300 hover:text-white active:bg-white/10"
             aria-label="Up"
           >
             <ChevronUp className="h-8 w-8" />
@@ -177,11 +180,14 @@ export function TvRemoteView({
 
           <button
             type="button"
-            onPointerDown={() => startDpadHold('down')}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              startDpadHold('down');
+            }}
             onPointerUp={stopHold}
             onPointerLeave={stopHold}
             onPointerCancel={stopHold}
-            className="yuno-press absolute inset-x-0 bottom-2.5 mx-auto flex h-14 w-16 items-center justify-center rounded-full text-zinc-300 hover:text-white active:bg-white/10"
+            className="yuno-press absolute inset-x-0 bottom-2.5 mx-auto flex h-14 w-16 touch-none select-none items-center justify-center rounded-full text-zinc-300 hover:text-white active:bg-white/10"
             aria-label="Down"
           >
             <ChevronDown className="h-8 w-8" />
@@ -189,11 +195,14 @@ export function TvRemoteView({
 
           <button
             type="button"
-            onPointerDown={() => startDpadHold('left')}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              startDpadHold('left');
+            }}
             onPointerUp={stopHold}
             onPointerLeave={stopHold}
             onPointerCancel={stopHold}
-            className="yuno-press absolute inset-y-0 left-2.5 my-auto flex h-16 w-14 items-center justify-center rounded-full text-zinc-300 hover:text-white active:bg-white/10"
+            className="yuno-press absolute inset-y-0 left-2.5 my-auto flex h-16 w-14 touch-none select-none items-center justify-center rounded-full text-zinc-300 hover:text-white active:bg-white/10"
             aria-label="Left"
           >
             <ChevronLeft className="h-8 w-8" />
@@ -201,11 +210,14 @@ export function TvRemoteView({
 
           <button
             type="button"
-            onPointerDown={() => startDpadHold('right')}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              startDpadHold('right');
+            }}
             onPointerUp={stopHold}
             onPointerLeave={stopHold}
             onPointerCancel={stopHold}
-            className="yuno-press absolute inset-y-0 right-2.5 my-auto flex h-16 w-14 items-center justify-center rounded-full text-zinc-300 hover:text-white active:bg-white/10"
+            className="yuno-press absolute inset-y-0 right-2.5 my-auto flex h-16 w-14 touch-none select-none items-center justify-center rounded-full text-zinc-300 hover:text-white active:bg-white/10"
             aria-label="Right"
           >
             <ChevronRight className="h-8 w-8" />
