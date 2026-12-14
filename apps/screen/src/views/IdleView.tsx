@@ -31,22 +31,10 @@ const AMBIENT_WALLPAPERS: Array<{
 }> = [
   {
     type: 'video',
-    url: 'https://assets.mixkit.co/videos/41618/41618-720.mp4',
+    url: 'https://assets.mixkit.co/videos/44915/44915-720.mp4',
     poster:
-      'https://images.unsplash.com/photo-1504457047772-27faf1c00561?auto=format&fit=crop&w=1920&q=80',
-    caption: 'Tràng An · Ninh Bình',
-  },
-  {
-    type: 'image',
-    url: 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1920&q=80',
+      'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1920&q=80',
     caption: 'Vịnh Hạ Long · Quảng Ninh',
-  },
-  {
-    type: 'video',
-    url: 'https://assets.mixkit.co/videos/4375/4375-720.mp4',
-    poster:
-      'https://images.unsplash.com/photo-1609412058473-c199497c3c5d?auto=format&fit=crop&w=1920&q=80',
-    caption: 'Sông nước & Núi rừng Việt Nam',
   },
   {
     type: 'image',
@@ -54,9 +42,23 @@ const AMBIENT_WALLPAPERS: Array<{
     caption: 'Mù Cang Chải · Yên Bái',
   },
   {
+    type: 'video',
+    url: 'https://assets.mixkit.co/videos/20198/20198-720.mp4',
+    poster:
+      'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1920&q=80',
+    caption: 'Hoàng hôn Vịnh Hạ Long · Quảng Ninh',
+  },
+  {
     type: 'image',
     url: 'https://images.unsplash.com/photo-1596401057633-54a8fe8ef647?auto=format&fit=crop&w=1920&q=80',
     caption: 'Phố cổ Hội An · Quảng Nam',
+  },
+  {
+    type: 'video',
+    url: 'https://assets.mixkit.co/videos/26137/26137-720.mp4',
+    poster:
+      'https://images.unsplash.com/photo-1504457047772-27faf1c00561?auto=format&fit=crop&w=1920&q=80',
+    caption: 'Tràng An · Ninh Bình',
   },
   {
     type: 'image',
