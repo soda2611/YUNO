@@ -210,8 +210,8 @@ export function App() {
             </>
           ) : (
             <>
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FF0033] text-xs font-bold text-white">
-                Y
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FF0033] text-white">
+                <Tv className="h-4 w-4" />
               </div>
               <span className="text-lg font-semibold tracking-tight text-white">
                 {activeApp === 'games'
@@ -220,7 +220,7 @@ export function App() {
                     ? 'YT Music'
                     : activeApp === 'web'
                       ? 'Web TV'
-                      : 'YUNO OS'}
+                      : 'TV OS'}
               </span>
             </>
           )}

@@ -161,7 +161,7 @@ export function ArcadeView({ lastDpad, onExit }: ArcadeViewProps) {
 
         <div className="flex items-center gap-2 text-lg font-semibold">
           <Gamepad2 className="h-5 w-5 text-[#FF0033]" />
-          <span>YUNO Arcade</span>
+          <span>TV Arcade</span>
         </div>
 
         <div className="flex items-center gap-4 font-mono text-sm">

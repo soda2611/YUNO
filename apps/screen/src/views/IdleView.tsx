@@ -284,12 +284,12 @@ export function IdleView({
       {/* Top OS Bar */}
       <header className="relative z-20 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FF0033] text-sm font-bold text-white shadow-lg shadow-[#FF0033]/30">
-            Y
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FF0033] text-white shadow-lg shadow-[#FF0033]/30">
+            <Tv className="h-5 w-5" />
           </div>
           <div>
             <div className="text-sm font-semibold tracking-tight text-white">
-              {session?.deviceName ?? 'YUNO TV OS'}
+              {session?.deviceName ?? 'Web TV OS'}
             </div>
             <div className="text-xs text-zinc-400">
               {coreConnected
@@ -419,7 +419,7 @@ export function IdleView({
               {qrDataUrl ? (
                 <img
                   src={qrDataUrl}
-                  alt="Scan to open YUNO Mobile"
+                  alt="Scan to open Mobile Remote"
                   className="h-44 w-44"
                 />
               ) : (
@@ -440,7 +440,7 @@ export function IdleView({
       {/* Footer Hint */}
       <footer className="relative z-10 flex items-center justify-between text-xs text-zinc-500">
         <span>Use your phone remote or arrow keys to navigate</span>
-        <span>YUNO Web TV OS</span>
+        <span>Web TV OS</span>
       </footer>
 
       {/* QR Modal */}
