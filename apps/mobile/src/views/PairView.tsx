@@ -42,9 +42,12 @@ export function PairView({
       <div className="relative z-10 w-full max-w-sm">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-[#141418]">
-            <svg viewBox="0 0 28 20" className="h-5 w-7" aria-hidden="true">
-              <rect width="28" height="20" rx="5.5" fill="#FF0033" />
-              <polygon points="11.5,5.5 11.5,14.5 19,10" fill="#FFFFFF" />
+            <svg viewBox="0 0 24 24" className="h-6 w-7" aria-hidden="true">
+              <path
+                fill="#FF0033"
+                d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814z"
+              />
+              <polygon points="9.545 15.568 15.818 12 9.545 8.432" fill="#FFFFFF" />
             </svg>
           </div>
           <div>
