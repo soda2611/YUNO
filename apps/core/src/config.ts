@@ -17,6 +17,7 @@ export interface CoreConfig {
   mediaDir: string;
   regionCode: string;
   youtubeApiKey: string | null;
+  ablyApiKey: string | null;
   mobileDistDir: string;
   screenDistDir: string;
 }
@@ -43,6 +44,7 @@ export function loadConfig(overrides: Partial<CoreConfig> = {}): CoreConfig {
   const regionCode = /^[A-Z]{2}$/.test(regionRaw) ? regionRaw : 'VN';
 
   const apiKey = process.env.YOUTUBE_API_KEY?.trim();
+  const ablyKey = process.env.ABLY_API_KEY?.trim();
 
   return {
     port,
@@ -53,6 +55,7 @@ export function loadConfig(overrides: Partial<CoreConfig> = {}): CoreConfig {
     mediaDir,
     regionCode,
     youtubeApiKey: apiKey && apiKey.length > 0 ? apiKey : null,
+    ablyApiKey: ablyKey && ablyKey.length > 0 ? ablyKey : null,
     mobileDistDir: path.resolve(REPO_ROOT, 'apps/mobile/dist'),
     screenDistDir: path.resolve(REPO_ROOT, 'apps/screen/dist'),
     ...overrides,

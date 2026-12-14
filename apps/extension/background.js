@@ -38,6 +38,11 @@ let replacedByScreen = false;
 let reconnectAttempt = 0;
 let reconnectTimer = null;
 let keepaliveTimer = null;
+let ablyWs = null;
+let ablyDisabled = false;
+let ablyReconnectTimer = null;
+let ablyRefreshTimer = null;
+let lastAblySeek = null;
 let sessionId = 'yuno-ext';
 let latestSession = null;
 let cachedSessionSeed = null;
@@ -654,6 +659,7 @@ async function connectCoreWs() {
     sessionId = boot.sessionId || sessionId;
     screenToken = boot.screenToken || screenToken;
     await saveState();
+    void connectAbly(room);
 
     const socket = new WebSocket(
       `${CORE_WS_BASE}/ws/screen?token=${encodeURIComponent(boot.screenToken)}&roomId=${encodeURIComponent(room)}`,
@@ -684,6 +690,14 @@ async function connectCoreWs() {
       try {
         const msg = JSON.parse(String(ev.data));
         if (msg.sessionId) sessionId = msg.sessionId;
+        if (
+          msg.type === 'screen.seek' &&
+          lastAblySeek &&
+          Date.now() - lastAblySeek.at < 2000 &&
+          Math.abs(lastAblySeek.sec - (msg.payload?.positionSec ?? -1)) < 0.5
+        ) {
+          return;
+        }
         void handleCoreDirective(msg);
       } catch {
         // ignore invalid json
@@ -741,6 +755,110 @@ function disconnectCoreWs() {
     ws = null;
   }
   wsConnected = false;
+  if (ablyReconnectTimer) {
+    clearTimeout(ablyReconnectTimer);
+    ablyReconnectTimer = null;
+  }
+  if (ablyRefreshTimer) {
+    clearTimeout(ablyRefreshTimer);
+    ablyRefreshTimer = null;
+  }
+  if (ablyWs) {
+    ablyWs.close();
+    ablyWs = null;
+  }
+}
+
+function scheduleAblyReconnect(room) {
+  if (!tvModeEnabled || ablyDisabled) return;
+  if (ablyReconnectTimer) clearTimeout(ablyReconnectTimer);
+  ablyReconnectTimer = setTimeout(() => {
+    ablyReconnectTimer = null;
+    void connectAbly(room);
+  }, 4000);
+}
+
+async function connectAbly(roomOverride) {
+  if (!tvModeEnabled || ablyDisabled || !screenToken) return;
+  if (
+    ablyWs &&
+    (ablyWs.readyState === WebSocket.OPEN || ablyWs.readyState === WebSocket.CONNECTING)
+  ) {
+    return;
+  }
+  const room = roomOverride || (await getTvRoomId());
+  try {
+    const res = await fetch(
+      `${CORE_HTTP_BASE}/api/screen/realtime-token?roomId=${encodeURIComponent(room)}`,
+      { headers: screenHeaders(room) },
+    );
+    if (!res.ok) {
+      scheduleAblyReconnect(room);
+      return;
+    }
+    const data = await res.json();
+    if (!data?.enabled || !data?.channel || !data?.tokenRequest) {
+      ablyDisabled = true;
+      return;
+    }
+
+    const authRes = await fetch(
+      `https://rest.ably.io/keys/${encodeURIComponent(data.tokenRequest.keyName)}/requestToken`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data.tokenRequest),
+      },
+    );
+    if (!authRes.ok) {
+      scheduleAblyReconnect(room);
+      return;
+    }
+    const authData = await authRes.json();
+    if (!authData?.token || !tvModeEnabled) return;
+
+    const channel = data.channel;
+    const socket = new WebSocket(
+      `wss://realtime.ably.io/?accessToken=${encodeURIComponent(authData.token)}&format=json&v=3`,
+    );
+    ablyWs = socket;
+
+    socket.onopen = () => {
+      socket.send(JSON.stringify({ action: 10, channel }));
+      if (ablyRefreshTimer) clearTimeout(ablyRefreshTimer);
+      ablyRefreshTimer = setTimeout(() => {
+        socket.close();
+      }, 50 * 60_000);
+    };
+
+    socket.onmessage = (ev) => {
+      try {
+        const frame = JSON.parse(String(ev.data));
+        if (frame.action !== 15 || !Array.isArray(frame.messages)) return;
+        for (const m of frame.messages) {
+          if (!m?.data) continue;
+          const msg = JSON.parse(m.data);
+          if (msg.type === 'screen.seek' && typeof msg.payload?.positionSec === 'number') {
+            lastAblySeek = { sec: msg.payload.positionSec, at: Date.now() };
+          }
+          void handleCoreDirective(msg);
+        }
+      } catch {
+        // ignore invalid json
+      }
+    };
+
+    socket.onclose = () => {
+      if (ablyWs === socket) ablyWs = null;
+      scheduleAblyReconnect(room);
+    };
+
+    socket.onerror = () => {
+      socket.close();
+    };
+  } catch {
+    scheduleAblyReconnect(room);
+  }
 }
 
 chrome.tabs.onRemoved.addListener((tabId) => {

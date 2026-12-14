@@ -19,6 +19,7 @@ import type { PairingService } from '../pairing/pairingService.js';
 import type { LibraryStore } from '../state/libraryStore.js';
 import type { PlaybackEngine, TransitionEffects } from '../state/playbackMachine.js';
 import type { RoomContext, RoomManager } from '../state/roomManager.js';
+import { getRoomAblyChannel, mintAblyTokenRequest } from '../realtime/ablyToken.js';
 import { YouTubeClient, YouTubeServiceError } from '../youtube/client.js';
 
 const PairExchangeBodySchema = z.object({
@@ -221,6 +222,27 @@ export function createHttpApp(options: {
     res.json(
       targetLib?.getSnapshot() ?? { history: [], favorites: [], channels: [] },
     );
+  });
+
+  app.get('/api/screen/realtime-token', (req: Request, res: Response) => {
+    const room = resolveScreenRoom(req);
+    if (!canAccessScreen(req, room)) {
+      res.status(403).json({
+        error: { code: 'FORBIDDEN', message: 'Screen realtime token is local-only.' },
+      });
+      return;
+    }
+    if (!config.ablyApiKey) {
+      res.json({ enabled: false });
+      return;
+    }
+    const channel = getRoomAblyChannel(room?.roomId ?? 'default');
+    const tokenRequest = mintAblyTokenRequest(config.ablyApiKey, channel);
+    if (!tokenRequest) {
+      res.json({ enabled: false });
+      return;
+    }
+    res.json({ enabled: true, channel, tokenRequest });
   });
 
   app.get('/api/screen/backup', (req: Request, res: Response) => {
@@ -677,6 +699,21 @@ export function createHttpApp(options: {
       state: (room?.engine ?? engine).getState(),
       searchEnabled: youtube.isSearchEnabled(),
     });
+  });
+
+  app.get('/api/realtime/token', requireMobileAuth, (req: Request, res: Response) => {
+    if (!config.ablyApiKey) {
+      res.json({ enabled: false });
+      return;
+    }
+    const room = (req as Request & { yunoRoom?: RoomContext }).yunoRoom;
+    const channel = getRoomAblyChannel(room?.roomId ?? 'default');
+    const tokenRequest = mintAblyTokenRequest(config.ablyApiKey, channel);
+    if (!tokenRequest) {
+      res.json({ enabled: false });
+      return;
+    }
+    res.json({ enabled: true, channel, tokenRequest });
   });
 
   app.post('/api/resolve', requireMobileAuth, async (req: Request, res: Response) => {

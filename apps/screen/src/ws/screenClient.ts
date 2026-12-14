@@ -36,6 +36,11 @@ export class ScreenWsClient {
   private hasRestoredCurrentConnection = false;
   private lastDevicesSig = '';
   private lastSessionSaveAt = 0;
+  private ablyWs: WebSocket | null = null;
+  private ablyDisabled = false;
+  private ablyReconnectTimer: number | null = null;
+  private ablyRefreshTimer: number | null = null;
+  private lastAblySeek: { sec: number; at: number } | null = null;
 
   constructor(private readonly handlers: ScreenClientHandlers) {
     this.roomId = getScreenRoomId();
@@ -58,8 +63,18 @@ export class ScreenWsClient {
       window.clearInterval(this.keepaliveTimer);
       this.keepaliveTimer = null;
     }
+    if (this.ablyReconnectTimer !== null) {
+      window.clearTimeout(this.ablyReconnectTimer);
+      this.ablyReconnectTimer = null;
+    }
+    if (this.ablyRefreshTimer !== null) {
+      window.clearTimeout(this.ablyRefreshTimer);
+      this.ablyRefreshTimer = null;
+    }
     this.ws?.close();
     this.ws = null;
+    this.ablyWs?.close();
+    this.ablyWs = null;
   }
 
   private handleWindowFocus = (): void => {
@@ -232,6 +247,7 @@ export class ScreenWsClient {
       };
       this.sessionId = data.sessionId;
       this.screenToken = data.screenToken;
+      void this.connectAbly();
 
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const wsUrl = `${proto}//${window.location.host}/ws/screen?token=${encodeURIComponent(data.screenToken)}${this.roomQuery('&')}`;
@@ -285,6 +301,13 @@ export class ScreenWsClient {
             }
           } else if (parsed.type === 'library.updated') {
             saveCachedScreenLibrary(parsed.payload.library);
+          } else if (
+            parsed.type === 'screen.seek' &&
+            this.lastAblySeek &&
+            Date.now() - this.lastAblySeek.at < 2000 &&
+            Math.abs(this.lastAblySeek.sec - parsed.payload.positionSec) < 0.5
+          ) {
+            return;
           }
           this.handlers.onMessage(parsed);
         } catch {
@@ -322,5 +345,117 @@ export class ScreenWsClient {
     this.reconnectTimer = window.setTimeout(() => {
       void this.connect();
     }, delayMs);
+  }
+
+  private async connectAbly(): Promise<void> {
+    if (this.closedByCaller || this.ablyDisabled || !this.screenToken) return;
+    if (
+      this.ablyWs &&
+      (this.ablyWs.readyState === WebSocket.OPEN ||
+        this.ablyWs.readyState === WebSocket.CONNECTING)
+    ) {
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/screen/realtime-token${this.roomQuery()}`, {
+        headers: this.screenHeaders(),
+      });
+      if (!res.ok) {
+        this.scheduleAblyReconnect();
+        return;
+      }
+      const data = (await res.json()) as {
+        enabled?: boolean;
+        channel?: string;
+        tokenRequest?: {
+          keyName: string;
+          ttl: number;
+          timestamp: number;
+          capability: string;
+          nonce: string;
+          mac: string;
+        };
+      };
+      if (!data.enabled || !data.channel || !data.tokenRequest) {
+        this.ablyDisabled = true;
+        return;
+      }
+
+      const authRes = await fetch(
+        `https://rest.ably.io/keys/${encodeURIComponent(data.tokenRequest.keyName)}/requestToken`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data.tokenRequest),
+        },
+      );
+      if (!authRes.ok) {
+        this.scheduleAblyReconnect();
+        return;
+      }
+      const authData = (await authRes.json()) as { token?: string };
+      if (!authData.token || this.closedByCaller) return;
+
+      const channel = data.channel;
+      const ws = new WebSocket(
+        `wss://realtime.ably.io/?accessToken=${encodeURIComponent(authData.token)}&format=json&v=3`,
+      );
+      this.ablyWs = ws;
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ action: 10, channel }));
+        if (this.ablyRefreshTimer !== null) {
+          window.clearTimeout(this.ablyRefreshTimer);
+        }
+        this.ablyRefreshTimer = window.setTimeout(() => {
+          ws.close();
+        }, 50 * 60_000);
+      };
+
+      ws.onmessage = (ev) => {
+        try {
+          const frame = JSON.parse(String(ev.data)) as {
+            action?: number;
+            messages?: Array<{ data?: string }>;
+          };
+          if (frame.action !== 15 || !Array.isArray(frame.messages)) return;
+          for (const m of frame.messages) {
+            if (!m?.data) continue;
+            const msg = JSON.parse(m.data) as CoreToScreenMessage;
+            if (msg.type === 'screen.seek') {
+              this.lastAblySeek = {
+                sec: msg.payload.positionSec,
+                at: Date.now(),
+              };
+            }
+            this.handlers.onMessage(msg);
+          }
+        } catch {
+          // ignore
+        }
+      };
+
+      ws.onclose = () => {
+        if (this.ablyWs === ws) this.ablyWs = null;
+        this.scheduleAblyReconnect();
+      };
+
+      ws.onerror = () => {
+        ws.close();
+      };
+    } catch {
+      this.scheduleAblyReconnect();
+    }
+  }
+
+  private scheduleAblyReconnect(): void {
+    if (this.closedByCaller || this.ablyDisabled) return;
+    if (this.ablyReconnectTimer !== null) {
+      window.clearTimeout(this.ablyReconnectTimer);
+    }
+    this.ablyReconnectTimer = window.setTimeout(() => {
+      void this.connectAbly();
+    }, 4000);
   }
 }
