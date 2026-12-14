@@ -214,6 +214,22 @@ export function createHttpApp(options: {
     }
   });
 
+  app.post('/api/screen/rotate-code', (req: Request, res: Response) => {
+    const room = resolveScreenRoom(req);
+    if (!canAccessScreen(req, room)) {
+      res.status(403).json({
+        error: { code: 'FORBIDDEN', message: 'Screen rotate is local-only.' },
+      });
+      return;
+    }
+    const targetPairing = room?.pairing ?? pairing;
+    const targetEngine = room?.engine ?? engine;
+    const nextPairing = targetPairing.rotatePairingCode();
+    targetEngine.updatePairing(nextPairing);
+    room?.hub.broadcastState();
+    res.json({ ok: true, state: targetEngine.getState() });
+  });
+
   app.post('/api/screen/command', (req: Request, res: Response) => {
     const room = resolveScreenRoom(req);
     if (!canAccessScreen(req, room)) {

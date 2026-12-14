@@ -154,7 +154,8 @@ async function fetchScreenQrSvg() {
   try {
     const room = await getTvRoomId();
     const res = await fetch(
-      `${CORE_HTTP_BASE}/api/screen/qr?roomId=${encodeURIComponent(room)}`,
+      `${CORE_HTTP_BASE}/api/screen/qr?roomId=${encodeURIComponent(room)}&ts=${Date.now()}`,
+      { cache: 'no-store' },
     );
     if (res.ok) return await res.text();
   } catch {
@@ -436,8 +437,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
 
       if (tvModeEnabled && senderTabId === tvTabId) {
+        const needsStateRefresh =
+          !latestSession ||
+          Date.now() >= (latestSession.pairing?.expiresAtMs ?? 0);
         const [session, library, qrSvg] = await Promise.all([
-          latestSession ? Promise.resolve(latestSession) : fetchLatestScreenState(),
+          needsStateRefresh ? fetchLatestScreenState() : Promise.resolve(latestSession),
           fetchScreenLibrary(),
           fetchScreenQrSvg(),
         ]);
@@ -590,8 +594,23 @@ async function postScreenJson(pathWithQuery, bodyObj) {
   if (message.type === 'yuno.refresh_pairing') {
     void (async () => {
       await restoreState();
+      if (message.rotate) {
+        try {
+          const room = await getTvRoomId();
+          const res = await postScreenJson(
+            `/api/screen/rotate-code?roomId=${encodeURIComponent(room)}`,
+            {},
+          );
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.state) latestSession = data.state;
+          }
+        } catch {
+          // ignore
+        }
+      }
       const [session, qrSvg] = await Promise.all([
-        fetchLatestScreenState(),
+        message.rotate && latestSession ? Promise.resolve(latestSession) : fetchLatestScreenState(),
         fetchScreenQrSvg(),
       ]);
       if (session?.pairing?.code) {

@@ -264,6 +264,23 @@
           font-size: clamp(12px, 1.05vw, 18px);
           color: #D4D4D8;
         }
+        .refresh-btn {
+          margin-top: 14px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          background: #1B1B21;
+          color: #D4D4D8;
+          border-radius: 9999px;
+          padding: 7px 16px;
+          font-size: clamp(11px, 0.95vw, 15px);
+          font-weight: 500;
+          cursor: pointer;
+          transition: border-color 180ms ease, color 180ms ease;
+        }
+        .refresh-btn:hover { border-color: rgba(255, 0, 51, 0.6); color: #fff; }
       </style>
       <div class="wrap">
         <div class="glow"></div>
@@ -293,11 +310,15 @@
           <div class="card-label">Scan or enter code</div>
           <div class="code" id="idleCode">--- ---</div>
           <div class="lan" id="idleLan">127.0.0.1:7420</div>
+          <div><button class="refresh-btn" id="idleRefreshBtn" type="button">Refresh code</button></div>
         </div>
       </div>
     `;
 
     document.documentElement.appendChild(host);
+    shadow.getElementById('idleRefreshBtn').addEventListener('click', () => {
+      requestRotatePairing();
+    });
 
     idleRefs = {
       host,
@@ -582,6 +603,21 @@
           font-size: clamp(11px, 0.95vw, 16px);
           color: #A1A1AA;
         }
+        .pair-refresh {
+          margin-top: 14px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          background: #1E1E24;
+          color: #E4E4E7;
+          border-radius: 9999px;
+          padding: 8px 18px;
+          font-size: clamp(12px, 1vw, 16px);
+          font-weight: 500;
+          cursor: pointer;
+        }
+        .pair-refresh:hover { border-color: rgba(255, 0, 51, 0.65); color: #fff; }
       </style>
 
       <div class="pair-backdrop" id="pairBackdrop">
@@ -591,6 +627,7 @@
           <div class="pair-qr" id="pairQr"></div>
           <div class="pair-code" id="pairCode">--- ---</div>
           <div class="pair-lan" id="pairLan">127.0.0.1:7420</div>
+          <div><button class="pair-refresh" id="pairRefreshBtn" type="button">Refresh code</button></div>
         </div>
       </div>
 
@@ -628,6 +665,9 @@
 
     document.documentElement.appendChild(host);
     const unmuteBtn = shadow.getElementById('unmuteBtn');
+    shadow.getElementById('pairRefreshBtn').addEventListener('click', () => {
+      requestRotatePairing();
+    });
     unmuteBtn.addEventListener('click', () => {
       if (boundVideo && latestSession) {
         boundVideo.muted = false;
@@ -1552,6 +1592,24 @@
         durationSec: getReportedDuration(video),
       });
     }
+  }
+
+  function requestRotatePairing() {
+    if (!active) return;
+    lastPairingRefreshAt = Date.now();
+    chrome.runtime.sendMessage(
+      { type: 'yuno.refresh_pairing', rotate: true },
+      (resp) => {
+        if (chrome.runtime.lastError || !resp) return;
+        if (resp.session) latestSession = resp.session;
+        if (resp.qrSvg) latestQrSvg = resp.qrSvg;
+        if (isWatchPage()) {
+          renderHud();
+        } else {
+          renderIdleCanvas();
+        }
+      },
+    );
   }
 
   function maybeRefreshExpiredPairing() {

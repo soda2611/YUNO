@@ -26,7 +26,8 @@ export function loadConfig(overrides: Partial<CoreConfig> = {}): CoreConfig {
   const port = Number.isFinite(portRaw) && portRaw > 0 ? portRaw : 7420;
   const publicUrlRaw = process.env.PUBLIC_URL?.trim().replace(/\/+$/, '') || '';
   const publicUrl = publicUrlRaw.length > 0 ? publicUrlRaw : null;
-  const publicRemoteRaw = process.env.PUBLIC_REMOTE_URL?.trim().replace(/\/+$/, '') || '';
+  const publicRemoteRaw = (process.env.PUBLIC_REMOTE_URL?.trim().replace(/\/+$/, '') || '')
+    .replace(/\.vercal\.app\b/i, '.vercel.app');
   const publicRemoteUrl = publicRemoteRaw.length > 0 ? publicRemoteRaw : null;
   const dataDirEnv = process.env.YUNO_DATA_DIR?.trim() || './data';
   const dataDir = path.isAbsolute(dataDirEnv)
