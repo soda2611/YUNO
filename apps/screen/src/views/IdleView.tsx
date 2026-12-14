@@ -111,7 +111,7 @@ export function IdleView({ session, coreConnected }: IdleViewProps) {
       <div className="relative z-10 flex max-w-xl flex-col justify-between gap-12">
         <div>
           <div className="text-sm font-medium uppercase tracking-[0.25em] text-zinc-400">
-            {session?.deviceName ?? 'YUNO UI'}
+            {session?.deviceName ?? 'YouTube TV'}
           </div>
 
           <h1 className="mt-5 flex items-center gap-4 text-6xl font-semibold tracking-tight text-white lg:text-7xl">
@@ -122,7 +122,7 @@ export function IdleView({ session, coreConnected }: IdleViewProps) {
             <span>YouTube</span>
           </h1>
           <p className="mt-3 text-2xl font-normal text-zinc-300 lg:text-3xl">
-            YUNO UI · Entertainment, in sync.
+            Entertainment, in sync.
           </p>
         </div>
 
@@ -135,7 +135,7 @@ export function IdleView({ session, coreConnected }: IdleViewProps) {
                   : 'Ready to play — scan with your phone camera'}
               </span>
             ) : (
-              <span className="text-amber-300">Connecting to YUNO Core…</span>
+              <span className="text-amber-300">Connecting to TV…</span>
             )}
           </div>
         </div>

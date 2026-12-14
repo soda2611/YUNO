@@ -34,14 +34,9 @@ export function PairView({ busy, error, onPair }: PairViewProps) {
             </svg>
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight text-white">
-                YouTube
-              </h1>
-              <span className="rounded-md border border-white/10 bg-[#141418] px-1.5 py-0.5 text-[10px] font-medium tracking-wider text-zinc-400">
-                YUNO UI
-              </span>
-            </div>
+            <h1 className="text-2xl font-semibold tracking-tight text-white">
+              YouTube
+            </h1>
             <p className="text-sm text-zinc-400">Entertainment, in sync.</p>
           </div>
         </div>

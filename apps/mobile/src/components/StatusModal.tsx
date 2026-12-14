@@ -36,14 +36,9 @@ export function StatusModal({
       >
         <div className="flex items-center justify-between">
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-semibold text-white">
-                {session?.deviceName ?? 'YouTube TV'}
-              </h2>
-              <span className="rounded-md border border-white/10 bg-[#1E1E24] px-1.5 py-0.5 text-[10px] font-medium tracking-wider text-zinc-400">
-                YUNO UI
-              </span>
-            </div>
+            <h2 className="text-lg font-semibold text-white">
+              {session?.deviceName ?? 'YouTube TV'}
+            </h2>
             <p className="text-xs text-zinc-400">YouTube TV Experience</p>
           </div>
           <button
@@ -60,7 +55,7 @@ export function StatusModal({
           <div className="flex items-center justify-between rounded-2xl border border-white/5 bg-[#0A0A0C] px-4 py-3">
             <div className="flex items-center gap-3">
               <Smartphone className="h-4 w-4 text-zinc-400" />
-              <span className="text-sm text-zinc-200">Phone → YUNO Core</span>
+              <span className="text-sm text-zinc-200">Phone → TV Core</span>
             </div>
             <span
               className={`text-xs font-medium ${

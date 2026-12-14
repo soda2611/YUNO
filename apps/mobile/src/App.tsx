@@ -194,9 +194,6 @@ export function App() {
           <span className="text-lg font-semibold tracking-tight text-white">
             YouTube
           </span>
-          <span className="rounded-md border border-white/10 bg-[#141418] px-1.5 py-0.5 text-[10px] font-medium tracking-wider text-zinc-400">
-            YUNO
-          </span>
         </div>
 
         <button

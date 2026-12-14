@@ -549,25 +549,20 @@ export class YouTubeClient {
     let tracks: VideoTrack[] = [];
 
     if (cat === '10') {
-      const music = await this.fetchRssFeed(
-        'https://www.youtube.com/feeds/videos.xml?playlist_id=PL4fGSI1pDJn5kI81J1fYWK5eZRl1zJ5kM',
-      );
-      tracks = music.videos.slice(0, 24);
+      tracks = await this.searchVideosGuest('nhạc trẻ việt nam mới nhất vpop', regionCode);
     } else if (cat === '17') {
-      tracks = await this.fetchGuestTopicChannel('UCEgdi0XIXXZ-qJOFPf4JSKw', regionCode);
+      tracks = await this.searchVideosGuest('bóng đá việt nam highlights thể thao', regionCode);
     } else if (cat === '25') {
-      tracks = await this.fetchGuestTopicChannel('UCYfdidRxbB8Qhf0Nx7ioOYw', regionCode);
+      tracks = await this.searchVideosGuest('thời sự vtv24 tin tức việt nam hôm nay', regionCode);
     } else if (cat === '28') {
-      tracks = await this.fetchGuestTopicChannel('UCtFRv9O2AHqOZjjynzrv-xg', regionCode);
+      tracks = await this.searchVideosGuest('review công nghệ việt nam mới nhất', regionCode);
     } else {
-      // Guest Home feed: mix Music, Tech, Sports, and Live without using API quota
+      // Vietnam-focused Guest Home feed fallback (when TV Home Sync has not populated yet)
       const settled = await Promise.allSettled([
-        this.fetchRssFeed(
-          'https://www.youtube.com/feeds/videos.xml?playlist_id=PL4fGSI1pDJn5kI81J1fYWK5eZRl1zJ5kM',
-        ).then((r) => r.videos),
-        this.fetchGuestTopicChannel('UCtFRv9O2AHqOZjjynzrv-xg', regionCode),
-        this.fetchGuestTopicChannel('UCEgdi0XIXXZ-qJOFPf4JSKw', regionCode),
-        this.getLiveVideos(regionCode),
+        this.searchVideosGuest('nhạc việt mới nhất thịnh hành', regionCode),
+        this.searchVideosGuest('giải trí hài vlog việt nam mới nhất', regionCode),
+        this.searchVideosGuest('review công nghệ việt nam', regionCode),
+        this.searchVideosGuest('tin tức vtv24 hôm nay', regionCode),
       ]);
 
       const buckets = settled
@@ -601,11 +596,12 @@ export class YouTubeClient {
     const cached = this.liveCache.get(cacheKey);
     if (cached) return cached;
 
-    const liveOnly = await this.fetchGuestTopicChannel(
-      'UC4R8DWoMoI7CAwX8_LjQHig',
+    const results = await this.searchVideosGuest(
+      'trực tiếp vtv24 bóng đá game việt nam',
       regionCode,
-      true,
     );
+    const liveItems = results.filter((t) => t.isLive);
+    const liveOnly = liveItems.length >= 4 ? liveItems : results;
     for (const track of liveOnly) {
       this.videoCache.set(track.videoId, track);
     }

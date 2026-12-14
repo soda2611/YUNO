@@ -261,7 +261,7 @@
 
         <div class="left">
           <div class="brand-row">
-            <span id="deviceName">YUNO UI</span>
+            <span id="deviceName">YouTube TV</span>
           </div>
           <h1 style="display:flex;align-items:center;gap:18px;">
             <svg viewBox="0 0 28 20" style="width:56px;height:40px;flex-shrink:0;" aria-hidden="true">
@@ -270,7 +270,7 @@
             </svg>
             <span>YouTube</span>
           </h1>
-          <p class="tag">YUNO UI · Entertainment, in sync.</p>
+          <p class="tag">Entertainment, in sync.</p>
           <div class="status-pill">
             <span id="idleStatus">Ready — scan QR or pick a video on your phone</span>
           </div>
