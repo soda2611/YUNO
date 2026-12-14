@@ -162,6 +162,13 @@ export function useYunoSession() {
   );
 
   const unpair = useCallback(() => {
+    if (token) {
+      void fetch(apiUrl('/api/pair/disconnect'), {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        keepalive: true,
+      }).catch(() => {});
+    }
     localStorage.removeItem(STORAGE_TOKEN_KEY);
     localStorage.removeItem(STORAGE_DEVICE_ID_KEY);
     localStorage.removeItem(STORAGE_SERVER_URL_KEY);
@@ -182,7 +189,7 @@ export function useYunoSession() {
     setLiveHomeFeed(null);
     setLiveRelatedFeed(null);
     setWsConnected(false);
-  }, [activeTvId]);
+  }, [activeTvId, token, apiUrl]);
 
   const switchTv = useCallback(
     (tvId: string) => {
@@ -211,6 +218,15 @@ export function useYunoSession() {
       if (tvId === activeTvId) {
         unpair();
         return;
+      }
+      const target = savedTvs.find((t) => t.id === tvId);
+      if (target) {
+        const base = target.serverUrl.replace(/\/+$/, '');
+        void fetch(`${base}/api/pair/disconnect`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${target.token}` },
+          keepalive: true,
+        }).catch(() => {});
       }
       setSavedTvs((prev) => {
         const next = prev.filter((t) => t.id !== tvId);

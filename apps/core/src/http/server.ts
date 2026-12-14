@@ -396,6 +396,24 @@ export function createHttpApp(options: {
     });
   });
 
+  app.post('/api/pair/disconnect', requireMobileAuth, (req: Request, res: Response) => {
+    const auth = req.headers.authorization;
+    const token = auth?.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+    const room = (req as Request & { yunoRoom?: RoomContext }).yunoRoom;
+    const targetPairing = room?.pairing ?? pairing;
+    const targetEngine = room?.engine ?? engine;
+    const targetHub = room?.hub;
+
+    const removed = token ? targetPairing.removeDeviceByToken(token) : null;
+    if (removed) {
+      targetHub?.disconnectMobileDevice(removed.deviceId);
+      targetEngine.setDevices(targetPairing.getConnectedDevicesList());
+      targetHub?.broadcastState();
+      void targetHub?.persistNow();
+    }
+    res.json({ ok: true });
+  });
+
   app.get('/api/session', requireMobileAuth, (req: Request, res: Response) => {
     const room = (req as Request & { yunoRoom?: RoomContext }).yunoRoom;
     res.json({

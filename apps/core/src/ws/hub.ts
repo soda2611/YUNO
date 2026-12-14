@@ -75,6 +75,19 @@ export class WsHub {
     });
   }
 
+  public disconnectMobileDevice(deviceId: string): void {
+    for (const ws of this.mobileSockets) {
+      if (ws.deviceId === deviceId) {
+        this.mobileSockets.delete(ws);
+        try {
+          ws.close(1000, 'Device unpaired');
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+
   public broadcastFeedUpdate(payload: {
     kind: 'home' | 'related';
     videoId?: string;

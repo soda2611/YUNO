@@ -98,6 +98,14 @@ export class PairingService {
     return device;
   }
 
+  public removeDeviceByToken(token: string): StoredPairedDevice | null {
+    const dev = this.devicesByToken.get(token) ?? null;
+    if (!dev) return null;
+    this.devicesByToken.delete(token);
+    this.onlineDeviceIds.delete(dev.deviceId);
+    return dev;
+  }
+
   public markDeviceOnline(deviceId: string, online: boolean): void {
     if (online) {
       this.onlineDeviceIds.add(deviceId);

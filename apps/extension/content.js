@@ -329,12 +329,15 @@
       lastIdleQrSvg = latestQrSvg;
       refs.qrBox.innerHTML = latestQrSvg;
     }
+    const paired = latestSession?.connectedDevices?.length ?? 0;
     const online =
       latestSession?.connectedDevices?.filter((d) => d.connected).length ?? 0;
     refs.idleStatus.textContent =
       online > 0
         ? `${online} controller${online > 1 ? 's' : ''} connected — pick a video on your phone`
-        : 'Ready — scan QR or pick a video on your phone';
+        : paired > 0
+          ? `${paired} controller${paired > 1 ? 's' : ''} paired — ready`
+          : 'Ready — scan QR or pick a video on your phone';
   }
 
   function removeHud() {
@@ -663,7 +666,7 @@
 
   function onlineControllerCount() {
     if (!latestSession || !Array.isArray(latestSession.connectedDevices)) return null;
-    return latestSession.connectedDevices.filter((d) => d.connected).length;
+    return latestSession.connectedDevices.length;
   }
 
   function renderHud(reason) {
