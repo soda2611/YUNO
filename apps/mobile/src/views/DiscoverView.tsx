@@ -7,6 +7,7 @@ import {
   ListPlus,
   Loader2,
   Play,
+  RefreshCw,
   Search,
   X,
 } from 'lucide-react';
@@ -442,7 +443,7 @@ export function DiscoverView({
       {!showingSearchOrLink && (
         <>
           {/* Category Chips */}
-          <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 no-scrollbar min-[360px]:-mx-4 min-[360px]:px-4 md:-mx-6 md:px-6">
+          <div className="-mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-1 no-scrollbar min-[360px]:-mx-4 min-[360px]:px-4 md:-mx-6 md:px-6">
             {CATEGORIES.map((cat) => {
               const selected = categoryId === cat.id;
               return (
@@ -460,6 +461,27 @@ export function DiscoverView({
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => {
+                setFeedLoading(true);
+                setFeedPage(0);
+                void onFetchFeed(categoryId, 0)
+                  .then((res) => {
+                    if (!res.errorMessage) {
+                      setFeedResults(res.results);
+                      setFeedHasMore(res.results.length > 0);
+                    }
+                  })
+                  .finally(() => setFeedLoading(false));
+              }}
+              disabled={feedLoading}
+              className="yuno-press ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#141418] text-zinc-400 hover:text-white disabled:opacity-40"
+              aria-label="Refresh feed"
+              title="Refresh feed"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${feedLoading ? 'animate-spin' : ''}`} />
+            </button>
           </div>
 
           {feedLoading ? (

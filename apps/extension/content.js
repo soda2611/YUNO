@@ -28,6 +28,8 @@
   let homeFetchInFlight = false;
   let lastAdActive = false;
   let pausedByNoController = false;
+  let adSkipTimer = null;
+  let autoplaySyncTimer = null;
 
   function isWatchPage() {
     const p = window.location.pathname;
@@ -794,9 +796,37 @@
     return ad;
   }
 
+  function tryAutoSkipAd() {
+    if (!active || !isWatchPage() || !isAdActive()) return false;
+    const skipBtn = document.querySelector(
+      '#movie_player .ytp-skip-ad-button, #movie_player .ytp-ad-skip-button-modern, #movie_player .ytp-ad-skip-button, #movie_player button[id^="skip-button"]',
+    );
+    if (skipBtn && skipBtn.offsetParent !== null && !skipBtn.disabled) {
+      skipBtn.click();
+      return true;
+    }
+    return false;
+  }
+
   function syncAdState() {
     if (!active || !isWatchPage()) return;
     const ad = isAdActive();
+    if (ad) {
+      tryAutoSkipAd();
+      if (!adSkipTimer) {
+        adSkipTimer = setInterval(() => {
+          if (!active || !isWatchPage() || !isAdActive()) {
+            clearInterval(adSkipTimer);
+            adSkipTimer = null;
+            return;
+          }
+          tryAutoSkipAd();
+        }, 600);
+      }
+    } else if (adSkipTimer) {
+      clearInterval(adSkipTimer);
+      adSkipTimer = null;
+    }
     if (ad === lastAdActive) return;
     lastAdActive = ad;
 
@@ -1280,16 +1310,15 @@
     }, delayMs);
   }
 
-  function syncExternalAutoplayTrack(video) {
+  function syncExternalAutoplayTrack(video, retryCount = 0) {
     if (!active || !isWatchPage() || pendingLoad || isAdActive()) return;
     const urlVid = getVideoIdFromUrl();
-    const sessionVid = latestSession?.playback?.currentItem?.track?.videoId || null;
+    const prevTrack = latestSession?.playback?.currentItem?.track;
+    const sessionVid = prevTrack?.videoId || null;
     if (!urlVid || urlVid === sessionVid || lastSyncedAutoplayId === urlVid) {
       return;
     }
 
-    lastSyncedAutoplayId = urlVid;
-    currentVideoId = urlVid;
     const titleEl = document.querySelector(
       'h1.ytd-watch-metadata yt-formatted-string, #title h1 yt-formatted-string',
     );
@@ -1301,6 +1330,21 @@
       document.title.replace(/\s*-\s*YouTube$/, '').trim() ||
       'YouTube Video';
     const channelTitle = channelEl?.textContent?.trim() || 'YouTube';
+
+    if (
+      retryCount < 2 &&
+      ((prevTrack?.title && rawTitle === prevTrack.title) || rawTitle === 'YouTube')
+    ) {
+      if (autoplaySyncTimer) clearTimeout(autoplaySyncTimer);
+      autoplaySyncTimer = setTimeout(() => {
+        autoplaySyncTimer = null;
+        syncExternalAutoplayTrack(video, retryCount + 1);
+      }, 400);
+      return;
+    }
+
+    lastSyncedAutoplayId = urlVid;
+    currentVideoId = urlVid;
 
     chrome.runtime.sendMessage(
       {
@@ -1609,6 +1653,14 @@
       clearTimeout(autonavFallbackTimer);
       autonavFallbackTimer = null;
     }
+    if (adSkipTimer) {
+      clearInterval(adSkipTimer);
+      adSkipTimer = null;
+    }
+    if (autoplaySyncTimer) {
+      clearTimeout(autoplaySyncTimer);
+      autoplaySyncTimer = null;
+    }
     if (homeFeedTimer) {
       clearTimeout(homeFeedTimer);
       homeFeedTimer = null;
@@ -1765,6 +1817,14 @@
     if (autonavFallbackTimer) {
       clearTimeout(autonavFallbackTimer);
       autonavFallbackTimer = null;
+    }
+    if (adSkipTimer) {
+      clearInterval(adSkipTimer);
+      adSkipTimer = null;
+    }
+    if (autoplaySyncTimer) {
+      clearTimeout(autoplaySyncTimer);
+      autoplaySyncTimer = null;
     }
     if (homeFeedTimer) {
       clearTimeout(homeFeedTimer);

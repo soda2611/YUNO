@@ -379,6 +379,13 @@ export function App() {
           onFetchRelated={yuno.fetchRelated}
           liveRelatedFeed={yuno.liveRelatedFeed}
           onPlayTrack={(track) => yuno.sendCommand('cmd.play_now', { track })}
+          onPlayQueueItem={(queueItemId) =>
+            yuno.sendCommand('cmd.queue_play_item', { queueItemId })
+          }
+          onRemoveQueueItem={(queueItemId) =>
+            yuno.sendCommand('cmd.queue_remove', { queueItemId })
+          }
+          onClearQueue={() => yuno.sendCommand('cmd.queue_clear', {})}
           onSeekLive={() => yuno.sendCommand('cmd.seek_live', {})}
           onStop={() => yuno.sendCommand('cmd.stop', {})}
           onPingOverlay={() => yuno.sendCommand('cmd.ping_overlay', {})}

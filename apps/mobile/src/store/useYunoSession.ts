@@ -402,8 +402,38 @@ export function useYunoSession() {
     clientRef.current = client;
     client.start();
 
+    const syncSessionNow = () => {
+      if (cancelled) return;
+      fetch(apiUrl('/api/session'), {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then(async (res) => {
+          if (res.status === 401) {
+            unpair();
+            return;
+          }
+          if (!res.ok) return;
+          const data = (await res.json()) as { state?: SessionState };
+          if (!cancelled && data.state) {
+            setSession(data.state);
+            setLivePositionSec(data.state.playback.positionSec);
+          }
+        })
+        .catch(() => {});
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncSessionNow();
+      }
+    };
+    window.addEventListener('focus', syncSessionNow);
+    document.addEventListener('visibilitychange', handleVisibility);
+
     return () => {
       cancelled = true;
+      window.removeEventListener('focus', syncSessionNow);
+      document.removeEventListener('visibilitychange', handleVisibility);
       client.stop();
       if (clientRef.current === client) {
         clientRef.current = null;

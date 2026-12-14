@@ -7,6 +7,7 @@ import {
   Gauge,
   Heart,
   ListMusic,
+  ListVideo,
   Loader2,
   Maximize,
   Minimize,
@@ -18,8 +19,10 @@ import {
   SkipBack,
   SkipForward,
   Square,
+  Trash2,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import type { SessionState, VideoTrack } from '@yuno/protocol';
 import { TrackThumbnail } from '../components/TrackThumbnail';
@@ -64,6 +67,9 @@ interface NowPlayingSheetProps {
     tracks: VideoTrack[];
   } | null;
   onPlayTrack: (track: VideoTrack) => void;
+  onPlayQueueItem?: (queueItemId: string) => void;
+  onRemoveQueueItem?: (queueItemId: string) => void;
+  onClearQueue?: () => void;
   onSeekLive: () => void;
   onStop: () => void;
   onPingOverlay: () => void;
@@ -94,6 +100,9 @@ export function NowPlayingSheet({
   onFetchRelated,
   liveRelatedFeed,
   onPlayTrack,
+  onPlayQueueItem,
+  onRemoveQueueItem,
+  onClearQueue,
   onSeekLive,
   onStop,
   onPingOverlay,
@@ -107,6 +116,7 @@ export function NowPlayingSheet({
   const [playlistTitle, setPlaylistTitle] = useState<string | undefined>(undefined);
   const [playlistTracks, setPlaylistTracks] = useState<VideoTrack[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(false);
+  const [listTab, setListTab] = useState<'upnext' | 'mix' | 'queue'>('upnext');
 
   const liveItem = session.playback.currentItem;
   const liveVideoId = liveItem?.track.videoId ?? null;
@@ -451,6 +461,17 @@ export function NowPlayingSheet({
           <button
             type="button"
             onClick={() => {
+              if (session.queue.length > 0) {
+                onNext();
+                return;
+              }
+              if (playlistTracks.length > 1) {
+                const idx = playlistTracks.findIndex((t) => t.videoId === liveVideoId);
+                if (idx >= 0 && idx + 1 < playlistTracks.length) {
+                  onPlayTrack(playlistTracks[idx + 1]);
+                  return;
+                }
+              }
               if (related.length > 0) {
                 onPlayTrack(related[0]);
               } else {
@@ -674,10 +695,59 @@ export function NowPlayingSheet({
         </div>
         </div>
 
-        {/* Live YouTube Mix / Playlist & Suggestions (Up Next) */}
+        {/* Live YouTube Mix / Playlist, Up Next & Queue */}
         {track.source !== 'local' && (
-          <div className="mt-1 flex flex-col gap-4 lg:mt-0">
-            {playlistTracks.length > 0 && (
+          <div className="mt-1 flex flex-col gap-3 lg:mt-0">
+            <div className="flex items-center gap-1.5 rounded-2xl border border-white/10 bg-[#141418] p-1">
+              <button
+                type="button"
+                onClick={() => setListTab('upnext')}
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium transition ${
+                  listTab === 'upnext'
+                    ? 'bg-[#FF0033] text-white'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <span>Up Next</span>
+                {related.length > 0 && (
+                  <span className="text-[10px] opacity-80">({related.length})</span>
+                )}
+              </button>
+
+              {playlistTracks.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setListTab('mix')}
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium transition ${
+                    listTab === 'mix'
+                      ? 'bg-[#FF0033] text-white'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  <ListMusic className="h-3.5 w-3.5" />
+                  <span>Mix</span>
+                  <span className="text-[10px] opacity-80">({playlistTracks.length})</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setListTab('queue')}
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium transition ${
+                  listTab === 'queue'
+                    ? 'bg-[#FF0033] text-white'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <ListVideo className="h-3.5 w-3.5" />
+                <span>Queue</span>
+                {session.queue.length > 0 && (
+                  <span className="text-[10px] opacity-80">({session.queue.length})</span>
+                )}
+              </button>
+            </div>
+
+            {listTab === 'mix' && playlistTracks.length > 0 && (
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#FF2A4B]">
@@ -686,12 +756,9 @@ export function NowPlayingSheet({
                       {playlistTitle || 'YouTube Mix / Playlist'}
                     </span>
                   </span>
-                  <span className="shrink-0 text-[11px] text-zinc-500">
-                    {playlistTracks.length}
-                  </span>
                 </div>
 
-                <div className="flex max-h-64 flex-col gap-1.5 overflow-y-auto rounded-2xl border border-white/10 bg-[#111115] p-2">
+                <div className="flex max-h-96 flex-col gap-1.5 overflow-y-auto rounded-2xl border border-white/10 bg-[#111115] p-2">
                   {playlistTracks.map((pt, idx) => {
                     const isCurrent = pt.videoId === liveVideoId;
                     return (
@@ -728,6 +795,78 @@ export function NowPlayingSheet({
               </div>
             )}
 
+            {listTab === 'queue' && (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
+                    Up Next Queue ({session.queue.length})
+                  </span>
+                  {session.queue.length > 0 && onClearQueue && (
+                    <button
+                      type="button"
+                      onClick={onClearQueue}
+                      className="yuno-press flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-zinc-400 hover:bg-white/5 hover:text-[#FF2A4B]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Clear</span>
+                    </button>
+                  )}
+                </div>
+
+                {session.queue.length === 0 ? (
+                  <div className="rounded-2xl border border-white/5 bg-[#141418] px-4 py-6 text-center text-xs text-zinc-500">
+                    Queue is empty. Tap + on any video in Home or Search to queue it.
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {session.queue.map((item, idx) => (
+                      <div
+                        key={item.queueItemId}
+                        className="flex items-center gap-2 rounded-2xl border border-white/5 bg-[#141418] p-2"
+                      >
+                        <span className="w-4 shrink-0 text-center font-mono text-[11px] text-zinc-500">
+                          {idx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onPlayQueueItem
+                              ? onPlayQueueItem(item.queueItemId)
+                              : onPlayTrack(item.track)
+                          }
+                          className="yuno-press flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                        >
+                          <TrackThumbnail
+                            track={item.track}
+                            className="h-12 w-20 shrink-0 rounded-xl"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="line-clamp-2 text-xs font-medium text-white">
+                              {item.track.title}
+                            </div>
+                            <div className="mt-0.5 truncate text-[11px] text-zinc-400">
+                              {item.track.channelTitle}
+                            </div>
+                          </div>
+                        </button>
+                        {onRemoveQueueItem && (
+                          <button
+                            type="button"
+                            onClick={() => onRemoveQueueItem(item.queueItemId)}
+                            className="yuno-press flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:bg-[#FF0033]/15 hover:text-[#FF2A4B]"
+                            aria-label="Remove from queue"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {(listTab === 'upnext' || (listTab === 'mix' && playlistTracks.length === 0)) && (
             <div className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
@@ -803,6 +942,7 @@ export function NowPlayingSheet({
               </div>
             )}
             </div>
+            )}
           </div>
         )}
       </div>
