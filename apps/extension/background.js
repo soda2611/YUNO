@@ -788,9 +788,10 @@ async function connectAbly(roomOverride) {
   }
   const room = roomOverride || (await getTvRoomId());
   try {
+    const headers = await screenHeaders();
     const res = await fetch(
       `${CORE_HTTP_BASE}/api/screen/realtime-token?roomId=${encodeURIComponent(room)}`,
-      { headers: screenHeaders(room) },
+      { headers },
     );
     if (!res.ok) {
       scheduleAblyReconnect(room);
