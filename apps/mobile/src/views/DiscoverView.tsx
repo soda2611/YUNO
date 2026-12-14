@@ -619,7 +619,7 @@ function FeedCard({
           className="aspect-video w-full h-auto rounded-none"
         />
         {track.playlistId && (
-          <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-md bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+          <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
             <ListMusic className="h-3 w-3 text-[#FF2A4B]" />
             <span>Mix / Playlist</span>
           </span>
