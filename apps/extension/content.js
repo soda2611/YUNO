@@ -254,16 +254,6 @@
           font-weight: 700;
           letter-spacing: 0.2em;
         }
-        .lan {
-          margin-top: 14px;
-          display: inline-block;
-          padding: 8px 18px;
-          border-radius: 9999px;
-          background: #1E1E24;
-          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-          font-size: clamp(12px, 1.05vw, 18px);
-          color: #D4D4D8;
-        }
         .refresh-btn {
           margin-top: 14px;
           display: inline-flex;
@@ -309,7 +299,6 @@
           <div class="qr-box" id="qrBox"></div>
           <div class="card-label">Scan or enter code</div>
           <div class="code" id="idleCode">--- ---</div>
-          <div class="lan" id="idleLan">127.0.0.1:7420</div>
           <div><button class="refresh-btn" id="idleRefreshBtn" type="button">Refresh code</button></div>
         </div>
       </div>
@@ -326,7 +315,6 @@
       idleClock: shadow.getElementById('idleClock'),
       idleStatus: shadow.getElementById('idleStatus'),
       idleCode: shadow.getElementById('idleCode'),
-      idleLan: shadow.getElementById('idleLan'),
       qrBox: shadow.getElementById('qrBox'),
     };
     return idleRefs;
@@ -343,9 +331,6 @@
     if (code) {
       refs.idleCode.textContent = `${code.slice(0, 3)} ${code.slice(3)}`;
     }
-    if (latestSession?.pairing?.lanUrl) {
-      refs.idleLan.textContent = latestSession.pairing.lanUrl.replace('http://', '');
-    }
     if (latestQrSvg && latestQrSvg !== lastIdleQrSvg) {
       lastIdleQrSvg = latestQrSvg;
       refs.qrBox.innerHTML = latestQrSvg;
@@ -355,10 +340,10 @@
       latestSession?.connectedDevices?.filter((d) => d.connected).length ?? 0;
     refs.idleStatus.textContent =
       online > 0
-        ? `${online} controller${online > 1 ? 's' : ''} connected — pick a video on your phone`
+        ? 'Connected — pick a video on your phone'
         : paired > 0
-          ? `${paired} controller${paired > 1 ? 's' : ''} paired — ready`
-          : 'Ready — scan QR or pick a video on your phone';
+          ? 'Ready — pick a video on your phone'
+          : 'Ready — scan QR with your phone';
   }
 
   function removeHud() {
@@ -593,16 +578,6 @@
           letter-spacing: 0.2em;
           color: #fff;
         }
-        .pair-lan {
-          margin-top: 10px;
-          display: inline-block;
-          padding: 6px 14px;
-          border-radius: 9999px;
-          background: #1E1E24;
-          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-          font-size: clamp(11px, 0.95vw, 16px);
-          color: #A1A1AA;
-        }
         .pair-refresh {
           margin-top: 14px;
           display: inline-flex;
@@ -622,16 +597,15 @@
 
       <div class="pair-backdrop" id="pairBackdrop">
         <div class="pair-popover">
-          <div class="pair-kicker">No Controller Connected</div>
-          <div class="pair-sub">Scan QR or enter code to resume playback</div>
+          <div class="pair-kicker">Connect Your Phone</div>
+          <div class="pair-sub">Scan QR or enter code to resume</div>
           <div class="pair-qr" id="pairQr"></div>
           <div class="pair-code" id="pairCode">--- ---</div>
-          <div class="pair-lan" id="pairLan">127.0.0.1:7420</div>
           <div><button class="pair-refresh" id="pairRefreshBtn" type="button">Refresh code</button></div>
         </div>
       </div>
 
-      <button class="unmute-btn" id="unmuteBtn">Audio muted by browser — click anywhere on TV to unmute</button>
+      <button class="unmute-btn" id="unmuteBtn">Click anywhere to unmute</button>
 
       <div class="hud" id="hud">
         <div class="vol-pill" id="volPill">
@@ -699,7 +673,6 @@
       pairBackdrop: shadow.getElementById('pairBackdrop'),
       pairQr: shadow.getElementById('pairQr'),
       pairCode: shadow.getElementById('pairCode'),
-      pairLan: shadow.getElementById('pairLan'),
     };
     return hudRefs;
   }
@@ -737,7 +710,11 @@
 
     if (track) {
       refs.trackTitle.textContent = track.title;
-      refs.trackChannel.textContent = track.channelTitle;
+      const resolvedChannel =
+        track.channelTitle && track.channelTitle !== 'YouTube'
+          ? track.channelTitle
+          : getWatchPageChannelName() || track.channelTitle || 'YouTube';
+      refs.trackChannel.textContent = resolvedChannel;
     }
 
     const next = latestSession?.queue?.[0]?.track;
@@ -778,9 +755,6 @@
       const code = latestSession?.pairing?.code;
       if (code) {
         refs.pairCode.textContent = `${code.slice(0, 3)} ${code.slice(3)}`;
-      }
-      if (latestSession?.pairing?.lanUrl) {
-        refs.pairLan.textContent = latestSession.pairing.lanUrl.replace('http://', '');
       }
       if (latestQrSvg && latestQrSvg !== lastPopoverQrSvg) {
         lastPopoverQrSvg = latestQrSvg;
@@ -926,6 +900,64 @@
     }
   }
 
+  function getWatchPageChannelName() {
+    const selectors = [
+      '#owner #channel-name #text a',
+      '#owner #channel-name a',
+      '#owner ytd-channel-name #text',
+      'ytd-video-owner-renderer #channel-name #text a',
+      'ytd-video-owner-renderer #channel-name a',
+      '#upload-info #channel-name a',
+      'ytd-watch-metadata #channel-name #text',
+      'ytd-watch-metadata ytd-channel-name a',
+    ];
+    for (const sel of selectors) {
+      const nodes = document.querySelectorAll(sel);
+      for (const el of nodes) {
+        const txt = el?.textContent?.trim();
+        if (txt && txt !== 'YouTube') return txt;
+      }
+    }
+    return '';
+  }
+
+  function pickChannelFromCard(card) {
+    const selectors = [
+      'ytd-channel-name #text a',
+      'ytd-channel-name #text',
+      '#channel-name #text a',
+      '#channel-name a',
+      '.yt-content-metadata-view-model__metadata-row a',
+      '.yt-content-metadata-view-model__metadata-row span.yt-core-attributed-string',
+      'ytd-channel-name yt-formatted-string',
+      '#channel-name yt-formatted-string',
+    ];
+    for (const sel of selectors) {
+      const nodes = card.querySelectorAll(sel);
+      for (const el of nodes) {
+        const txt = el?.textContent?.trim();
+        if (txt) {
+          return { text: txt, el };
+        }
+      }
+    }
+    return { text: 'YouTube', el: null };
+  }
+
+  function extractChannelFromLockup(meta, isMix) {
+    const rows = meta?.metadata?.contentMetadataViewModel?.metadataRows || [];
+    for (const row of rows) {
+      const parts = Array.isArray(row?.metadataParts) ? row.metadataParts : [];
+      for (const part of parts) {
+        const txt = extractTextFromRuns(part?.text);
+        if (txt && !/^\d[\d.,\s]*[KMBNTkmbnt]?\s*(views|lượt xem|watching)/i.test(txt)) {
+          return txt;
+        }
+      }
+    }
+    return isMix ? 'YouTube Mix' : 'YouTube';
+  }
+
   function extractTrackFromElement(card, seen) {
     const link = card.querySelector('a[href*="/watch?v="]');
     if (!link) return null;
@@ -954,10 +986,7 @@
       link.getAttribute('aria-label')?.trim() ||
       'YouTube Video';
 
-    const chEl = card.querySelector(
-      'ytd-channel-name a, #channel-name a, .yt-content-metadata-view-model__metadata-row a, ytd-channel-name yt-formatted-string, #channel-name yt-formatted-string, .yt-content-metadata-view-model__metadata-row span',
-    );
-    const channelTitle = chEl?.textContent?.trim() || 'YouTube';
+    const { text: channelTitle, el: chEl } = pickChannelFromCard(card);
     let channelId;
     const chHref = chEl?.getAttribute?.('href') || '';
     const chMatch = /\/channel\/(UC[A-Za-z0-9_-]+)/.exec(chHref);
@@ -1111,10 +1140,7 @@
           seen.add(lvmVid);
           const meta = lvm.metadata?.lockupMetadataViewModel;
           const title = extractTextFromRuns(meta?.title) || 'YouTube Video';
-          const rows = meta?.metadata?.contentMetadataViewModel?.metadataRows || [];
-          const channelTitle =
-            extractTextFromRuns(rows[0]?.metadataParts?.[0]?.text) ||
-            (lvmPid ? 'YouTube Mix' : 'YouTube');
+          const channelTitle = extractChannelFromLockup(meta, Boolean(lvmPid));
           const overlays =
             lvm.contentImage?.thumbnailViewModel?.overlays || [];
           let badgeText = '';
@@ -1370,18 +1396,17 @@
     const titleEl = document.querySelector(
       'h1.ytd-watch-metadata yt-formatted-string, #title h1 yt-formatted-string',
     );
-    const channelEl = document.querySelector(
-      '#owner #channel-name a, ytd-channel-name a',
-    );
     const rawTitle =
       titleEl?.textContent?.trim() ||
       document.title.replace(/\s*-\s*YouTube$/, '').trim() ||
       'YouTube Video';
-    const channelTitle = channelEl?.textContent?.trim() || 'YouTube';
+    const channelTitle = getWatchPageChannelName() || 'YouTube';
 
     if (
-      retryCount < 2 &&
-      ((prevTrack?.title && rawTitle === prevTrack.title) || rawTitle === 'YouTube')
+      retryCount < 3 &&
+      ((prevTrack?.title && rawTitle === prevTrack.title) ||
+        rawTitle === 'YouTube' ||
+        channelTitle === 'YouTube')
     ) {
       if (autoplaySyncTimer) clearTimeout(autoplaySyncTimer);
       autoplaySyncTimer = setTimeout(() => {

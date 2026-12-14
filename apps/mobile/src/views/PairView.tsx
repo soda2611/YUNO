@@ -18,6 +18,7 @@ export function PairView({
 }: PairViewProps) {
   const [code, setCode] = useState('');
   const [serverUrl, setServerUrl] = useState(defaultServerUrl);
+  const [showCustomServer, setShowCustomServer] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const pwa = usePwaInstall();
 
@@ -59,9 +60,9 @@ export function PairView({
         </div>
 
         <div className="mt-8 rounded-3xl border border-white/10 bg-[#141418] p-6 shadow-2xl">
-          <h2 className="text-lg font-medium text-white">Scan QR to Remote</h2>
+          <h2 className="text-lg font-medium text-white">Connect to TV</h2>
           <p className="mt-1 text-sm text-zinc-400">
-            Scan the QR code on any TV to start controlling it right away.
+            Scan the QR code on your TV screen to start controlling it.
           </p>
 
           <button
@@ -100,14 +101,16 @@ export function PairView({
               className="w-full rounded-2xl border border-white/10 bg-[#0A0A0C] px-4 py-3 text-center font-mono text-xl font-semibold tracking-[0.28em] text-white placeholder:text-zinc-600 focus:border-[#FF0033] focus:outline-none"
             />
 
-            <input
-              type="text"
-              value={serverUrl}
-              onChange={(e) => setServerUrl(e.target.value)}
-              placeholder="TV Address (optional, e.g. 192.168.1.5:7420)"
-              autoComplete="off"
-              className="mt-3 w-full rounded-2xl border border-white/10 bg-[#0A0A0C] px-4 py-2.5 font-mono text-xs text-white placeholder:text-zinc-600 focus:border-[#FF0033] focus:outline-none"
-            />
+            {showCustomServer && (
+              <input
+                type="text"
+                value={serverUrl}
+                onChange={(e) => setServerUrl(e.target.value)}
+                placeholder="Custom server URL (optional)"
+                autoComplete="off"
+                className="mt-3 w-full rounded-2xl border border-white/10 bg-[#0A0A0C] px-4 py-2.5 font-mono text-xs text-white placeholder:text-zinc-600 focus:border-[#FF0033] focus:outline-none"
+              />
+            )}
 
             {error && (
               <div className="mt-3 rounded-xl border border-[#FF0033]/35 bg-[#FF0033]/10 px-3.5 py-2.5 text-sm text-red-200">
@@ -123,6 +126,16 @@ export function PairView({
               <span>Connect</span>
               <ArrowRight className="h-4 w-4" />
             </button>
+
+            <div className="mt-3 text-center">
+              <button
+                type="button"
+                onClick={() => setShowCustomServer((v) => !v)}
+                className="text-[11px] text-zinc-500 hover:text-zinc-300"
+              >
+                {showCustomServer ? 'Hide custom server' : 'Custom server'}
+              </button>
+            </div>
           </form>
         </div>
 

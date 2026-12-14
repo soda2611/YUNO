@@ -1,4 +1,4 @@
-import { Download, Monitor, Smartphone, Unplug, X } from 'lucide-react';
+import { Download, Tv, Unplug, X } from 'lucide-react';
 import type { SessionState } from '@yuno/protocol';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { usePwaInstall } from '../hooks/usePwaInstall';
@@ -22,8 +22,17 @@ export function StatusModal({
   const pwa = usePwaInstall();
   if (!mounted) return null;
 
-  const onlineDevices =
-    session?.connectedDevices.filter((d) => d.connected) ?? [];
+  const statusText = !wsConnected
+    ? 'Reconnecting…'
+    : session?.screenConnected
+      ? 'Connected'
+      : 'TV Offline';
+
+  const statusClass = !wsConnected
+    ? 'text-amber-400'
+    : session?.screenConnected
+      ? 'text-emerald-400'
+      : 'text-[#FF2A4B]';
 
   return (
     <div
@@ -41,7 +50,7 @@ export function StatusModal({
             <h2 className="text-lg font-semibold text-white">
               {session?.deviceName ?? 'YouTube TV'}
             </h2>
-            <p className="text-xs text-zinc-400">YouTube TV Experience</p>
+            <p className="text-xs text-zinc-400">TV Remote</p>
           </div>
           <button
             type="button"
@@ -56,33 +65,15 @@ export function StatusModal({
         <div className="mt-5 space-y-2.5">
           <div className="flex items-center justify-between rounded-2xl border border-white/5 bg-[#0A0A0C] px-4 py-3">
             <div className="flex items-center gap-3">
-              <Smartphone className="h-4 w-4 text-zinc-400" />
-              <span className="text-sm text-zinc-200">Phone → TV Core</span>
+              <Tv className="h-4 w-4 text-zinc-400" />
+              <span className="text-sm text-zinc-200">Connection</span>
             </div>
-            <span
-              className={`text-xs font-medium ${
-                wsConnected ? 'text-emerald-400' : 'text-amber-400'
-              }`}
-            >
-              {wsConnected ? 'Connected' : 'Reconnecting'}
+            <span className={`text-xs font-medium ${statusClass}`}>
+              {statusText}
             </span>
           </div>
 
-          <div className="flex items-center justify-between rounded-2xl border border-white/5 bg-[#0A0A0C] px-4 py-3">
-            <div className="flex items-center gap-3">
-              <Monitor className="h-4 w-4 text-zinc-400" />
-              <span className="text-sm text-zinc-200">TV Display</span>
-            </div>
-            <span
-              className={`text-xs font-medium ${
-                session?.screenConnected ? 'text-emerald-400' : 'text-[#FF2A4B]'
-              }`}
-            >
-              {session?.screenConnected ? 'Ready' : 'Offline'}
-            </span>
-          </div>
-
-          {session?.pairing && (
+          {session?.pairing?.code && (
             <div className="flex items-center justify-between rounded-2xl border border-white/5 bg-[#0A0A0C] px-4 py-3">
               <span className="text-sm text-zinc-400">Pair Code</span>
               <span className="font-mono text-sm font-semibold tracking-widest text-white">
@@ -90,20 +81,6 @@ export function StatusModal({
               </span>
             </div>
           )}
-
-          <div className="flex items-center justify-between rounded-2xl border border-white/5 bg-[#0A0A0C] px-4 py-3">
-            <span className="text-sm text-zinc-400">Account</span>
-            <span className="text-sm font-medium text-white">
-              YouTube Guest (Local)
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between rounded-2xl border border-white/5 bg-[#0A0A0C] px-4 py-3">
-            <span className="text-sm text-zinc-400">Active Controllers</span>
-            <span className="text-sm font-medium text-white">
-              {onlineDevices.length}
-            </span>
-          </div>
         </div>
 
         {!pwa.isInstalled && (
@@ -120,12 +97,12 @@ export function StatusModal({
             ) : pwa.isIos ? (
               <div className="rounded-2xl border border-white/10 bg-[#0A0A0C] px-4 py-3 text-center text-xs text-zinc-400">
                 Tap <strong className="text-zinc-200">Share</strong> →{' '}
-                <strong className="text-zinc-200">Add to Home Screen</strong> to install as an app.
+                <strong className="text-zinc-200">Add to Home Screen</strong> to install.
               </div>
             ) : (
               <div className="rounded-2xl border border-white/10 bg-[#0A0A0C] px-4 py-3 text-center text-xs text-zinc-400">
                 Open browser menu (<strong className="text-zinc-200">⋮</strong>) →{' '}
-                <strong className="text-zinc-200">Install app / Add to Home screen</strong>.
+                <strong className="text-zinc-200">Add to Home screen</strong>.
               </div>
             )}
           </div>
@@ -140,7 +117,7 @@ export function StatusModal({
           className="yuno-press mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-[#FF0033]/30 bg-[#FF0033]/10 px-4 py-3 text-sm font-medium text-red-200 hover:bg-[#FF0033]/20"
         >
           <Unplug className="h-4 w-4" />
-          <span>Disconnect / Scan Another TV</span>
+          <span>Switch TV</span>
         </button>
 
         <div className="mt-6 border-t border-white/5 pt-4 text-center">

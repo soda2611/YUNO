@@ -4,6 +4,7 @@ import type {
   MobileCommand,
   OverlayPayload,
   PairingInfo,
+  PersistedSessionSeed,
   PlaybackStatus,
   QueueItem,
   SessionState,
@@ -11,6 +12,8 @@ import type {
   TvDisplayMode,
   VideoTrack,
 } from '@yuno/protocol';
+
+export type { PersistedSessionSeed };
 import {
   addToQueue,
   createQueueItem,
@@ -58,19 +61,10 @@ export interface TransitionEffects {
   cancelPendingTimers?: boolean;
 }
 
-export interface PersistedSessionSeed {
-  currentItem: QueueItem | null;
-  positionSec: number;
-  wasPlaying: boolean;
-  volume: number;
-  muted: boolean;
-  queue: QueueItem[];
-  savedAtMs: number;
-}
-
 const MAX_HISTORY_ITEMS = 20;
 const MAX_CONSECUTIVE_ERRORS = 3;
 const RECOVERY_MAX_AGE_MS = 10 * 60 * 1000;
+const RESTORE_ITEM_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const OVERLAY_HIDE_MS = 3500;
 
 const YT_ERROR_MESSAGES: Record<number, string> = {
@@ -111,13 +105,18 @@ export class PlaybackEngine {
     this.nowFn = options.now ?? (() => Date.now());
     const nowMs = this.nowFn();
     const seed = options.seed ?? null;
+    const seedAgeMs = seed !== null ? Math.max(0, nowMs - seed.savedAtMs) : Infinity;
     const isFreshSeed =
       seed !== null &&
       seed.currentItem !== null &&
-      nowMs - seed.savedAtMs <= RECOVERY_MAX_AGE_MS;
+      seedAgeMs <= RECOVERY_MAX_AGE_MS;
+    const canRestoreItem =
+      seed !== null &&
+      seed.currentItem !== null &&
+      seedAgeMs <= RESTORE_ITEM_MAX_AGE_MS;
 
-    this.statusBeforeDisconnect = isFreshSeed
-      ? seed.wasPlaying
+    this.statusBeforeDisconnect = canRestoreItem
+      ? isFreshSeed && seed.wasPlaying
         ? 'PLAYING'
         : 'PAUSED'
       : 'IDLE';
@@ -131,17 +130,17 @@ export class PlaybackEngine {
       screenConnected: false,
       playback: {
         status: 'SCREEN_DISCONNECTED',
-        currentItem: isFreshSeed ? seed.currentItem : null,
-        positionSec: isFreshSeed ? seed.positionSec : 0,
-        durationSec: isFreshSeed ? seed.currentItem?.track.durationSec ?? null : null,
+        currentItem: canRestoreItem ? seed.currentItem : null,
+        positionSec: canRestoreItem ? seed.positionSec : 0,
+        durationSec: canRestoreItem ? seed.currentItem?.track.durationSec ?? null : null,
         positionUpdatedAtMs: nowMs,
         volume: seed?.volume ?? 80,
         muted: seed?.muted ?? false,
-        playbackRate: 1,
-        captionsEnabled: false,
-        repeatMode: 'off',
-        autoplayEnabled: true,
-        aspectMode: 'contain',
+        playbackRate: seed?.playbackRate ?? 1,
+        captionsEnabled: seed?.captionsEnabled ?? false,
+        repeatMode: seed?.repeatMode ?? 'off',
+        autoplayEnabled: seed?.autoplayEnabled ?? true,
+        aspectMode: seed?.aspectMode ?? 'contain',
         lastError: null,
       },
       queue: seed?.queue ?? [],
@@ -171,6 +170,64 @@ export class PlaybackEngine {
     this.state.connectedDevices = devices;
     this.bumpVersion();
     return { ...emptyEffects(), broadcastState: true };
+  }
+
+  /**
+   * Restores session playback & queue from a client-side local backup when the
+   * server restarted with an empty room. Never overwrites an active session.
+   */
+  public hydrateFromSeed(seed: PersistedSessionSeed): TransitionEffects {
+    const effects = emptyEffects();
+    if (this.state.playback.currentItem !== null || this.state.queue.length > 0) {
+      return effects;
+    }
+
+    const nowMs = this.nowFn();
+    const seedAgeMs = Math.max(0, nowMs - seed.savedAtMs);
+    const isFreshSeed =
+      seed.currentItem !== null && seedAgeMs <= RECOVERY_MAX_AGE_MS;
+    const canRestoreItem =
+      seed.currentItem !== null && seedAgeMs <= RESTORE_ITEM_MAX_AGE_MS;
+
+    this.state.playback.volume = seed.volume;
+    this.state.playback.muted = seed.muted;
+    if (seed.playbackRate !== undefined) {
+      this.state.playback.playbackRate = seed.playbackRate;
+    }
+    if (seed.captionsEnabled !== undefined) {
+      this.state.playback.captionsEnabled = seed.captionsEnabled;
+    }
+    if (seed.repeatMode !== undefined) {
+      this.state.playback.repeatMode = seed.repeatMode;
+    }
+    if (seed.autoplayEnabled !== undefined) {
+      this.state.playback.autoplayEnabled = seed.autoplayEnabled;
+    }
+    if (seed.aspectMode !== undefined) {
+      this.state.playback.aspectMode = seed.aspectMode;
+    }
+    this.state.queue = [...seed.queue];
+
+    if (canRestoreItem && seed.currentItem) {
+      const autoplay = isFreshSeed && seed.wasPlaying;
+      this.statusBeforeDisconnect = autoplay ? 'PLAYING' : 'PAUSED';
+      if (this.state.screenConnected) {
+        this.startLoadingItem(seed.currentItem, seed.positionSec, autoplay, effects);
+        // Avoid duplicating history entry on restore
+        effects.startedTrack = undefined;
+        return effects;
+      }
+      this.state.playback.currentItem = seed.currentItem;
+      this.state.playback.positionSec = seed.positionSec;
+      this.state.playback.durationSec = seed.currentItem.track.durationSec ?? null;
+      this.state.playback.positionUpdatedAtMs = nowMs;
+      this.state.playback.lastError = null;
+    }
+
+    this.bumpVersion();
+    effects.broadcastState = true;
+    effects.persist = true;
+    return effects;
   }
 
   public onScreenConnected(): TransitionEffects {
@@ -1082,6 +1139,11 @@ export class PlaybackEngine {
       wasPlaying: isPlaying || this.statusBeforeDisconnect === 'PLAYING',
       volume: this.state.playback.volume,
       muted: this.state.playback.muted,
+      playbackRate: this.state.playback.playbackRate,
+      captionsEnabled: this.state.playback.captionsEnabled,
+      repeatMode: this.state.playback.repeatMode,
+      autoplayEnabled: this.state.playback.autoplayEnabled,
+      aspectMode: this.state.playback.aspectMode,
       queue: [...this.state.queue],
       savedAtMs: nowMs,
     };

@@ -2,7 +2,15 @@ import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { MobileCommandSchema, VideoTrackSchema, type VideoTrack } from '@yuno/protocol';
+import {
+  LibrarySnapshotSchema,
+  MobileCommandSchema,
+  PersistedSessionSeedSchema,
+  StoredPairedDeviceSchema,
+  VideoTrackSchema,
+  type LibrarySnapshot,
+  type VideoTrack,
+} from '@yuno/protocol';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import type { CoreConfig } from '../config.js';
@@ -17,6 +25,23 @@ const PairExchangeBodySchema = z.object({
   pairCode: z.string().min(4).max(16),
   deviceName: z.string().max(40).optional(),
 });
+
+const PairResumeBodySchema = z.object({
+  roomId: z.string().min(1).max(64),
+  deviceId: z.string().min(1).max(128),
+  deviceToken: z.string().min(16).max(256),
+  deviceName: z.string().max(40).optional(),
+  session: PersistedSessionSeedSchema.optional(),
+  library: LibrarySnapshotSchema.partial().optional(),
+});
+
+const ScreenRestoreBodySchema = z.object({
+  session: PersistedSessionSeedSchema.optional(),
+  library: LibrarySnapshotSchema.partial().optional(),
+  pairedDevices: z.array(StoredPairedDeviceSchema).max(50).optional(),
+});
+
+const LibrarySyncBodySchema = LibrarySnapshotSchema.partial();
 
 const ResolveBodySchema = z.object({
   input: z.string().min(1).max(500),
@@ -42,8 +67,20 @@ export function createHttpApp(options: {
   rooms?: RoomManager;
   onPaired?: () => void;
   onEffects?: (effects: TransitionEffects) => void;
+  onLibraryUpdated?: (snapshot: LibrarySnapshot) => void;
 }) {
-  const { config, engine, pairing, youtube, library, localMedia, rooms, onPaired, onEffects } = options;
+  const {
+    config,
+    engine,
+    pairing,
+    youtube,
+    library,
+    localMedia,
+    rooms,
+    onPaired,
+    onEffects,
+    onLibraryUpdated,
+  } = options;
   const app = express();
   let tvHomeFeed: VideoTrack[] = [];
   let tvRelatedFeed: {
@@ -78,14 +115,17 @@ export function createHttpApp(options: {
   };
 
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '256kb' }));
+  app.use(express.json({ limit: '512kb' }));
 
   // Allow standalone Remote web apps on any origin to connect to TV Core over LAN
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Content-Type, Authorization, x-yuno-room, x-yuno-screen-token',
+    );
     res.setHeader('Access-Control-Allow-Private-Network', 'true');
     if (req.method === 'OPTIONS') {
       res.status(204).end();
@@ -180,6 +220,95 @@ export function createHttpApp(options: {
     res.json(
       targetLib?.getSnapshot() ?? { history: [], favorites: [], channels: [] },
     );
+  });
+
+  app.get('/api/screen/backup', (req: Request, res: Response) => {
+    const room = resolveScreenRoom(req);
+    if (!canAccessScreen(req, room)) {
+      res.status(403).json({
+        error: { code: 'FORBIDDEN', message: 'Screen backup is local-only.' },
+      });
+      return;
+    }
+    const targetEngine = room?.engine ?? engine;
+    const targetPairing = room?.pairing ?? pairing;
+    const targetLib = room?.library ?? library;
+    res.json({
+      roomId: room?.roomId ?? 'default',
+      sessionId: targetEngine.getState().sessionId,
+      session: targetEngine.getPersistenceSnapshot(),
+      library: targetLib?.getSnapshot() ?? { history: [], favorites: [], channels: [] },
+      pairedDevices: targetPairing.exportStoredDevices(),
+      savedAtMs: Date.now(),
+    });
+  });
+
+  app.post('/api/screen/restore', (req: Request, res: Response) => {
+    const room = resolveScreenRoom(req);
+    if (!canAccessScreen(req, room)) {
+      res.status(403).json({
+        error: { code: 'FORBIDDEN', message: 'Screen restore is local-only.' },
+      });
+      return;
+    }
+    const parsed = ScreenRestoreBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: { code: 'INVALID_BODY', message: 'Invalid restore payload.' },
+      });
+      return;
+    }
+
+    const targetEngine = room?.engine ?? engine;
+    const targetPairing = room?.pairing ?? pairing;
+    const targetLib = room?.library ?? library;
+
+    let devicesRestored = 0;
+    if (parsed.data.pairedDevices && parsed.data.pairedDevices.length > 0) {
+      devicesRestored = targetPairing.restoreDevices(parsed.data.pairedDevices);
+      if (devicesRestored > 0) {
+        targetEngine.setDevices(targetPairing.getConnectedDevicesList());
+      }
+    }
+
+    let librarySnapshot: LibrarySnapshot = targetLib?.getSnapshot() ?? {
+      history: [],
+      favorites: [],
+      channels: [],
+    };
+    if (targetLib && parsed.data.library) {
+      librarySnapshot = targetLib.mergeSnapshot(parsed.data.library);
+      if (room) {
+        room.hub.broadcastLibraryUpdate(librarySnapshot);
+      } else {
+        onLibraryUpdated?.(librarySnapshot);
+      }
+    }
+
+    if (parsed.data.session) {
+      const effects = targetEngine.hydrateFromSeed(parsed.data.session);
+      if (room) {
+        room.hub.applyExternalEffects(effects);
+      } else {
+        onEffects?.(effects);
+      }
+    }
+
+    if (devicesRestored > 0) {
+      if (room) {
+        room.hub.broadcastState();
+        void room.hub.persistNow();
+      } else {
+        onPaired?.();
+      }
+    }
+
+    res.json({
+      ok: true,
+      devicesRestored,
+      state: targetEngine.getState(),
+      library: librarySnapshot,
+    });
   });
 
   app.get('/api/screen/qr', async (req: Request, res: Response) => {
@@ -379,6 +508,7 @@ export function createHttpApp(options: {
       exchanged.room.hub.broadcastState();
       void exchanged.room.hub.persistNow();
       res.json({
+        roomId: exchanged.room.roomId,
         deviceId: exchanged.deviceId,
         deviceToken: exchanged.deviceToken,
         deviceName: exchanged.name,
@@ -405,10 +535,109 @@ export function createHttpApp(options: {
     onPaired?.();
 
     res.json({
+      roomId: 'default',
       deviceId: result.deviceId,
       deviceToken: result.deviceToken,
       deviceName: result.name,
       sessionId: engine.getState().sessionId,
+    });
+  });
+
+  app.post('/api/pair/resume', (req: Request, res: Response) => {
+    const parsed = PairResumeBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: { code: 'INVALID_BODY', message: 'Invalid resume payload.' },
+      });
+      return;
+    }
+
+    const { roomId, deviceId, deviceToken, deviceName, session: sessionSeed, library: incomingLib } =
+      parsed.data;
+
+    // 1. If token is already valid on this server, return current room directly.
+    if (rooms) {
+      const existingRoom = rooms.findRoomByMobileToken(deviceToken);
+      if (existingRoom) {
+        let libSnap = existingRoom.library.getSnapshot();
+        if (incomingLib && existingRoom.library.isEmpty()) {
+          libSnap = existingRoom.library.mergeSnapshot(incomingLib);
+          existingRoom.hub.broadcastLibraryUpdate(libSnap);
+        }
+        res.json({
+          ok: true,
+          restored: false,
+          roomId: existingRoom.roomId,
+          sessionId: existingRoom.engine.getState().sessionId,
+          state: existingRoom.engine.getState(),
+          library: libSnap,
+        });
+        return;
+      }
+
+      // 2. Allow resuming into high-entropy named rooms (UUIDv4 generated by TV)
+      //    when the relay server restarted and lost in-memory/ephemeral state.
+      const cleanRoomId = roomId.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+      if (!cleanRoomId || cleanRoomId === 'default' || cleanRoomId.length < 16) {
+        res.status(401).json({
+          error: { code: 'UNAUTHORIZED', message: 'Session cannot be resumed.' },
+        });
+        return;
+      }
+
+      const room = rooms.getOrCreateRoom(cleanRoomId);
+      const resumed = room.pairing.resumeDevice({
+        deviceId,
+        deviceToken,
+        name: deviceName,
+      });
+      if (!resumed) {
+        res.status(401).json({
+          error: { code: 'REVOKED', message: 'Device was disconnected.' },
+        });
+        return;
+      }
+
+      room.engine.setDevices(room.pairing.getConnectedDevicesList());
+      if (sessionSeed) {
+        const effects = room.engine.hydrateFromSeed(sessionSeed);
+        room.hub.applyExternalEffects(effects);
+      }
+      let libSnap = room.library.getSnapshot();
+      if (incomingLib) {
+        libSnap = room.library.mergeSnapshot(incomingLib);
+        room.hub.broadcastLibraryUpdate(libSnap);
+      }
+      room.hub.broadcastState();
+      void room.hub.persistNow();
+
+      res.json({
+        ok: true,
+        restored: true,
+        roomId: room.roomId,
+        sessionId: room.engine.getState().sessionId,
+        state: room.engine.getState(),
+        library: libSnap,
+      });
+      return;
+    }
+
+    // Single-room fallback (e.g. unit tests without RoomManager)
+    const existingDevice = pairing.authenticateMobileToken(deviceToken);
+    if (!existingDevice) {
+      res.status(401).json({
+        error: { code: 'UNAUTHORIZED', message: 'Device pairing required.' },
+      });
+      return;
+    }
+    const libSnap = library?.getSnapshot() ?? { history: [], favorites: [], channels: [] };
+    res.json({
+      ok: true,
+      restored: false,
+      roomId: 'default',
+      sessionId: engine.getState().sessionId,
+      state: engine.getState(),
+      library: libSnap,
     });
   });
 
@@ -433,6 +662,7 @@ export function createHttpApp(options: {
   app.get('/api/session', requireMobileAuth, (req: Request, res: Response) => {
     const room = (req as Request & { yunoRoom?: RoomContext }).yunoRoom;
     res.json({
+      roomId: room?.roomId ?? 'default',
       state: (room?.engine ?? engine).getState(),
       searchEnabled: youtube.isSearchEnabled(),
     });
@@ -574,8 +804,28 @@ export function createHttpApp(options: {
     );
   });
 
+  app.post('/api/library/sync', requireMobileAuth, (req: Request, res: Response) => {
+    const room = (req as Request & { yunoRoom?: RoomContext }).yunoRoom;
+    const targetLib = room?.library ?? library;
+    const parsed = LibrarySyncBodySchema.safeParse(req.body);
+    if (!parsed.success || !targetLib) {
+      res.status(400).json({
+        error: { code: 'INVALID_BODY', message: 'Invalid library payload.' },
+      });
+      return;
+    }
+    const merged = targetLib.mergeSnapshot(parsed.data);
+    if (room) {
+      room.hub.broadcastLibraryUpdate(merged);
+    } else {
+      onLibraryUpdated?.(merged);
+    }
+    res.json(merged);
+  });
+
   app.post('/api/library/favorites/toggle', requireMobileAuth, (req: Request, res: Response) => {
-    const targetLib = (req as Request & { yunoRoom?: RoomContext }).yunoRoom?.library ?? library;
+    const room = (req as Request & { yunoRoom?: RoomContext }).yunoRoom;
+    const targetLib = room?.library ?? library;
     const parsed = VideoTrackSchema.safeParse(req.body);
     if (!parsed.success || !targetLib) {
       res.status(400).json({
@@ -583,11 +833,18 @@ export function createHttpApp(options: {
       });
       return;
     }
-    res.json(targetLib.toggleFavorite(parsed.data));
+    const result = targetLib.toggleFavorite(parsed.data);
+    if (room) {
+      room.hub.broadcastLibraryUpdate(result.library);
+    } else {
+      onLibraryUpdated?.(result.library);
+    }
+    res.json(result);
   });
 
   app.post('/api/library/channels/toggle', requireMobileAuth, (req: Request, res: Response) => {
-    const targetLib = (req as Request & { yunoRoom?: RoomContext }).yunoRoom?.library ?? library;
+    const room = (req as Request & { yunoRoom?: RoomContext }).yunoRoom;
+    const targetLib = room?.library ?? library;
     const parsed = ToggleChannelBodySchema.safeParse(req.body);
     if (!parsed.success || !targetLib) {
       res.status(400).json({
@@ -595,14 +852,29 @@ export function createHttpApp(options: {
       });
       return;
     }
-    res.json(targetLib.toggleChannel(parsed.data));
+    const result = targetLib.toggleChannel(parsed.data);
+    if (room) {
+      room.hub.broadcastLibraryUpdate(result.library);
+    } else {
+      onLibraryUpdated?.(result.library);
+    }
+    res.json(result);
   });
 
   app.delete('/api/library/history', requireMobileAuth, (req: Request, res: Response) => {
-    const targetLib = (req as Request & { yunoRoom?: RoomContext }).yunoRoom?.library ?? library;
-    res.json({
-      library: targetLib?.clearHistory() ?? { history: [], favorites: [], channels: [] },
-    });
+    const room = (req as Request & { yunoRoom?: RoomContext }).yunoRoom;
+    const targetLib = room?.library ?? library;
+    const cleared = targetLib?.clearHistory() ?? {
+      history: [],
+      favorites: [],
+      channels: [],
+    };
+    if (room) {
+      room.hub.broadcastLibraryUpdate(cleared);
+    } else {
+      onLibraryUpdated?.(cleared);
+    }
+    res.json({ library: cleared });
   });
 
   app.get('/api/media/list', requireMobileAuth, async (_req: Request, res: Response) => {

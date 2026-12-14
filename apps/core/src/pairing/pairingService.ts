@@ -8,6 +8,7 @@ const PAIRING_TTL_MS = 24 * 60 * 60 * 1000;
 export class PairingService {
   private devicesByToken = new Map<string, StoredPairedDevice>();
   private onlineDeviceIds = new Set<string>();
+  private revokedDeviceIds = new Set<string>();
   private screenBootstrapToken: string;
   private pairingCode: string;
   private pairingExpiresAtMs: number;
@@ -103,7 +104,50 @@ export class PairingService {
     if (!dev) return null;
     this.devicesByToken.delete(token);
     this.onlineDeviceIds.delete(dev.deviceId);
+    this.revokedDeviceIds.add(dev.deviceId);
     return dev;
+  }
+
+  public isDeviceRevoked(deviceId: string): boolean {
+    return this.revokedDeviceIds.has(deviceId);
+  }
+
+  public restoreDevices(devices: StoredPairedDevice[]): number {
+    let added = 0;
+    for (const dev of devices) {
+      if (!dev.deviceToken || !dev.deviceId) continue;
+      if (this.revokedDeviceIds.has(dev.deviceId)) continue;
+      if (this.devicesByToken.has(dev.deviceToken)) continue;
+      this.devicesByToken.set(dev.deviceToken, { ...dev });
+      added += 1;
+    }
+    return added;
+  }
+
+  public resumeDevice(input: {
+    deviceId: string;
+    deviceToken: string;
+    name?: string;
+  }): StoredPairedDevice | null {
+    if (this.revokedDeviceIds.has(input.deviceId)) {
+      return null;
+    }
+    const existing = this.devicesByToken.get(input.deviceToken);
+    if (existing) {
+      existing.lastSeenMs = Date.now();
+      return existing;
+    }
+    const nowMs = Date.now();
+    const record: StoredPairedDevice = {
+      deviceId: input.deviceId,
+      deviceToken: input.deviceToken,
+      name: input.name?.trim().slice(0, 40) || 'Smartphone',
+      role: 'controller',
+      createdAtMs: nowMs,
+      lastSeenMs: nowMs,
+    };
+    this.devicesByToken.set(input.deviceToken, record);
+    return record;
   }
 
   public markDeviceOnline(deviceId: string, online: boolean): void {

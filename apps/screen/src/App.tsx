@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, Volume2 } from 'lucide-react';
-import type { OverlayPayload, SessionState } from '@yuno/protocol';
+import type { LibrarySnapshot, OverlayPayload, SessionState } from '@yuno/protocol';
 import { CompositePlaybackAdapter } from './player/CompositePlaybackAdapter';
 import type { PlaybackAdapter } from './player/PlaybackAdapter';
+import {
+  loadCachedScreenSession,
+  saveCachedScreenLibrary,
+  saveCachedScreenSession,
+} from './store/localStorage';
 import { IdleView } from './views/IdleView';
 import { OverlayHud } from './views/OverlayHud';
 import { ScreenWsClient } from './ws/screenClient';
@@ -13,8 +18,12 @@ export function App() {
   const wsRef = useRef<ScreenWsClient | null>(null);
   const hideTimerRef = useRef<number | null>(null);
   const volumeRef = useRef<number>(80);
+  const sessionRef = useRef<SessionState | null>(null);
 
-  const [session, setSession] = useState<SessionState | null>(null);
+  const [session, setSession] = useState<SessionState | null>(
+    () => loadCachedScreenSession()?.state ?? null,
+  );
+  sessionRef.current = session;
   const [coreConnected, setCoreConnected] = useState(false);
   const [overlay, setOverlay] = useState<OverlayPayload | null>(null);
   const [overlayVisible, setOverlayVisible] = useState(false);
@@ -49,10 +58,18 @@ export function App() {
         case 'screen.state_sync': {
           const state = (msg.payload as { state: SessionState }).state;
           setSession(state);
+          saveCachedScreenSession(state);
           volumeRef.current = state.playback.volume;
           if (state.playback.status === 'IDLE') {
             setOverlayVisible(false);
             setAutoplayMutedBanner(false);
+          }
+          break;
+        }
+        case 'library.updated': {
+          const lib = (msg.payload as { library?: LibrarySnapshot })?.library;
+          if (lib) {
+            saveCachedScreenLibrary(lib);
           }
           break;
         }
@@ -220,10 +237,19 @@ export function App() {
       }
     };
 
+    const handleFlush = () => {
+      if (sessionRef.current) {
+        saveCachedScreenSession(sessionRef.current);
+      }
+    };
     window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('pagehide', handleFlush);
+    window.addEventListener('beforeunload', handleFlush);
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('pagehide', handleFlush);
+      window.removeEventListener('beforeunload', handleFlush);
       window.removeEventListener('message', onWindowMessage);
       if (extPollTimer !== null) {
         window.clearInterval(extPollTimer);
@@ -334,7 +360,7 @@ export function App() {
         }`}
       >
         <Volume2 className="h-4 w-4 text-[#FF0033]" />
-        <span>Audio muted by browser — click anywhere on TV to unmute</span>
+        <span>Click anywhere to unmute</span>
       </button>
 
       {/* TV Transient OVERLAY HUD */}

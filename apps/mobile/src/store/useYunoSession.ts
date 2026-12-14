@@ -9,6 +9,18 @@ import type {
 } from '@yuno/protocol';
 import { MobileWsClient } from '../ws/mobileClient';
 import { generateId } from '../utils/id';
+import {
+  clearCachedSession,
+  isLibraryEmpty,
+  loadCachedHomeFeed,
+  loadCachedSession,
+  loadLocalLibrary,
+  recordLocalHistory,
+  saveCachedHomeFeed,
+  saveCachedSession,
+  saveLocalLibrary,
+  sessionStateToSeed,
+} from './localStorage';
 
 type CommandPayloadMap = {
   [K in MobileCommand as K['type']]: K['payload'];
@@ -17,6 +29,7 @@ type CommandPayloadMap = {
 const STORAGE_TOKEN_KEY = 'yuno_device_token';
 const STORAGE_DEVICE_ID_KEY = 'yuno_device_id';
 const STORAGE_SERVER_URL_KEY = 'yuno_server_url';
+const STORAGE_ROOM_ID_KEY = 'yuno_room_id';
 const STORAGE_SAVED_TVS_KEY = 'yuno_saved_tvs_v1';
 const STORAGE_ACTIVE_TV_KEY = 'yuno_active_tv_id';
 
@@ -26,6 +39,8 @@ export interface SavedTvProfile {
   serverUrl: string;
   token: string;
   deviceId: string;
+  roomId?: string;
+  deviceName?: string;
 }
 
 export function normalizeServerUrl(raw?: string | null): string {
@@ -58,6 +73,7 @@ function loadSavedTvs(): SavedTvProfile[] {
   const legacyToken = localStorage.getItem(STORAGE_TOKEN_KEY);
   const legacyDeviceId = localStorage.getItem(STORAGE_DEVICE_ID_KEY);
   const legacyServer = localStorage.getItem(STORAGE_SERVER_URL_KEY) ?? '';
+  const legacyRoomId = localStorage.getItem(STORAGE_ROOM_ID_KEY) ?? undefined;
   if (legacyToken && legacyDeviceId) {
     return [
       {
@@ -66,6 +82,7 @@ function loadSavedTvs(): SavedTvProfile[] {
         serverUrl: legacyServer,
         token: legacyToken,
         deviceId: legacyDeviceId,
+        roomId: legacyRoomId,
       },
     ];
   }
@@ -119,14 +136,31 @@ export function useYunoSession() {
       ''
     );
   });
-  const [session, setSession] = useState<SessionState | null>(null);
+  const [session, setSession] = useState<SessionState | null>(() => {
+    const storedActiveId = localStorage.getItem(STORAGE_ACTIVE_TV_KEY);
+    const list = loadSavedTvs();
+    const resolvedId = storedActiveId ?? list[0]?.id ?? null;
+    const hasToken = Boolean(
+      (list.find((t) => t.id === resolvedId) ?? list[0])?.token ??
+        localStorage.getItem(STORAGE_TOKEN_KEY),
+    );
+    if (!hasToken) return null;
+    return loadCachedSession(resolvedId)?.state ?? null;
+  });
   const [wsConnected, setWsConnected] = useState(false);
   const [searchEnabled, setSearchEnabled] = useState(true);
   const [pairingBusy, setPairingBusy] = useState(false);
   const [pairError, setPairError] = useState<string | null>(null);
   const [toast, setToast] = useState<ActiveToast | null>(null);
-  const [livePositionSec, setLivePositionSec] = useState(0);
-  const [liveHomeFeed, setLiveHomeFeed] = useState<VideoTrack[] | null>(null);
+  const [livePositionSec, setLivePositionSec] = useState<number>(() => {
+    const storedActiveId = localStorage.getItem(STORAGE_ACTIVE_TV_KEY);
+    const list = loadSavedTvs();
+    const resolvedId = storedActiveId ?? list[0]?.id ?? null;
+    return loadCachedSession(resolvedId)?.state.playback.positionSec ?? 0;
+  });
+  const [liveHomeFeed, setLiveHomeFeed] = useState<VideoTrack[] | null>(() =>
+    loadCachedHomeFeed(),
+  );
   const [liveRelatedFeed, setLiveRelatedFeed] = useState<{
     videoId: string;
     playlistId?: string;
@@ -134,16 +168,78 @@ export function useYunoSession() {
     playlistTracks: VideoTrack[];
     tracks: VideoTrack[];
   } | null>(null);
-  const [library, setLibrary] = useState<LibrarySnapshot>({
-    history: [],
-    favorites: [],
-    channels: [],
-  });
+  const [library, setLibrary] = useState<LibrarySnapshot>(() =>
+    loadLocalLibrary(),
+  );
   const [localMedia, setLocalMedia] = useState<VideoTrack[]>([]);
   const [mediaDir, setMediaDir] = useState<string>('./media');
 
   const clientRef = useRef<MobileWsClient | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const savedTvsRef = useRef<SavedTvProfile[]>(savedTvs);
+  savedTvsRef.current = savedTvs;
+  const activeTvIdRef = useRef<string | null>(activeTvId);
+  activeTvIdRef.current = activeTvId;
+  const sessionRef = useRef<SessionState | null>(session);
+  sessionRef.current = session;
+  const libraryRef = useRef<LibrarySnapshot>(library);
+  libraryRef.current = library;
+  const lastSessionPersistRef = useRef<{ atMs: number; sig: string }>({
+    atMs: 0,
+    sig: '',
+  });
+  const resumePromiseRef = useRef<Promise<boolean> | null>(null);
+  const lastRecordedTrackIdRef = useRef<string | null>(null);
+
+  const persistSessionSnapshot = useCallback(
+    (nextState: SessionState, force = false) => {
+      const now = Date.now();
+      const sig = `${nextState.playback.currentItem?.queueItemId ?? ''}|${nextState.playback.status}|${nextState.queue.length}|${nextState.playback.volume}|${nextState.playback.muted}`;
+      if (
+        force ||
+        sig !== lastSessionPersistRef.current.sig ||
+        now - lastSessionPersistRef.current.atMs >= 1000
+      ) {
+        lastSessionPersistRef.current = { atMs: now, sig };
+        saveCachedSession(activeTvIdRef.current, nextState);
+      }
+    },
+    [],
+  );
+
+  const updateSessionState = useCallback(
+    (nextState: SessionState, forcePersist = false) => {
+      setSession(nextState);
+      setLivePositionSec(nextState.playback.positionSec);
+      persistSessionSnapshot(nextState, forcePersist);
+
+      const activeTrack = nextState.playback.currentItem?.track;
+      if (activeTrack && activeTrack.videoId !== lastRecordedTrackIdRef.current) {
+        lastRecordedTrackIdRef.current = activeTrack.videoId;
+        setLibrary((prev) => recordLocalHistory(prev, activeTrack));
+      }
+    },
+    [persistSessionSnapshot],
+  );
+
+  const updateLibraryState = useCallback((nextLib: LibrarySnapshot) => {
+    setLibrary(nextLib);
+    saveLocalLibrary(nextLib);
+  }, []);
+
+  useEffect(() => {
+    const flushSession = () => {
+      if (sessionRef.current && activeTvIdRef.current) {
+        saveCachedSession(activeTvIdRef.current, sessionRef.current);
+      }
+    };
+    window.addEventListener('pagehide', flushSession);
+    window.addEventListener('beforeunload', flushSession);
+    return () => {
+      window.removeEventListener('pagehide', flushSession);
+      window.removeEventListener('beforeunload', flushSession);
+    };
+  }, []);
 
   const showToast = useCallback((payload: ToastPayload) => {
     if (toastTimerRef.current !== null) {
@@ -172,7 +268,9 @@ export function useYunoSession() {
     localStorage.removeItem(STORAGE_TOKEN_KEY);
     localStorage.removeItem(STORAGE_DEVICE_ID_KEY);
     localStorage.removeItem(STORAGE_SERVER_URL_KEY);
+    localStorage.removeItem(STORAGE_ROOM_ID_KEY);
     localStorage.removeItem(STORAGE_ACTIVE_TV_KEY);
+    clearCachedSession(activeTvId);
     if (activeTvId) {
       setSavedTvs((prev) => {
         const next = prev.filter((t) => t.id !== activeTvId);
@@ -186,10 +284,86 @@ export function useYunoSession() {
     setToken(null);
     setDeviceId(null);
     setSession(null);
-    setLiveHomeFeed(null);
     setLiveRelatedFeed(null);
     setWsConnected(false);
   }, [activeTvId, token, apiUrl]);
+
+  const tryResumeOrUnpair = useCallback(async (): Promise<boolean> => {
+    if (resumePromiseRef.current) {
+      return resumePromiseRef.current;
+    }
+
+    const promise = (async (): Promise<boolean> => {
+      const currentTvId = activeTvIdRef.current;
+      const profile =
+        savedTvsRef.current.find((t) => t.id === currentTvId) ??
+        savedTvsRef.current[0];
+      const roomId =
+        profile?.roomId ?? localStorage.getItem(STORAGE_ROOM_ID_KEY) ?? '';
+      const activeToken = profile?.token ?? token;
+      const activeDeviceId = profile?.deviceId ?? deviceId;
+
+      if (!roomId || roomId === 'default' || !activeToken || !activeDeviceId) {
+        unpair();
+        return false;
+      }
+
+      const cachedRecord = loadCachedSession(currentTvId);
+      const seed = sessionRef.current
+        ? sessionStateToSeed(sessionRef.current)
+        : cachedRecord?.seed;
+      const localLib = libraryRef.current;
+
+      try {
+        const res = await fetch(apiUrl('/api/pair/resume'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            roomId,
+            deviceId: activeDeviceId,
+            deviceToken: activeToken,
+            deviceName: profile?.deviceName || guessDeviceName(),
+            ...(seed ? { session: seed } : {}),
+            ...(!isLibraryEmpty(localLib) ? { library: localLib } : {}),
+          }),
+        });
+
+        if (res.status === 401 || res.status === 400) {
+          unpair();
+          return false;
+        }
+        if (!res.ok) {
+          // Transient server error (e.g. cold start); keep local session and retry later
+          return false;
+        }
+
+        const data = (await res.json()) as {
+          state?: SessionState;
+          library?: LibrarySnapshot;
+        };
+        if (data.state) {
+          updateSessionState(data.state, true);
+        }
+        if (data.library && !isLibraryEmpty(data.library)) {
+          updateLibraryState(data.library);
+        }
+        clientRef.current?.reconnectNow(true);
+        return true;
+      } catch {
+        // Network offline or server restarting; preserve local credentials & data
+        return false;
+      }
+    })();
+
+    resumePromiseRef.current = promise;
+    try {
+      return await promise;
+    } finally {
+      if (resumePromiseRef.current === promise) {
+        resumePromiseRef.current = null;
+      }
+    }
+  }, [apiUrl, deviceId, token, unpair, updateLibraryState, updateSessionState]);
 
   const switchTv = useCallback(
     (tvId: string) => {
@@ -201,12 +375,16 @@ export function useYunoSession() {
       localStorage.setItem(STORAGE_TOKEN_KEY, target.token);
       localStorage.setItem(STORAGE_DEVICE_ID_KEY, target.deviceId);
       localStorage.setItem(STORAGE_SERVER_URL_KEY, target.serverUrl);
+      if (target.roomId) {
+        localStorage.setItem(STORAGE_ROOM_ID_KEY, target.roomId);
+      } else {
+        localStorage.removeItem(STORAGE_ROOM_ID_KEY);
+      }
       setActiveTvId(target.id);
       setToken(target.token);
       setDeviceId(target.deviceId);
       setServerUrl(target.serverUrl);
-      setSession(null);
-      setLiveHomeFeed(null);
+      setSession(loadCachedSession(target.id)?.state ?? null);
       setLiveRelatedFeed(null);
       setWsConnected(false);
     },
@@ -271,8 +449,10 @@ export function useYunoSession() {
           body: JSON.stringify({ pairCode, deviceName }),
         });
         const body = (await res.json()) as {
+          roomId?: string;
           deviceId?: string;
           deviceToken?: string;
+          deviceName?: string;
           error?: { message?: string };
         };
         if (!res.ok || !body.deviceToken || !body.deviceId) {
@@ -290,6 +470,8 @@ export function useYunoSession() {
           serverUrl: normalizedServer,
           token: body.deviceToken,
           deviceId: body.deviceId,
+          roomId: body.roomId,
+          deviceName: body.deviceName || deviceName || guessDeviceName(),
         };
 
         setSavedTvs((prev) => {
@@ -305,6 +487,9 @@ export function useYunoSession() {
         localStorage.setItem(STORAGE_TOKEN_KEY, body.deviceToken);
         localStorage.setItem(STORAGE_DEVICE_ID_KEY, body.deviceId);
         localStorage.setItem(STORAGE_SERVER_URL_KEY, normalizedServer);
+        if (body.roomId) {
+          localStorage.setItem(STORAGE_ROOM_ID_KEY, body.roomId);
+        }
 
         setActiveTvId(profileId);
         setServerUrl(normalizedServer);
@@ -312,7 +497,7 @@ export function useYunoSession() {
         setToken(body.deviceToken);
         return true;
       } catch {
-        setPairError('Unable to reach TV Core. Check TV address & Wi-Fi.');
+        setPairError('Unable to reach TV. Please check your connection.');
         return false;
       } finally {
         setPairingBusy(false);
@@ -344,22 +529,31 @@ export function useYunoSession() {
     })
       .then(async (res) => {
         if (res.status === 401) {
-          unpair();
+          await tryResumeOrUnpair();
           return;
         }
         if (!res.ok) return;
         const data = (await res.json()) as {
+          roomId?: string;
           state: SessionState;
           searchEnabled: boolean;
         };
         if (!cancelled) {
-          setSession(data.state);
+          updateSessionState(data.state, true);
           setSearchEnabled(data.searchEnabled);
-          setLivePositionSec(data.state.playback.positionSec);
-          if (data.state.deviceName && activeTvId) {
+          if (data.roomId) {
+            localStorage.setItem(STORAGE_ROOM_ID_KEY, data.roomId);
+          }
+          if ((data.state.deviceName || data.roomId) && activeTvId) {
             setSavedTvs((prev) => {
               const updated = prev.map((t) =>
-                t.id === activeTvId ? { ...t, name: data.state.deviceName } : t,
+                t.id === activeTvId
+                  ? {
+                      ...t,
+                      name: data.state.deviceName || t.name,
+                      roomId: data.roomId || t.roomId,
+                    }
+                  : t,
               );
               persistSavedTvs(updated);
               return updated;
@@ -374,11 +568,12 @@ export function useYunoSession() {
       {
         onOpen: () => setWsConnected(true),
         onClose: () => setWsConnected(false),
-        onUnauthorized: () => unpair(),
+        onUnauthorized: () => void tryResumeOrUnpair(),
         onMessage: (msg) => {
           if (msg.type === 'session.snapshot') {
-            setSession(msg.payload.state);
-            setLivePositionSec(msg.payload.state.playback.positionSec);
+            updateSessionState(msg.payload.state);
+          } else if (msg.type === 'library.updated') {
+            updateLibraryState(msg.payload.library);
           } else if (msg.type === 'session.toast') {
             showToast(msg.payload);
           } else if (msg.type === 'cmd.ack' && !msg.payload.ok && msg.payload.error) {
@@ -398,6 +593,7 @@ export function useYunoSession() {
             if (raw.type === 'feed.updated' && Array.isArray(raw.payload?.tracks)) {
               if (raw.payload.kind === 'home') {
                 setLiveHomeFeed(raw.payload.tracks);
+                saveCachedHomeFeed(raw.payload.tracks);
               } else if (raw.payload.kind === 'related' && raw.payload.videoId) {
                 setLiveRelatedFeed({
                   videoId: raw.payload.videoId,
@@ -426,14 +622,16 @@ export function useYunoSession() {
       })
         .then(async (res) => {
           if (res.status === 401) {
-            unpair();
+            await tryResumeOrUnpair();
             return;
           }
           if (!res.ok) return;
-          const data = (await res.json()) as { state?: SessionState };
+          const data = (await res.json()) as {
+            roomId?: string;
+            state?: SessionState;
+          };
           if (!cancelled && data.state) {
-            setSession(data.state);
-            setLivePositionSec(data.state.playback.positionSec);
+            updateSessionState(data.state, true);
           }
         })
         .catch(() => {});
@@ -456,7 +654,16 @@ export function useYunoSession() {
         clientRef.current = null;
       }
     };
-  }, [token, serverUrl, activeTvId, apiUrl, unpair, showToast]);
+  }, [
+    token,
+    serverUrl,
+    activeTvId,
+    apiUrl,
+    tryResumeOrUnpair,
+    showToast,
+    updateSessionState,
+    updateLibraryState,
+  ]);
 
   // Smooth local playback position interpolation between Core sync ticks
   useEffect(() => {
@@ -488,7 +695,7 @@ export function useYunoSession() {
         session?.stateVersion,
       );
       if (!id) {
-        showToast({ level: 'warn', message: 'Reconnecting to YUNO…' });
+        showToast({ level: 'warn', message: 'Reconnecting to TV…' });
       }
     },
     [session?.stateVersion, showToast],
@@ -513,7 +720,7 @@ export function useYunoSession() {
         error?: { code?: string; message?: string };
       };
       if (!res.ok) {
-        if (res.status === 401) unpair();
+        if (res.status === 401) void tryResumeOrUnpair();
         return {
           results: [],
           errorCode: body.error?.code,
@@ -522,7 +729,7 @@ export function useYunoSession() {
       }
       return { results: body.results ?? [] };
     },
-    [token, unpair],
+    [apiUrl, token, tryResumeOrUnpair],
   );
 
   const resolveUrl = useCallback(
@@ -543,12 +750,12 @@ export function useYunoSession() {
         error?: { message?: string };
       };
       if (!res.ok || !body.track) {
-        if (res.status === 401) unpair();
+        if (res.status === 401) void tryResumeOrUnpair();
         return { errorMessage: body.error?.message || 'Could not resolve YouTube link.' };
       }
       return { track: body.track };
     },
-    [token, unpair],
+    [apiUrl, token, tryResumeOrUnpair],
   );
 
   const refreshLibrary = useCallback(async () => {
@@ -557,14 +764,42 @@ export function useYunoSession() {
       const res = await fetch(apiUrl('/api/library'), {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (res.ok) {
-        const snap = (await res.json()) as LibrarySnapshot;
-        setLibrary(snap);
+      if (res.status === 401) {
+        void tryResumeOrUnpair();
+        return;
       }
+      if (!res.ok) return;
+      const snap = (await res.json()) as LibrarySnapshot;
+      const localLib = libraryRef.current;
+
+      // If server restarted with an empty library while this device has local data,
+      // push the device's local history/favorites/channels back to re-hydrate the server.
+      if (isLibraryEmpty(snap) && !isLibraryEmpty(localLib)) {
+        try {
+          const syncRes = await fetch(apiUrl('/api/library/sync'), {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify(localLib),
+          });
+          if (syncRes.ok) {
+            const synced = (await syncRes.json()) as LibrarySnapshot;
+            updateLibraryState(synced);
+            return;
+          }
+        } catch {
+          // Keep local library intact on network error
+        }
+        return;
+      }
+
+      updateLibraryState(snap);
     } catch {
-      // ignore transient network errors
+      // Keep local library intact on transient network errors
     }
-  }, [token]);
+  }, [apiUrl, token, tryResumeOrUnpair, updateLibraryState]);
 
   const refreshLocalMedia = useCallback(async () => {
     if (!token) return;
@@ -590,6 +825,11 @@ export function useYunoSession() {
     void refreshLibrary();
     void refreshLocalMedia();
   }, [token, refreshLibrary, refreshLocalMedia]);
+
+  useEffect(() => {
+    if (!token || !wsConnected) return;
+    void refreshLibrary();
+  }, [token, wsConnected, refreshLibrary]);
 
   const currentTrackId = session?.playback.currentItem?.track.videoId;
   useEffect(() => {
@@ -652,7 +892,7 @@ export function useYunoSession() {
         error?: { code?: string; message?: string };
       };
       if (!res.ok) {
-        if (res.status === 401) unpair();
+        if (res.status === 401) void tryResumeOrUnpair();
         return {
           results: [],
           errorCode: body.error?.code,
@@ -661,7 +901,7 @@ export function useYunoSession() {
       }
       return { results: body.results ?? [] };
     },
-    [token, unpair],
+    [apiUrl, token, tryResumeOrUnpair],
   );
 
   const fetchChannelVideos = useCallback(
@@ -683,7 +923,7 @@ export function useYunoSession() {
         error?: { message?: string };
       };
       if (!res.ok) {
-        if (res.status === 401) unpair();
+        if (res.status === 401) void tryResumeOrUnpair();
         return {
           videos: [],
           errorMessage: body.error?.message || 'Could not load channel videos.',
@@ -694,76 +934,124 @@ export function useYunoSession() {
         videos: body.videos ?? [],
       };
     },
-    [token, unpair],
+    [apiUrl, token, tryResumeOrUnpair],
   );
 
   const toggleFavorite = useCallback(
     async (track: VideoTrack) => {
-      if (!token) return;
-      const res = await fetch(apiUrl('/api/library/favorites/toggle'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(track),
+      // Update local library immediately so favorites survive reloads/offline periods
+      const wasFav = libraryRef.current.favorites.some(
+        (t) => t.videoId === track.videoId,
+      );
+      const optimistic: LibrarySnapshot = {
+        ...libraryRef.current,
+        favorites: wasFav
+          ? libraryRef.current.favorites.filter((t) => t.videoId !== track.videoId)
+          : [track, ...libraryRef.current.favorites],
+      };
+      updateLibraryState(optimistic);
+      showToast({
+        level: 'info',
+        message: !wasFav ? 'Saved to Favorites' : 'Removed from Favorites',
       });
-      if (res.ok) {
-        const body = (await res.json()) as {
-          favorited: boolean;
-          library: LibrarySnapshot;
-        };
-        setLibrary(body.library);
-        showToast({
-          level: 'info',
-          message: body.favorited
-            ? `Saved to Favorites`
-            : `Removed from Favorites`,
+
+      if (!token) return;
+      try {
+        const res = await fetch(apiUrl('/api/library/favorites/toggle'), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(track),
         });
+        if (res.ok) {
+          const body = (await res.json()) as {
+            favorited: boolean;
+            library: LibrarySnapshot;
+          };
+          updateLibraryState(body.library);
+        }
+      } catch {
+        // Keep optimistic local update
       }
     },
-    [token, showToast],
+    [apiUrl, token, showToast, updateLibraryState],
   );
 
   const toggleChannel = useCallback(
     async (channel: { channelId: string; title: string; thumbnailUrl?: string }) => {
-      if (!token) return;
-      const res = await fetch(apiUrl('/api/library/channels/toggle'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(channel),
+      const wasFollowing = libraryRef.current.channels.some(
+        (c) => c.channelId === channel.channelId,
+      );
+      const optimistic: LibrarySnapshot = {
+        ...libraryRef.current,
+        channels: wasFollowing
+          ? libraryRef.current.channels.filter(
+              (c) => c.channelId !== channel.channelId,
+            )
+          : [
+              {
+                channelId: channel.channelId,
+                title: channel.title,
+                thumbnailUrl: channel.thumbnailUrl,
+                followedAtMs: Date.now(),
+              },
+              ...libraryRef.current.channels,
+            ],
+      };
+      updateLibraryState(optimistic);
+      showToast({
+        level: 'info',
+        message: !wasFollowing
+          ? `Following ${channel.title}`
+          : `Unfollowed ${channel.title}`,
       });
-      if (res.ok) {
-        const body = (await res.json()) as {
-          following: boolean;
-          library: LibrarySnapshot;
-        };
-        setLibrary(body.library);
-        showToast({
-          level: 'info',
-          message: body.following
-            ? `Following ${channel.title}`
-            : `Unfollowed ${channel.title}`,
+
+      if (!token) return;
+      try {
+        const res = await fetch(apiUrl('/api/library/channels/toggle'), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(channel),
         });
+        if (res.ok) {
+          const body = (await res.json()) as {
+            following: boolean;
+            library: LibrarySnapshot;
+          };
+          updateLibraryState(body.library);
+        }
+      } catch {
+        // Keep optimistic local update
       }
     },
-    [token, showToast],
+    [apiUrl, token, showToast, updateLibraryState],
   );
 
   const clearHistory = useCallback(async () => {
+    const optimistic: LibrarySnapshot = {
+      ...libraryRef.current,
+      history: [],
+    };
+    updateLibraryState(optimistic);
     if (!token) return;
-    const res = await fetch(apiUrl('/api/library/history'), {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (res.ok) {
-      const body = (await res.json()) as { library: LibrarySnapshot };
-      setLibrary(body.library);
+    try {
+      const res = await fetch(apiUrl('/api/library/history'), {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const body = (await res.json()) as { library: LibrarySnapshot };
+        updateLibraryState(body.library);
+      }
+    } catch {
+      // Keep local cleared history
     }
-  }, [token]);
+  }, [apiUrl, token, updateLibraryState]);
 
   const isFavorite = useCallback(
     (videoId: string) => library.favorites.some((t) => t.videoId === videoId),

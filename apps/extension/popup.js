@@ -1,7 +1,6 @@
-const coreStatusEl = document.getElementById('coreStatus');
 const tvStatusEl = document.getElementById('tvStatus');
+const pairCodeRowEl = document.getElementById('pairCodeRow');
 const pairCodeEl = document.getElementById('pairCode');
-const lanUrlEl = document.getElementById('lanUrl');
 const toggleBtn = document.getElementById('toggleBtn');
 const autoAttachToggle = document.getElementById('autoAttachToggle');
 
@@ -14,17 +13,24 @@ function refreshStatus() {
     autoAttachToggle.checked = resp.autoAttach !== false;
 
     const online = Boolean(resp.health);
-    coreStatusEl.textContent = online ? 'Online' : 'Offline';
-    coreStatusEl.style.color = online ? '#34d399' : '#fb7185';
+    if (!online && !currentEnabled) {
+      tvStatusEl.textContent = 'Offline';
+      tvStatusEl.style.color = '#fb7185';
+    } else if (currentEnabled) {
+      tvStatusEl.textContent = 'Active';
+      tvStatusEl.style.color = '#34d399';
+    } else {
+      tvStatusEl.textContent = 'Off';
+      tvStatusEl.style.color = '#a1a1aa';
+    }
 
-    tvStatusEl.textContent = currentEnabled ? 'Active' : 'Off';
-    tvStatusEl.style.color = currentEnabled ? '#ff2a4b' : '#a1a1aa';
-
-    pairCodeEl.textContent = resp.session?.pairing?.code || '------';
-    lanUrlEl.textContent =
-      resp.session?.pairing?.lanUrl?.replace(/^https?:\/\//, '') ||
-      resp.health?.lanUrl?.replace(/^https?:\/\//, '') ||
-      '-';
+    const code = resp.session?.pairing?.code;
+    if (code) {
+      pairCodeRowEl.style.display = 'flex';
+      pairCodeEl.textContent = `${code.slice(0, 3)} ${code.slice(3)}`;
+    } else {
+      pairCodeRowEl.style.display = 'none';
+    }
 
     toggleBtn.disabled = !online && !currentEnabled;
     toggleBtn.textContent = currentEnabled ? 'Exit TV Mode' : 'Launch TV Mode';

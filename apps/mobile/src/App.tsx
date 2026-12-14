@@ -262,7 +262,6 @@ export function App() {
           <LibraryView
             library={yuno.library}
             localMedia={yuno.localMedia}
-            mediaDir={yuno.mediaDir}
             currentVideoId={currentVideoId}
             isFavorite={yuno.isFavorite}
             onPlayNow={(track) => yuno.sendCommand('cmd.play_now', { track })}
@@ -386,7 +385,6 @@ export function App() {
           onClearQueue={() => yuno.sendCommand('cmd.queue_clear', {})}
           onSeekLive={() => yuno.sendCommand('cmd.seek_live', {})}
           onStop={() => yuno.sendCommand('cmd.stop', {})}
-          onPingOverlay={() => yuno.sendCommand('cmd.ping_overlay', {})}
         />
       )}
 

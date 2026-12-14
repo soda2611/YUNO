@@ -146,7 +146,7 @@ export function ChannelSheet({
             </div>
           ) : videos.length === 0 ? (
             <div className="py-12 text-center text-sm text-zinc-400">
-              No embeddable videos found on this channel.
+              No videos found on this channel.
             </div>
           ) : (
             <div className="flex flex-col gap-2.5">

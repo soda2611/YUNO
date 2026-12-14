@@ -133,3 +133,29 @@ export const LibrarySnapshotSchema = z.object({
   channels: z.array(SubscribedChannelSchema),
 });
 export type LibrarySnapshot = z.infer<typeof LibrarySnapshotSchema>;
+
+export const PersistedSessionSeedSchema = z.object({
+  currentItem: QueueItemSchema.nullable(),
+  positionSec: z.number().nonnegative(),
+  wasPlaying: z.boolean(),
+  volume: z.number().min(0).max(100),
+  muted: z.boolean(),
+  playbackRate: z.number().min(0.25).max(2).optional(),
+  captionsEnabled: z.boolean().optional(),
+  repeatMode: z.enum(['off', 'one']).optional(),
+  autoplayEnabled: z.boolean().optional(),
+  aspectMode: z.enum(['contain', 'cover']).optional(),
+  queue: z.array(QueueItemSchema),
+  savedAtMs: z.number().int().nonnegative(),
+});
+export type PersistedSessionSeed = z.infer<typeof PersistedSessionSeedSchema>;
+
+export const StoredPairedDeviceSchema = z.object({
+  deviceId: z.string().min(1),
+  deviceToken: z.string().min(1),
+  name: z.string().min(1).max(60),
+  role: z.enum(['controller', 'guest']).default('controller'),
+  createdAtMs: z.number().int().nonnegative(),
+  lastSeenMs: z.number().int().nonnegative(),
+});
+export type StoredPairedDevice = z.infer<typeof StoredPairedDeviceSchema>;

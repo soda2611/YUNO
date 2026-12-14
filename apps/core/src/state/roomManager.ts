@@ -59,11 +59,13 @@ export class RoomManager {
     const roomDataDir = path.join(this.options.baseDataDir, 'rooms', cleanId);
     const store = new SessionStore(roomDataDir);
     const library = new LibraryStore(roomDataDir);
-    void library.load();
+    const persisted = store.loadSync();
+    library.loadSync();
 
     const pairing = new PairingService({
       lanUrl: this.options.lanUrl,
       mdnsUrl: this.options.mdnsUrl,
+      initialDevices: persisted?.pairedDevices,
     });
     // Ensure pairing code is unique across all active rooms
     while (this.hasPairingCodeCollision(pairing.getPairingInfo().code, cleanId)) {
@@ -71,9 +73,11 @@ export class RoomManager {
     }
 
     const engine = new PlaybackEngine({
+      sessionId: persisted?.sessionId,
       deviceName: this.options.deviceName,
       pairing: pairing.getPairingInfo(),
-      connectedDevices: [],
+      seed: persisted?.session,
+      connectedDevices: pairing.getConnectedDevicesList(),
     });
 
     const hub = new WsHub({

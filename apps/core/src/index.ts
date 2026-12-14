@@ -85,6 +85,9 @@ async function main(): Promise<void> {
     onEffects: (effects) => {
       hub.applyExternalEffects(effects);
     },
+    onLibraryUpdated: (snapshot) => {
+      hub.broadcastLibraryUpdate(snapshot);
+    },
   });
 
   const server = http.createServer(app);

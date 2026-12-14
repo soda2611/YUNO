@@ -4,6 +4,7 @@ import type { Duplex } from 'node:stream';
 import {
   type CoreToMobileMessage,
   type CoreToScreenMessage,
+  type LibrarySnapshot,
   MobileCommandSchema,
   ScreenToCoreMessageSchema,
 } from '@yuno/protocol';
@@ -106,6 +107,27 @@ export class WsHub {
       if (ws.readyState === WebSocket.OPEN) {
         ws.send(json);
       }
+    }
+  }
+
+  public broadcastLibraryUpdate(snapshot: LibrarySnapshot): void {
+    const sessionId = this.options.engine.getState().sessionId;
+    const msg = {
+      v: 1 as const,
+      type: 'library.updated' as const,
+      messageId: randomUUID(),
+      sessionId,
+      timestampMs: Date.now(),
+      payload: { library: snapshot },
+    };
+    const json = JSON.stringify(msg);
+    for (const ws of this.mobileSockets) {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(json);
+      }
+    }
+    if (this.screenSocket && this.screenSocket.readyState === WebSocket.OPEN) {
+      this.screenSocket.send(json);
     }
   }
 
@@ -391,7 +413,8 @@ export class WsHub {
     }
 
     if (effects.startedTrack && this.options.library) {
-      this.options.library.recordHistory(effects.startedTrack);
+      const updatedLib = this.options.library.recordHistory(effects.startedTrack);
+      this.broadcastLibraryUpdate(updatedLib);
     }
 
     if (effects.broadcastState) {

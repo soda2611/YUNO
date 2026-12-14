@@ -1,15 +1,9 @@
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import type { PersistedSessionSeed } from './playbackMachine.js';
+import type { PersistedSessionSeed, StoredPairedDevice } from '@yuno/protocol';
 
-export interface StoredPairedDevice {
-  deviceId: string;
-  deviceToken: string;
-  name: string;
-  role: 'controller' | 'guest';
-  createdAtMs: number;
-  lastSeenMs: number;
-}
+export type { StoredPairedDevice };
 
 export interface StoredFileData {
   sessionId: string;
@@ -23,6 +17,17 @@ export class SessionStore {
 
   constructor(dataDir: string) {
     this.filePath = path.join(dataDir, 'session.json');
+  }
+
+  public loadSync(): StoredFileData | null {
+    try {
+      const raw = fsSync.readFileSync(this.filePath, 'utf8');
+      const parsed = JSON.parse(raw) as StoredFileData;
+      if (!parsed || typeof parsed.sessionId !== 'string') return null;
+      return parsed;
+    } catch {
+      return null;
+    }
   }
 
   public async load(): Promise<StoredFileData | null> {

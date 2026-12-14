@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Maximize2, Minimize2, Smartphone, Wifi } from 'lucide-react';
+import { Maximize2, Minimize2, Smartphone } from 'lucide-react';
 import type { SessionState } from '@yuno/protocol';
 
 interface IdleViewProps {
@@ -134,11 +134,11 @@ export function IdleView({ session, coreConnected }: IdleViewProps) {
             {coreConnected ? (
               <span>
                 {onlinePhones > 0
-                  ? `${onlinePhones} controller${onlinePhones > 1 ? 's' : ''} connected — pick a video on your phone`
-                  : 'Ready to play — scan with your phone camera'}
+                  ? 'Connected — pick a video on your phone'
+                  : 'Ready — scan QR with your phone'}
               </span>
             ) : (
-              <span className="text-amber-300">Connecting to TV…</span>
+              <span className="text-amber-300">Connecting…</span>
             )}
           </div>
         </div>
@@ -166,11 +166,6 @@ export function IdleView({ session, coreConnected }: IdleViewProps) {
 
           <div className="mt-2 font-mono text-4xl font-semibold tracking-[0.24em] text-white tabular-nums lg:text-5xl">
             {formattedCode}
-          </div>
-
-          <div className="mt-4 flex items-center gap-2 rounded-full border border-white/5 bg-[#1E1E24] px-4 py-1.5 text-sm text-zinc-300">
-            <Wifi className="h-4 w-4 text-zinc-400" />
-            <span className="font-mono">{pairing.lanUrl.replace('http://', '')}</span>
           </div>
         </div>
       )}

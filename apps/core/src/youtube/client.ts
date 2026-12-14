@@ -167,6 +167,31 @@ function parseRssFeedXml(
   return { feedTitle, videos };
 }
 
+function extractLockupChannelTitle(
+  lmv:
+    | {
+        metadata?: {
+          contentMetadataViewModel?: {
+            metadataRows?: Array<{
+              metadataParts?: Array<{ text?: { content?: string } }>;
+            }>;
+          };
+        };
+      }
+    | undefined,
+): string {
+  const rows = lmv?.metadata?.contentMetadataViewModel?.metadataRows ?? [];
+  for (const row of rows) {
+    for (const part of row?.metadataParts ?? []) {
+      const text = part?.text?.content?.trim();
+      if (text && !/^\d[\d.,\s]*[KMBNTkmbnt]?\s*(views|lượt xem|watching)/i.test(text)) {
+        return text;
+      }
+    }
+  }
+  return 'YouTube';
+}
+
 function extractTracksFromYtData(
   root: unknown,
   options: {
@@ -223,9 +248,7 @@ function extractTracksFromYtData(
         | undefined;
       const lmv = meta?.lockupMetadataViewModel;
       const title = lmv?.title?.content?.trim() || 'Untitled Video';
-      const channelTitle =
-        lmv?.metadata?.contentMetadataViewModel?.metadataRows?.[0]
-          ?.metadataParts?.[0]?.text?.content?.trim() || 'YouTube';
+      const channelTitle = extractLockupChannelTitle(lmv);
       const channelId =
         lmv?.image?.decoratedAvatarViewModel?.rendererContext?.commandContext
           ?.onTap?.innertubeCommand?.browseEndpoint?.browseId;
@@ -783,9 +806,7 @@ export class YouTubeClient {
           | undefined;
         const lmv = meta?.lockupMetadataViewModel;
         const title = lmv?.title?.content?.trim() || 'Untitled Video';
-        const channelTitle =
-          lmv?.metadata?.contentMetadataViewModel?.metadataRows?.[0]
-            ?.metadataParts?.[0]?.text?.content?.trim() || 'YouTube';
+        const channelTitle = extractLockupChannelTitle(lmv);
         const channelId =
           lmv?.image?.decoratedAvatarViewModel?.rendererContext?.commandContext
             ?.onTap?.innertubeCommand?.browseEndpoint?.browseId;

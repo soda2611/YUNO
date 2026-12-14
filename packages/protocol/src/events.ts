@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  LibrarySnapshotSchema,
   OverlayPayloadSchema,
   SessionStateSchema,
   ToastPayloadSchema,
@@ -36,6 +37,12 @@ export const CoreToMobileMessageSchema = z.discriminatedUnion('type', [
   EventEnvelopeBase.extend({
     type: z.literal('session.toast'),
     payload: ToastPayloadSchema,
+  }),
+  EventEnvelopeBase.extend({
+    type: z.literal('library.updated'),
+    payload: z.object({
+      library: LibrarySnapshotSchema,
+    }),
   }),
 ]);
 export type CoreToMobileMessage = z.infer<typeof CoreToMobileMessageSchema>;
@@ -116,6 +123,12 @@ export const CoreToScreenMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('screen.set_autoplay'),
     payload: z.object({
       enabled: z.boolean(),
+    }),
+  }),
+  EventEnvelopeBase.extend({
+    type: z.literal('library.updated'),
+    payload: z.object({
+      library: LibrarySnapshotSchema,
     }),
   }),
 ]);

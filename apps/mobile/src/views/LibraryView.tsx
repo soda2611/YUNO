@@ -16,7 +16,6 @@ type Section = 'history' | 'favorites' | 'channels' | 'local';
 interface LibraryViewProps {
   library: LibrarySnapshot;
   localMedia: VideoTrack[];
-  mediaDir: string;
   currentVideoId: string | null;
   isFavorite: (videoId: string) => boolean;
   onPlayNow: (track: VideoTrack) => void;
@@ -30,7 +29,6 @@ interface LibraryViewProps {
 export function LibraryView({
   library,
   localMedia,
-  mediaDir,
   currentVideoId,
   isFavorite,
   onPlayNow,
@@ -46,7 +44,9 @@ export function LibraryView({
     { id: 'history', label: 'History', count: library.history.length },
     { id: 'favorites', label: 'Favorites', count: library.favorites.length },
     { id: 'channels', label: 'Channels', count: library.channels.length },
-    { id: 'local', label: 'Local Files', count: localMedia.length },
+    ...(localMedia.length > 0
+      ? [{ id: 'local' as const, label: 'On TV', count: localMedia.length }]
+      : []),
   ];
 
   const renderTracks = (tracks: VideoTrack[], emptyText: string) => {
@@ -63,11 +63,6 @@ export function LibraryView({
             )}
           </div>
           <p className="mt-4 text-sm font-medium text-white">{emptyText}</p>
-          {section === 'local' && (
-            <p className="mt-1.5 max-w-xs text-xs text-zinc-400">
-              Drop <code className="text-zinc-200">.mp4</code>, <code className="text-zinc-200">.webm</code>, or <code className="text-zinc-200">.mp3</code> files into <code className="text-zinc-200">{mediaDir}</code> on your PC to play with YUNO&apos;s 100% native TV player.
-            </p>
-          )}
         </div>
       );
     }
@@ -170,10 +165,10 @@ export function LibraryView({
         </div>
       )}
 
-      {section === 'local' && (
+      {section === 'local' && localMedia.length > 0 && (
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-            PC Media Folder
+            Videos on TV
           </span>
           <button
             type="button"
@@ -181,7 +176,7 @@ export function LibraryView({
             className="flex items-center gap-1.5 text-xs font-medium text-zinc-300 hover:text-white"
           >
             <RefreshCw className="h-3.5 w-3.5" />
-            <span>Rescan</span>
+            <span>Refresh</span>
           </button>
         </div>
       )}
@@ -205,7 +200,7 @@ export function LibraryView({
                 No followed channels
               </p>
               <p className="mt-1 max-w-xs text-xs text-zinc-400">
-                Tap any channel name in Home or Now Playing to follow it locally without signing in.
+                Tap any channel name to follow it and browse its videos anytime.
               </p>
             </div>
           ) : (

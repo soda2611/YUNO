@@ -3,7 +3,6 @@ import {
   Captions,
   ChevronDown,
   ExternalLink,
-  Eye,
   Gauge,
   Heart,
   ListMusic,
@@ -72,7 +71,6 @@ interface NowPlayingSheetProps {
   onClearQueue?: () => void;
   onSeekLive: () => void;
   onStop: () => void;
-  onPingOverlay: () => void;
 }
 
 export function NowPlayingSheet({
@@ -105,12 +103,12 @@ export function NowPlayingSheet({
   onClearQueue,
   onSeekLive,
   onStop,
-  onPingOverlay,
 }: NowPlayingSheetProps) {
   const [scrubbingVal, setScrubbingVal] = useState<number | null>(null);
   const [volumeDrag, setVolumeDrag] = useState<number | null>(null);
   const [speedOpen, setSpeedOpen] = useState(false);
   const [dragY, setDragY] = useState(0);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
   const touchStartYRef = useRef<number | null>(null);
   const [related, setRelated] = useState<VideoTrack[]>([]);
   const [playlistTitle, setPlaylistTitle] = useState<string | undefined>(undefined);
@@ -183,6 +181,20 @@ export function NowPlayingSheet({
     playback.status === 'LOADING' || playback.status === 'BUFFERING';
   const isAd = playback.status === 'AD_BREAK';
 
+  const scrollToTop = () => {
+    sheetRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handlePlayTrack = (nextTrack: VideoTrack) => {
+    scrollToTop();
+    onPlayTrack(nextTrack);
+  };
+
+  const handlePlayQueueItem = (queueItemId: string) => {
+    scrollToTop();
+    onPlayQueueItem?.(queueItemId);
+  };
+
   const jumpBy = (deltaSec: number) => {
     if (isAd) return;
     const target = Math.max(
@@ -218,6 +230,7 @@ export function NowPlayingSheet({
 
   return (
     <div
+      ref={sheetRef}
       data-open={visible}
       style={
         dragY > 0
@@ -255,7 +268,7 @@ export function NowPlayingSheet({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex w-10 items-center justify-end">
           {track.source !== 'local' && (
             <a
               href={`https://www.youtube.com/watch?v=${encodeURIComponent(track.videoId)}`}
@@ -268,15 +281,6 @@ export function NowPlayingSheet({
               <ExternalLink className="h-4 w-4" />
             </a>
           )}
-          <button
-            type="button"
-            onClick={onPingOverlay}
-            className="yuno-press flex h-10 w-10 items-center justify-center rounded-full bg-[#141418] text-zinc-300 hover:text-white"
-            aria-label="Show info on TV"
-            title="Show info on TV"
-          >
-            <Eye className="h-4 w-4" />
-          </button>
         </div>
       </div>
 
@@ -436,7 +440,10 @@ export function NowPlayingSheet({
 
           <button
             type="button"
-            onClick={onPrevious}
+            onClick={() => {
+              scrollToTop();
+              onPrevious();
+            }}
             className="flex h-11 w-11 items-center justify-center rounded-full bg-[#141418] p-2.5 text-white transition active:scale-95 hover:bg-[#1E1E24] min-[360px]:h-13 min-[360px]:w-13 min-[360px]:p-3.5"
             aria-label="Previous or restart"
           >
@@ -461,6 +468,7 @@ export function NowPlayingSheet({
           <button
             type="button"
             onClick={() => {
+              scrollToTop();
               if (session.queue.length > 0) {
                 onNext();
                 return;
@@ -765,7 +773,7 @@ export function NowPlayingSheet({
                       <button
                         key={`pl-${pt.videoId}`}
                         type="button"
-                        onClick={() => onPlayTrack(pt)}
+                        onClick={() => handlePlayTrack(pt)}
                         className={`yuno-press flex items-center gap-2.5 rounded-xl p-1.5 text-left ${
                           isCurrent
                             ? 'bg-[#FF0033]/15 ring-1 ring-[#FF0033]/40'
@@ -831,8 +839,8 @@ export function NowPlayingSheet({
                           type="button"
                           onClick={() =>
                             onPlayQueueItem
-                              ? onPlayQueueItem(item.queueItemId)
-                              : onPlayTrack(item.track)
+                              ? handlePlayQueueItem(item.queueItemId)
+                              : handlePlayTrack(item.track)
                           }
                           className="yuno-press flex min-w-0 flex-1 items-center gap-2.5 text-left"
                         >
@@ -904,7 +912,7 @@ export function NowPlayingSheet({
                   <button
                     key={sug.videoId}
                     type="button"
-                    onClick={() => onPlayTrack(sug)}
+                    onClick={() => handlePlayTrack(sug)}
                     style={{ animationDelay: `${Math.min(idx, 10) * 28}ms` }}
                     className={`yuno-stagger yuno-press flex items-center gap-3 rounded-2xl border p-2 text-left ${
                       idx === 0 && playback.autoplayEnabled !== false

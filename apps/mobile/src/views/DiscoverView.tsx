@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ClipboardPaste,
+  Clock,
   Heart,
   Link2,
   ListMusic,
@@ -13,6 +14,12 @@ import {
 } from 'lucide-react';
 import type { LibrarySnapshot, VideoTrack } from '@yuno/protocol';
 import { TrackThumbnail } from '../components/TrackThumbnail';
+import {
+  clearSearchHistory,
+  loadSearchHistory,
+  removeSearchQuery,
+  saveSearchQuery,
+} from '../store/localStorage';
 import { formatDuration, isLikelyYouTubeInput } from '../utils/format';
 
 interface DiscoverViewProps {
@@ -83,6 +90,10 @@ export function DiscoverView({
   const [searchPage, setSearchPage] = useState(0);
   const [searchHasMore, setSearchHasMore] = useState(true);
   const [loadingMoreSearch, setLoadingMoreSearch] = useState(false);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() =>
+    loadSearchHistory(),
+  );
+  const [searchFocused, setSearchFocused] = useState(false);
 
   const feedSentinelRef = useRef<HTMLDivElement | null>(null);
   const searchSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -241,7 +252,7 @@ export function DiscoverView({
     setLoading(false);
     if (res.errorCode === 'API_KEY_MISSING') {
       setApiKeyMissing(true);
-      setError('Keyword search requires a free YOUTUBE_API_KEY in .env.');
+      setError('Search is temporarily unavailable. Try pasting a YouTube link.');
       return;
     }
     if (res.errorMessage) {
@@ -249,11 +260,13 @@ export function DiscoverView({
       return;
     }
     setActiveSearchQuery(trimmed);
+    setRecentSearches(saveSearchQuery(trimmed));
+    setSearchFocused(false);
     setSearchPage(0);
     setSearchHasMore(res.results.length > 0);
     setSearchResults(res.results);
     if (res.results.length === 0) {
-      setError('No embeddable videos matched your search.');
+      setError('No videos matched your search.');
     }
   };
 
@@ -300,6 +313,10 @@ export function DiscoverView({
           <input
             type="text"
             value={query}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => {
+              window.setTimeout(() => setSearchFocused(false), 160);
+            }}
             onChange={(e) => {
               const val = e.target.value;
               setQuery(val);
@@ -358,6 +375,58 @@ export function DiscoverView({
           </button>
         </div>
       )}
+
+      {/* Locally Saved Recent Searches */}
+      {!showingSearchOrLink &&
+        !query.trim() &&
+        searchFocused &&
+        recentSearches.length > 0 && (
+          <div className="yuno-fade-in rounded-2xl border border-white/10 bg-[#141418] p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                Recent Searches
+              </span>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setRecentSearches(clearSearchHistory())}
+                className="text-xs font-medium text-zinc-400 hover:text-[#FF2A4B]"
+              >
+                Clear
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {recentSearches.map((item) => (
+                <div
+                  key={item}
+                  className="inline-flex max-w-full items-center gap-1 rounded-full border border-white/10 bg-[#1E1E24] pl-3 pr-1.5 py-1 text-xs text-zinc-200"
+                >
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setQuery(item);
+                      void runInput(item);
+                    }}
+                    className="inline-flex min-w-0 items-center gap-1.5 truncate hover:text-white"
+                  >
+                    <Clock className="h-3 w-3 shrink-0 text-zinc-400" />
+                    <span className="truncate">{item}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setRecentSearches(removeSearchQuery(item))}
+                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-white"
+                    aria-label={`Remove ${item}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
       {error && (
         <div className="yuno-fade-in rounded-2xl border border-[#FF0033]/30 bg-[#FF0033]/10 px-4 py-3 text-sm text-red-200">
@@ -531,7 +600,7 @@ export function DiscoverView({
           {!feedLoading && categoryId === '' && library.history.length > 0 && (
             <div className="mt-2 flex flex-col gap-2.5">
               <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-                Guest History
+                Recently Watched
               </div>
               <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
                 {library.history.slice(0, 6).map((track, idx) => (
@@ -553,7 +622,7 @@ export function DiscoverView({
           {!feedLoading && categoryId === '' && localMedia.length > 0 && (
             <div className="mt-2 flex flex-col gap-2.5">
               <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-                Local TV Media
+                On This TV
               </div>
               {localMedia.slice(0, 6).map((track, idx) => (
                 <TrackRow

@@ -35,11 +35,107 @@ let reconnectTimer = null;
 let keepaliveTimer = null;
 let sessionId = 'yuno-ext';
 let latestSession = null;
+let cachedSessionSeed = null;
+let cachedLibrary = { history: [], favorites: [], channels: [] };
+let cachedPairedDevices = [];
+let hasRestoredCurrentConnection = false;
+let lastDevicesSig = '';
+let lastLocalSessionSaveAt = 0;
 let pendingLoad = null;
 let lastPairingCode = null;
+let ensureTabPromise = null;
 
 function makeId() {
   return crypto.randomUUID();
+}
+
+function isLibraryEmpty(lib) {
+  if (!lib) return true;
+  return (
+    (!Array.isArray(lib.history) || lib.history.length === 0) &&
+    (!Array.isArray(lib.favorites) || lib.favorites.length === 0) &&
+    (!Array.isArray(lib.channels) || lib.channels.length === 0)
+  );
+}
+
+function sessionStateToSeed(state) {
+  if (!state?.playback) return null;
+  const status = state.playback.status;
+  const isPlaying =
+    status === 'PLAYING' || status === 'BUFFERING' || status === 'AD_BREAK';
+  let positionSec = Number(state.playback.positionSec) || 0;
+  if (isPlaying && state.playback.positionUpdatedAtMs) {
+    const elapsed = Math.max(0, (Date.now() - state.playback.positionUpdatedAtMs) / 1000);
+    positionSec += elapsed;
+    const maxDur =
+      state.playback.durationSec ?? state.playback.currentItem?.track?.durationSec;
+    if (typeof maxDur === 'number' && Number.isFinite(maxDur)) {
+      positionSec = Math.min(positionSec, maxDur);
+    }
+  }
+  return {
+    currentItem: state.playback.currentItem ?? null,
+    positionSec: Math.max(0, positionSec),
+    wasPlaying: isPlaying,
+    volume: typeof state.playback.volume === 'number' ? state.playback.volume : 80,
+    muted: Boolean(state.playback.muted),
+    playbackRate: state.playback.playbackRate ?? 1,
+    captionsEnabled: Boolean(state.playback.captionsEnabled),
+    repeatMode: state.playback.repeatMode ?? 'off',
+    autoplayEnabled: state.playback.autoplayEnabled ?? true,
+    aspectMode: state.playback.aspectMode ?? 'contain',
+    queue: Array.isArray(state.queue) ? state.queue : [],
+    savedAtMs: Date.now(),
+  };
+}
+
+async function persistSessionBackup(state, force = false) {
+  if (!state) return;
+  const now = Date.now();
+  if (!force && now - lastLocalSessionSaveAt < 1500) return;
+  lastLocalSessionSaveAt = now;
+  const seed = sessionStateToSeed(state);
+  if (seed) cachedSessionSeed = seed;
+  try {
+    await chrome.storage.local.set({
+      yuno_tv_session_backup: {
+        sessionId: state.sessionId || sessionId,
+        latestSession: state,
+        sessionSeed: cachedSessionSeed,
+        updatedAtMs: now,
+      },
+    });
+  } catch {
+    // ignore storage errors
+  }
+}
+
+async function persistLibraryBackup(lib) {
+  if (!lib || typeof lib !== 'object') return;
+  cachedLibrary = {
+    history: Array.isArray(lib.history) ? lib.history.slice(0, 100) : [],
+    favorites: Array.isArray(lib.favorites) ? lib.favorites.slice(0, 200) : [],
+    channels: Array.isArray(lib.channels) ? lib.channels : [],
+  };
+  try {
+    await chrome.storage.local.set({
+      yuno_tv_library_backup: cachedLibrary,
+    });
+  } catch {
+    // ignore storage errors
+  }
+}
+
+async function persistPairedDevicesBackup(devices) {
+  if (!Array.isArray(devices)) return;
+  cachedPairedDevices = devices;
+  try {
+    await chrome.storage.local.set({
+      yuno_tv_paired_devices: cachedPairedDevices,
+    });
+  } catch {
+    // ignore storage errors
+  }
 }
 
 async function saveState() {
@@ -54,7 +150,12 @@ async function restoreState() {
   try {
     const [sessionData, localData] = await Promise.all([
       chrome.storage.session.get(['tvModeEnabled', 'tvTabId', 'screenToken']),
-      chrome.storage.local.get(['autoAttach']),
+      chrome.storage.local.get([
+        'autoAttach',
+        'yuno_tv_session_backup',
+        'yuno_tv_library_backup',
+        'yuno_tv_paired_devices',
+      ]),
     ]);
     tvModeEnabled = Boolean(sessionData.tvModeEnabled);
     tvTabId = typeof sessionData.tvTabId === 'number' ? sessionData.tvTabId : null;
@@ -65,6 +166,41 @@ async function restoreState() {
       autoAttach = localData.autoAttach;
     } else {
       autoAttach = true;
+    }
+    if (localData.yuno_tv_session_backup && typeof localData.yuno_tv_session_backup === 'object') {
+      const backup = localData.yuno_tv_session_backup;
+      if (!latestSession && backup.latestSession) {
+        latestSession = backup.latestSession;
+      }
+      if (!cachedSessionSeed && backup.sessionSeed) {
+        cachedSessionSeed = backup.sessionSeed;
+      }
+      if (backup.sessionId && sessionId === 'yuno-ext') {
+        sessionId = backup.sessionId;
+      }
+    }
+    if (
+      localData.yuno_tv_library_backup &&
+      typeof localData.yuno_tv_library_backup === 'object' &&
+      isLibraryEmpty(cachedLibrary)
+    ) {
+      cachedLibrary = {
+        history: Array.isArray(localData.yuno_tv_library_backup.history)
+          ? localData.yuno_tv_library_backup.history
+          : [],
+        favorites: Array.isArray(localData.yuno_tv_library_backup.favorites)
+          ? localData.yuno_tv_library_backup.favorites
+          : [],
+        channels: Array.isArray(localData.yuno_tv_library_backup.channels)
+          ? localData.yuno_tv_library_backup.channels
+          : [],
+      };
+    }
+    if (
+      Array.isArray(localData.yuno_tv_paired_devices) &&
+      cachedPairedDevices.length === 0
+    ) {
+      cachedPairedDevices = localData.yuno_tv_paired_devices;
     }
   } catch {
     // ignore
@@ -143,11 +279,98 @@ async function fetchScreenLibrary() {
       `${CORE_HTTP_BASE}/api/screen/library?roomId=${encodeURIComponent(room)}`,
       { headers: await screenHeaders() },
     );
-    if (res.ok) return await res.json();
+    if (res.ok) {
+      const lib = await res.json();
+      if (!isLibraryEmpty(lib)) {
+        void persistLibraryBackup(lib);
+        return lib;
+      }
+      if (!isLibraryEmpty(cachedLibrary)) {
+        return cachedLibrary;
+      }
+      return lib;
+    }
   } catch {
     // ignore
   }
-  return { history: [], favorites: [], channels: [] };
+  return cachedLibrary;
+}
+
+async function pullServerBackup() {
+  try {
+    const room = await getTvRoomId();
+    const res = await fetch(
+      `${CORE_HTTP_BASE}/api/screen/backup?roomId=${encodeURIComponent(room)}`,
+      { headers: await screenHeaders() },
+    );
+    if (!res.ok) return;
+    const backup = await res.json();
+    if (Array.isArray(backup.pairedDevices)) {
+      await persistPairedDevicesBackup(backup.pairedDevices);
+    }
+    if (backup.library && !isLibraryEmpty(backup.library)) {
+      await persistLibraryBackup(backup.library);
+    }
+    if (backup.session) {
+      cachedSessionSeed = backup.session;
+      await chrome.storage.local.set({
+        yuno_tv_session_backup: {
+          sessionId: backup.sessionId || sessionId,
+          latestSession,
+          sessionSeed: cachedSessionSeed,
+          updatedAtMs: Date.now(),
+        },
+      });
+    }
+  } catch {
+    // ignore
+  }
+}
+
+async function restoreBackupToServer() {
+  await restoreState();
+  const hasSeed = Boolean(
+    cachedSessionSeed &&
+      (cachedSessionSeed.currentItem ||
+        (Array.isArray(cachedSessionSeed.queue) && cachedSessionSeed.queue.length > 0)),
+  );
+  const hasLib = !isLibraryEmpty(cachedLibrary);
+  const hasDevices = cachedPairedDevices.length > 0;
+  if (!hasSeed && !hasLib && !hasDevices) {
+    hasRestoredCurrentConnection = true;
+    void pullServerBackup();
+    return;
+  }
+
+  try {
+    const room = await getTvRoomId();
+    const res = await fetch(
+      `${CORE_HTTP_BASE}/api/screen/restore?roomId=${encodeURIComponent(room)}`,
+      {
+        method: 'POST',
+        headers: await screenHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          ...(hasSeed ? { session: cachedSessionSeed } : {}),
+          ...(hasLib ? { library: cachedLibrary } : {}),
+          ...(hasDevices ? { pairedDevices: cachedPairedDevices } : {}),
+        }),
+      },
+    );
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.state) {
+        latestSession = data.state;
+        void persistSessionBackup(data.state, true);
+      }
+      if (data?.library && !isLibraryEmpty(data.library)) {
+        void persistLibraryBackup(data.library);
+      }
+      hasRestoredCurrentConnection = true;
+      void pullServerBackup();
+    }
+  } catch {
+    // ignore transient errors; keep local backup intact for next reconnect
+  }
 }
 
 async function fetchScreenQrSvg() {
@@ -191,35 +414,91 @@ async function setTvWindowFullscreen(tabId, enabled) {
   }
 }
 
-async function ensureTvTab(targetUrl, focusTab = false) {
-  if (tvTabId !== null) {
-    try {
-      const existing = await chrome.tabs.get(tvTabId);
-      if (existing && existing.id !== undefined) {
-        const updateProps = {};
-        if (targetUrl && existing.url !== targetUrl) {
-          updateProps.url = targetUrl;
-        }
-        if (focusTab) {
-          updateProps.active = true;
-        }
-        if (Object.keys(updateProps).length > 0) {
-          await chrome.tabs.update(tvTabId, updateProps);
-        }
-        return tvTabId;
-      }
-    } catch {
-      tvTabId = null;
+function isSameYoutubeTarget(currentUrl, targetUrl) {
+  if (!currentUrl || !targetUrl) return false;
+  if (currentUrl === targetUrl) return true;
+  try {
+    const cur = new URL(currentUrl);
+    const tgt = new URL(targetUrl);
+    if (tgt.origin === 'https://www.youtube.com' && tgt.pathname === '/') {
+      return cur.origin === 'https://www.youtube.com' && cur.pathname === '/';
     }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+async function findExistingYoutubeTab() {
+  try {
+    const tabs = await chrome.tabs.query({ url: 'https://www.youtube.com/*' });
+    if (!Array.isArray(tabs) || tabs.length === 0) return null;
+    const activeInCurrentWin = tabs.find((t) => t.active && t.id !== undefined);
+    if (activeInCurrentWin) return activeInCurrentWin;
+    return tabs.find((t) => t.id !== undefined) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function ensureTvTab(targetUrl, focusTab = false) {
+  if (ensureTabPromise) {
+    return ensureTabPromise;
   }
 
-  const created = await chrome.tabs.create({
-    url: targetUrl || IDLE_SCREEN_URL,
-    active: true,
-  });
-  tvTabId = created.id ?? null;
-  await saveState();
-  return tvTabId;
+  ensureTabPromise = (async () => {
+    if (tvTabId !== null) {
+      try {
+        const existing = await chrome.tabs.get(tvTabId);
+        if (existing && existing.id !== undefined) {
+          const updateProps = {};
+          if (targetUrl && !isSameYoutubeTarget(existing.url, targetUrl)) {
+            updateProps.url = targetUrl;
+          }
+          if (focusTab) {
+            updateProps.active = true;
+          }
+          if (Object.keys(updateProps).length > 0) {
+            await chrome.tabs.update(tvTabId, updateProps);
+          }
+          return tvTabId;
+        }
+      } catch {
+        tvTabId = null;
+      }
+    }
+
+    const existingYtTab = await findExistingYoutubeTab();
+    if (existingYtTab && existingYtTab.id !== undefined) {
+      tvTabId = existingYtTab.id;
+      const updateProps = {};
+      if (targetUrl && !isSameYoutubeTarget(existingYtTab.url, targetUrl)) {
+        updateProps.url = targetUrl;
+      }
+      if (focusTab) {
+        updateProps.active = true;
+      }
+      if (Object.keys(updateProps).length > 0) {
+        await chrome.tabs.update(tvTabId, updateProps);
+      }
+      await saveState();
+      return tvTabId;
+    }
+
+    const created = await chrome.tabs.create({
+      url: targetUrl || IDLE_SCREEN_URL,
+      active: true,
+    });
+    tvTabId = created.id ?? null;
+    await saveState();
+    return tvTabId;
+  })();
+
+  try {
+    return await ensureTabPromise;
+  } finally {
+    ensureTabPromise = null;
+  }
 }
 
 async function sendToTvTab(message) {
@@ -234,8 +513,27 @@ async function sendToTvTab(message) {
 async function handleCoreDirective(msg) {
   switch (msg.type) {
     case 'screen.state_sync': {
-      latestSession = msg.payload.state;
-      const nextCode = msg.payload.state?.pairing?.code;
+      const prevTrackId = latestSession?.playback?.currentItem?.track?.videoId ?? '';
+      const prevQueueLen = latestSession?.queue?.length ?? 0;
+      const nextState = msg.payload.state;
+      latestSession = nextState;
+      const nextTrackId = nextState?.playback?.currentItem?.track?.videoId ?? '';
+      const nextQueueLen = nextState?.queue?.length ?? 0;
+      const forceSave = prevTrackId !== nextTrackId || prevQueueLen !== nextQueueLen;
+      void persistSessionBackup(nextState, forceSave);
+
+      const devicesSig = Array.isArray(nextState?.connectedDevices)
+        ? nextState.connectedDevices
+            .map((d) => d.deviceId)
+            .sort()
+            .join(',')
+        : '';
+      if (hasRestoredCurrentConnection && devicesSig !== lastDevicesSig) {
+        lastDevicesSig = devicesSig;
+        void pullServerBackup();
+      }
+
+      const nextCode = nextState?.pairing?.code;
       if (nextCode && nextCode !== lastPairingCode) {
         lastPairingCode = nextCode;
         void fetchScreenQrSvg().then((qrSvg) => {
@@ -245,6 +543,12 @@ async function handleCoreDirective(msg) {
         });
       }
       await sendToTvTab({ type: 'yuno.directive', msg });
+      break;
+    }
+    case 'library.updated': {
+      if (msg.payload?.library) {
+        void persistLibraryBackup(msg.payload.library);
+      }
       break;
     }
     case 'screen.load': {
@@ -311,6 +615,7 @@ async function connectCoreWs() {
     const boot = await res.json();
     sessionId = boot.sessionId || sessionId;
     screenToken = boot.screenToken || screenToken;
+    await saveState();
 
     const socket = new WebSocket(
       `${CORE_WS_BASE}/ws/screen?token=${encodeURIComponent(boot.screenToken)}&roomId=${encodeURIComponent(room)}`,
@@ -320,6 +625,8 @@ async function connectCoreWs() {
     socket.onopen = () => {
       wsConnected = true;
       reconnectAttempt = 0;
+      hasRestoredCurrentConnection = false;
+      void restoreBackupToServer();
       sendWs('screen.ready', {
         playerApiLoaded: true,
         viewport: { width: 1920, height: 1080 },
@@ -653,6 +960,7 @@ async function postScreenJson(pathWithQuery, bodyObj) {
 
   if (message.type === 'yuno.start_tv') {
     void (async () => {
+      await restoreState();
       suppressedTabId = null;
       tvModeEnabled = true;
       await ensureTvTab(IDLE_SCREEN_URL, true);
