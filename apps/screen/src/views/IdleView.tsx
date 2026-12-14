@@ -23,24 +23,43 @@ interface IdleViewProps {
   onRefreshPairing: () => Promise<void>;
 }
 
-const AMBIENT_WALLPAPERS = [
+const AMBIENT_WALLPAPERS: Array<{
+  type: 'video' | 'image';
+  url: string;
+  poster?: string;
+  caption: string;
+}> = [
   {
+    type: 'video',
+    url: 'https://assets.mixkit.co/videos/41618/41618-720.mp4',
+    poster:
+      'https://images.unsplash.com/photo-1504457047772-27faf1c00561?auto=format&fit=crop&w=1920&q=80',
+    caption: 'Tràng An · Ninh Bình',
+  },
+  {
+    type: 'image',
     url: 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1920&q=80',
     caption: 'Vịnh Hạ Long · Quảng Ninh',
   },
   {
+    type: 'video',
+    url: 'https://assets.mixkit.co/videos/4375/4375-720.mp4',
+    poster:
+      'https://images.unsplash.com/photo-1609412058473-c199497c3c5d?auto=format&fit=crop&w=1920&q=80',
+    caption: 'Sông nước & Núi rừng Việt Nam',
+  },
+  {
+    type: 'image',
     url: 'https://images.unsplash.com/photo-1609412058473-c199497c3c5d?auto=format&fit=crop&w=1920&q=80',
     caption: 'Mù Cang Chải · Yên Bái',
   },
   {
+    type: 'image',
     url: 'https://images.unsplash.com/photo-1596401057633-54a8fe8ef647?auto=format&fit=crop&w=1920&q=80',
     caption: 'Phố cổ Hội An · Quảng Nam',
   },
   {
-    url: 'https://images.unsplash.com/photo-1504457047772-27faf1c00561?auto=format&fit=crop&w=1920&q=80',
-    caption: 'Tràng An · Ninh Bình',
-  },
-  {
+    type: 'image',
     url: 'https://images.unsplash.com/photo-1705253920175-8df4e2408113?auto=format&fit=crop&w=1920&q=80',
     caption: 'Thành phố Hồ Chí Minh',
   },
@@ -367,20 +386,35 @@ export function IdleView({
 
   return (
     <div className="yuno-tv-enter relative flex h-full w-full flex-col justify-between overflow-hidden bg-[#070709] px-10 py-8 lg:px-16 lg:py-10">
-      {/* Dynamic Ambient Wallpaper / Focused Video Backdrop */}
+      {/* Dynamic Ambient Wallpaper / Video / Focused Video Backdrop */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        {AMBIENT_WALLPAPERS.map((w, idx) => (
-          <img
-            key={w.url}
-            src={w.url}
-            alt=""
-            className={`absolute inset-0 h-full w-full object-cover transition-all duration-[1800ms] ease-out ${
-              !focusedTrack && idx === wallIdx
-                ? 'scale-105 opacity-65'
-                : 'scale-100 opacity-0'
-            }`}
-          />
-        ))}
+        {AMBIENT_WALLPAPERS.map((w, idx) =>
+          w.type === 'video' ? (
+            <video
+              key={w.url}
+              src={w.url}
+              poster={w.poster}
+              autoPlay
+              muted
+              loop
+              playsInline
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[1800ms] ease-out ${
+                !focusedTrack && idx === wallIdx ? 'opacity-70' : 'opacity-0'
+              }`}
+            />
+          ) : (
+            <img
+              key={w.url}
+              src={w.url}
+              alt=""
+              className={`absolute inset-0 h-full w-full object-cover transition-all duration-[1800ms] ease-out ${
+                !focusedTrack && idx === wallIdx
+                  ? 'scale-105 opacity-65'
+                  : 'scale-100 opacity-0'
+              }`}
+            />
+          ),
+        )}
         {focusedTrack?.thumbnailUrl && (
           <img
             src={focusedTrack.thumbnailUrl}
