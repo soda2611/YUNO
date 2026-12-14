@@ -23,8 +23,35 @@ interface IdleViewProps {
   onRefreshPairing: () => Promise<void>;
 }
 
+const AMBIENT_WALLPAPERS = [
+  {
+    url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=80',
+    caption: 'Yosemite Valley · Dusk',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1920&q=80',
+    caption: 'Alpine Starlight',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=1920&q=80',
+    caption: 'Midnight Skyline',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=1920&q=80',
+    caption: 'Arctic Aurora',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1920&q=80',
+    caption: 'Ocean Horizon',
+  },
+];
+
 function formatClock(now: Date): string {
   return now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatDateLabel(now: Date): string {
+  return now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 export function IdleView({
@@ -40,6 +67,8 @@ export function IdleView({
   const [qrSvg, setQrSvg] = useState<string>('');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [clock, setClock] = useState<string>(() => formatClock(new Date()));
+  const [dateLabel, setDateLabel] = useState<string>(() => formatDateLabel(new Date()));
+  const [wallIdx, setWallIdx] = useState<number>(0);
   const [qrOpen, setQrOpen] = useState(false);
   const [focusIndex, setFocusIndex] = useState(0);
   const [rotating, setRotating] = useState(false);
@@ -54,7 +83,9 @@ export function IdleView({
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      setClock(formatClock(new Date()));
+      const now = new Date();
+      setClock(formatClock(now));
+      setDateLabel(formatDateLabel(now));
       setRecentTracks(loadCachedScreenLibrary().history.slice(0, 4));
       if (pairing?.expiresAtMs && Date.now() >= pairing.expiresAtMs) {
         void onRefreshPairing();
@@ -64,6 +95,13 @@ export function IdleView({
       window.clearInterval(id);
     };
   }, [pairing?.expiresAtMs, onRefreshPairing]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setWallIdx((prev) => (prev + 1) % AMBIENT_WALLPAPERS.length);
+    }, 20_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (!pairing?.code) return;
@@ -301,25 +339,49 @@ export function IdleView({
 
   const showSideQr = onlinePhones === 0;
 
+  const focusedTrack =
+    focusIndex >= apps.length ? recentTracks[focusIndex - apps.length] : null;
+  const focusedApp = focusIndex < apps.length ? apps[focusIndex] : apps[0];
+  const currentWall = AMBIENT_WALLPAPERS[wallIdx];
+
   return (
-    <div className="yuno-tv-enter relative flex h-full w-full flex-col justify-between overflow-hidden bg-[#0A0A0C] px-10 py-8 lg:px-16 lg:py-10">
-      {/* Ambient glow */}
-      <div
-        className="pointer-events-none absolute -left-44 -top-44 h-[520px] w-[520px] rounded-full opacity-20 blur-[150px]"
-        style={{ background: 'radial-gradient(circle, #FF0033 0%, transparent 70%)' }}
-      />
+    <div className="yuno-tv-enter relative flex h-full w-full flex-col justify-between overflow-hidden bg-[#070709] px-10 py-8 lg:px-16 lg:py-10">
+      {/* Dynamic Ambient Wallpaper / Focused Video Backdrop */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        {AMBIENT_WALLPAPERS.map((w, idx) => (
+          <img
+            key={w.url}
+            src={w.url}
+            alt=""
+            className={`absolute inset-0 h-full w-full object-cover transition-all duration-[1800ms] ease-out ${
+              !focusedTrack && idx === wallIdx
+                ? 'scale-105 opacity-55'
+                : 'scale-100 opacity-0'
+            }`}
+          />
+        ))}
+        {focusedTrack?.thumbnailUrl && (
+          <img
+            src={focusedTrack.thumbnailUrl}
+            alt=""
+            className="absolute inset-0 h-full w-full scale-105 object-cover opacity-45 blur-[2px] transition-opacity duration-700"
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#070709] via-[#070709]/65 to-[#070709]/40" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#070709]/90 via-[#070709]/35 to-transparent" />
+      </div>
 
       {/* Top OS Bar */}
       <header className="relative z-20 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FF0033] text-white shadow-lg shadow-[#FF0033]/30">
-            <Tv className="h-5 w-5" />
+        <div className="flex items-center gap-3.5 rounded-full border border-white/10 bg-black/40 px-4 py-2 backdrop-blur-xl">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FF0033] text-white shadow-lg shadow-[#FF0033]/30">
+            <Tv className="h-4 w-4" />
           </div>
           <div>
             <div className="text-sm font-semibold tracking-tight text-white">
-              {session?.deviceName ?? 'Web TV OS'}
+              {session?.deviceName ?? 'YUNO TV OS'}
             </div>
-            <div className="text-xs text-zinc-400">
+            <div className="text-[11px] text-zinc-300">
               {coreConnected
                 ? onlinePhones > 0
                   ? 'Phone connected'
@@ -334,24 +396,43 @@ export function IdleView({
             <button
               type="button"
               onClick={() => setQrOpen(true)}
-              className="flex items-center gap-2 rounded-full border border-white/10 bg-[#141418] px-3.5 py-2 text-xs font-medium text-zinc-200 hover:border-white/25 hover:text-white"
+              className="flex items-center gap-2 rounded-full border border-white/15 bg-black/45 px-4 py-2 text-xs font-medium text-zinc-100 backdrop-blur-xl transition hover:border-white/35 hover:bg-black/65"
             >
               <QrCode className="h-3.5 w-3.5 text-[#FF0033]" />
               <span className="font-mono tracking-wider">{formattedCode}</span>
             </button>
           )}
-          <div className="pointer-events-none font-mono text-2xl font-medium tracking-tight text-zinc-300 tabular-nums">
-            {clock}
+          <div className="pointer-events-none flex items-baseline gap-2.5 rounded-full border border-white/10 bg-black/40 px-4 py-1.5 backdrop-blur-xl">
+            <span className="text-xs font-medium text-zinc-400">{dateLabel}</span>
+            <span className="font-mono text-xl font-semibold tracking-tight text-white tabular-nums">
+              {clock}
+            </span>
           </div>
         </div>
       </header>
 
       {/* Main TV OS Content */}
-      <div className="relative z-10 flex flex-1 items-center justify-between gap-10 py-6">
-        <div className="flex min-w-0 flex-1 flex-col gap-7">
+      <div className="relative z-10 flex flex-1 items-end justify-between gap-10 pb-4 pt-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
+          {/* Hero Spotlight (Google TV / Apple TV style) */}
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/45 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-200 backdrop-blur-md">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#FF0033]" />
+              <span>{focusedTrack ? 'Resume Watching' : 'Featured App'}</span>
+            </div>
+            <h1 className="mt-3 line-clamp-2 text-4xl font-bold tracking-tight text-white drop-shadow-md lg:text-5xl">
+              {focusedTrack ? focusedTrack.title : focusedApp.name}
+            </h1>
+            <p className="mt-2 line-clamp-1 text-base text-zinc-200 drop-shadow">
+              {focusedTrack
+                ? `${focusedTrack.channelTitle} · Press OK to continue on TV`
+                : `${focusedApp.subtitle} · Press OK or tap to open`}
+            </p>
+          </div>
+
           {/* App Launcher Row */}
           <div>
-            <div className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-400">
+            <div className="mb-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-300">
               Apps
             </div>
             <div className="grid grid-cols-3 gap-4 lg:max-w-3xl">
@@ -368,18 +449,18 @@ export function IdleView({
                       setFocusIndex(idx);
                       onOpenApp?.(app.id);
                     }}
-                    className={`group flex flex-col items-start justify-between rounded-3xl border bg-gradient-to-br p-5 text-left transition-all duration-200 ${app.accent} ${
+                    className={`group flex flex-col items-start justify-between rounded-3xl border bg-gradient-to-br p-5 text-left backdrop-blur-xl transition-all duration-200 ${app.accent} ${
                       focused
-                        ? 'scale-[1.03] ring-2 ring-white shadow-2xl'
-                        : 'opacity-90 hover:opacity-100'
+                        ? 'scale-[1.04] bg-black/55 ring-2 ring-white shadow-2xl'
+                        : 'bg-black/40 opacity-85 hover:opacity-100'
                     }`}
                   >
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-black/35">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-black/45 shadow-inner">
                       {app.icon}
                     </div>
-                    <div className="mt-5">
+                    <div className="mt-4">
                       <div className="text-lg font-semibold text-white">{app.name}</div>
-                      <div className="mt-0.5 text-xs text-zinc-300">{app.subtitle}</div>
+                      <div className="mt-0.5 text-xs text-zinc-200">{app.subtitle}</div>
                     </div>
                   </button>
                 );
@@ -390,10 +471,10 @@ export function IdleView({
           {/* Continue Watching Row */}
           {recentTracks.length > 0 && (
             <div>
-              <div className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-400">
+              <div className="mb-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-300">
                 Continue Watching
               </div>
-              <div className="grid grid-cols-2 gap-3 lg:max-w-4xl lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3.5 lg:max-w-4xl lg:grid-cols-4">
                 {recentTracks.map((track, i) => {
                   const idx = apps.length + i;
                   const focused = focusIndex === idx;
@@ -408,10 +489,10 @@ export function IdleView({
                         setFocusIndex(idx);
                         onPlayTrack?.(track);
                       }}
-                      className={`group overflow-hidden rounded-2xl border bg-[#141418] text-left transition-all duration-200 ${
+                      className={`group overflow-hidden rounded-2xl border bg-black/55 text-left backdrop-blur-xl transition-all duration-200 ${
                         focused
-                          ? 'scale-[1.03] border-white ring-2 ring-white shadow-xl'
-                          : 'border-white/10 hover:border-white/25'
+                          ? 'scale-[1.04] border-white ring-2 ring-white shadow-2xl'
+                          : 'border-white/15 hover:border-white/35'
                       }`}
                     >
                       <div className="relative aspect-video w-full bg-black">
@@ -420,7 +501,7 @@ export function IdleView({
                           alt={track.title}
                           className="h-full w-full object-cover"
                         />
-                        <div className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 transition group-hover:opacity-100">
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition group-hover:opacity-100">
                           <Play className="h-8 w-8 fill-white text-white" />
                         </div>
                       </div>
@@ -442,7 +523,7 @@ export function IdleView({
 
         {/* Compact Side QR Card when no phone is connected */}
         {pairing && showSideQr && (
-          <div className="hidden shrink-0 flex-col items-center rounded-3xl border border-white/10 bg-[#141418] p-6 shadow-2xl lg:flex">
+          <div className="hidden shrink-0 flex-col items-center rounded-3xl border border-white/15 bg-black/55 p-6 shadow-2xl backdrop-blur-2xl lg:flex">
             <div className="rounded-2xl bg-white p-2.5 shadow-lg">
               {qrSvg ? (
                 <div
@@ -479,9 +560,9 @@ export function IdleView({
       </div>
 
       {/* Footer Hint */}
-      <footer className="relative z-10 flex items-center justify-between text-xs text-zinc-500">
+      <footer className="relative z-10 flex items-center justify-between text-xs text-zinc-400">
         <span>Use your phone remote or arrow keys to navigate</span>
-        <span>Web TV OS</span>
+        <span>{focusedTrack ? 'YUNO TV OS' : currentWall.caption}</span>
       </footer>
 
       {/* QR Modal */}
