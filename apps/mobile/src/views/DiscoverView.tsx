@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import type { LibrarySnapshot, VideoTrack } from '@yuno/protocol';
+import { ChannelAvatar } from '../components/ChannelAvatar';
 import { TrackThumbnail } from '../components/TrackThumbnail';
 import {
   clearSearchHistory,
@@ -31,7 +32,11 @@ interface DiscoverViewProps {
   onPlayNow: (track: VideoTrack) => void;
   onAddToQueue?: (track: VideoTrack) => void;
   onToggleFavorite: (track: VideoTrack) => void;
-  onOpenChannel: (channel: { channelId: string; title: string }) => void;
+  onOpenChannel: (channel: {
+    channelId: string;
+    title: string;
+    thumbnailUrl?: string;
+  }) => void;
   onSearch: (query: string, page?: number) => Promise<{
     results: VideoTrack[];
     errorCode?: string;
@@ -666,9 +671,12 @@ function FeedCard({
   onPlay: () => void;
   onQueue?: () => void;
   onToggleFav: () => void;
-  onOpenChannel: (channel: { channelId: string; title: string }) => void;
+  onOpenChannel: (channel: {
+    channelId: string;
+    title: string;
+    thumbnailUrl?: string;
+  }) => void;
 }) {
-  const initial = (track.channelTitle || 'Y').trim().charAt(0).toUpperCase();
   return (
     <div
       style={{ animationDelay: `${Math.min(index, 8) * 32}ms` }}
@@ -703,15 +711,19 @@ function FeedCard({
               onOpenChannel({
                 channelId: track.channelId,
                 title: track.channelTitle,
+                thumbnailUrl: track.channelThumbnailUrl,
               });
             } else {
               onPlay();
             }
           }}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1E1E24] text-xs font-semibold text-zinc-200"
+          className="yuno-press shrink-0 rounded-full"
           aria-label={track.channelTitle}
         >
-          {initial}
+          <ChannelAvatar
+            title={track.channelTitle}
+            src={track.channelThumbnailUrl}
+          />
         </button>
 
         <div className="min-w-0 flex-1">
@@ -730,6 +742,7 @@ function FeedCard({
                 onOpenChannel({
                   channelId: track.channelId!,
                   title: track.channelTitle,
+                  thumbnailUrl: track.channelThumbnailUrl,
                 })
               }
               className="mt-0.5 block max-w-full truncate text-left text-xs text-zinc-400 hover:text-white"
@@ -788,7 +801,11 @@ function TrackRow({
   onPlay: () => void;
   onQueue?: () => void;
   onToggleFav: () => void;
-  onOpenChannel: (channel: { channelId: string; title: string }) => void;
+  onOpenChannel: (channel: {
+    channelId: string;
+    title: string;
+    thumbnailUrl?: string;
+  }) => void;
 }) {
   return (
     <div
@@ -828,6 +845,7 @@ function TrackRow({
               onOpenChannel({
                 channelId: track.channelId!,
                 title: track.channelTitle,
+                thumbnailUrl: track.channelThumbnailUrl,
               })
             }
             className="mt-1 block max-w-full truncate text-left text-xs text-zinc-400 hover:text-white"

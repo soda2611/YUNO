@@ -37,6 +37,7 @@ export function App() {
   const [activeChannel, setActiveChannel] = useState<{
     channelId: string;
     title: string;
+    thumbnailUrl?: string;
   } | null>(null);
   const lastToastRef = useRef(yuno.toast);
   if (yuno.toast) lastToastRef.current = yuno.toast;

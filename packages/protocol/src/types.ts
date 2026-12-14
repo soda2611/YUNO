@@ -26,6 +26,7 @@ export const VideoTrackSchema = z.object({
   title: z.string().min(1),
   channelTitle: z.string().default('YouTube'),
   channelId: z.string().optional(),
+  channelThumbnailUrl: z.string().optional(),
   thumbnailUrl: z.string(),
   durationSec: z.number().nonnegative().nullable(),
   isLive: z.boolean().optional(),

@@ -39,7 +39,11 @@ interface NowPlayingSheetProps {
   hideArtwork?: boolean;
   isFavorite: boolean;
   onToggleFavorite: (track: VideoTrack) => void;
-  onOpenChannel: (channel: { channelId: string; title: string }) => void;
+  onOpenChannel: (channel: {
+    channelId: string;
+    title: string;
+    thumbnailUrl?: string;
+  }) => void;
   onPlay: () => void;
   onPause: () => void;
   onSeek: (sec: number) => void;
@@ -334,6 +338,7 @@ export function NowPlayingSheet({
                   onOpenChannel({
                     channelId: track.channelId!,
                     title: track.channelTitle,
+                    thumbnailUrl: track.channelThumbnailUrl,
                   })
                 }
                 className="mt-1 text-left text-sm text-zinc-400 hover:text-white"

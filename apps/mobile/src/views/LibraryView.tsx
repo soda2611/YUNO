@@ -9,6 +9,7 @@ import {
   Tv,
 } from 'lucide-react';
 import type { LibrarySnapshot, VideoTrack } from '@yuno/protocol';
+import { ChannelAvatar } from '../components/ChannelAvatar';
 import { TrackThumbnail } from '../components/TrackThumbnail';
 
 type Section = 'history' | 'favorites' | 'channels' | 'local';
@@ -20,7 +21,11 @@ interface LibraryViewProps {
   isFavorite: (videoId: string) => boolean;
   onPlayNow: (track: VideoTrack) => void;
   onToggleFavorite: (track: VideoTrack) => void;
-  onOpenChannel: (channel: { channelId: string; title: string }) => void;
+  onOpenChannel: (channel: {
+    channelId: string;
+    title: string;
+    thumbnailUrl?: string;
+  }) => void;
   onUnfollowChannel: (channel: { channelId: string; title: string }) => void;
   onClearHistory: () => void;
   onRefreshLocalMedia: () => void;
@@ -214,13 +219,19 @@ export function LibraryView({
                   <button
                     type="button"
                     onClick={() =>
-                      onOpenChannel({ channelId: ch.channelId, title: ch.title })
+                      onOpenChannel({
+                        channelId: ch.channelId,
+                        title: ch.title,
+                        thumbnailUrl: ch.thumbnailUrl,
+                      })
                     }
                     className="yuno-press flex min-w-0 flex-1 items-center gap-3 text-left"
                   >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1E1E24] text-sm font-semibold text-[#FF0033]">
-                    {ch.title.slice(0, 1).toUpperCase()}
-                  </div>
+                  <ChannelAvatar
+                    title={ch.title}
+                    src={ch.thumbnailUrl}
+                    textClassName="text-sm font-semibold text-[#FF0033]"
+                  />
                   <span className="truncate text-sm font-medium text-white">
                     {ch.title}
                   </span>

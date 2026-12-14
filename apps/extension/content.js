@@ -992,6 +992,12 @@
     const chMatch = /\/channel\/(UC[A-Za-z0-9_-]+)/.exec(chHref);
     if (chMatch) channelId = chMatch[1];
 
+    const avatarImg = card.querySelector(
+      'yt-decorated-avatar-view-model img, #avatar-link img, #channel-thumbnail img, ytd-channel-name img',
+    );
+    const avatarSrc = avatarImg?.getAttribute('src') || '';
+    const channelThumbnailUrl = avatarSrc.startsWith('http') ? avatarSrc : undefined;
+
     const img = card.querySelector('img');
     const thumbSrc = img?.getAttribute('src') || '';
     const thumbnailUrl = thumbSrc.startsWith('http')
@@ -1014,6 +1020,7 @@
       title,
       channelTitle,
       ...(channelId ? { channelId } : {}),
+      ...(channelThumbnailUrl ? { channelThumbnailUrl } : {}),
       thumbnailUrl,
       durationSec,
       isLive,
@@ -1076,6 +1083,12 @@
             );
           const thumbs = vr.thumbnail?.thumbnails;
           const lastThumb = Array.isArray(thumbs) && thumbs.length > 0 ? thumbs[thumbs.length - 1]?.url : '';
+          const chThumbs =
+            vr.channelThumbnailSupportedRenderers?.channelThumbnailWithLinkRenderer?.thumbnail?.thumbnails;
+          const chAvatar =
+            Array.isArray(chThumbs) && chThumbs.length > 0
+              ? chThumbs[chThumbs.length - 1]?.url || chThumbs[0]?.url
+              : '';
           tracks.push({
             videoId: vr.videoId,
             ...(typeof vrPlaylistId === 'string' && vrPlaylistId.length >= 2 ? { playlistId: vrPlaylistId } : {}),
@@ -1083,6 +1096,7 @@
             title,
             channelTitle,
             ...(typeof browseId === 'string' && browseId.startsWith('UC') ? { channelId: browseId } : {}),
+            ...(typeof chAvatar === 'string' && chAvatar.startsWith('http') ? { channelThumbnailUrl: chAvatar } : {}),
             thumbnailUrl: lastThumb || `https://i.ytimg.com/vi/${vr.videoId}/hqdefault.jpg`,
             durationSec: isLive ? null : parseDurationLabel(lengthText),
             isLive,
@@ -1141,6 +1155,15 @@
           const meta = lvm.metadata?.lockupMetadataViewModel;
           const title = extractTextFromRuns(meta?.title) || 'YouTube Video';
           const channelTitle = extractChannelFromLockup(meta, Boolean(lvmPid));
+          const avatarSources =
+            meta?.image?.decoratedAvatarViewModel?.avatar?.avatarViewModel?.image?.sources;
+          const lvmAvatar =
+            Array.isArray(avatarSources) && avatarSources.length > 0
+              ? avatarSources[avatarSources.length - 1]?.url || avatarSources[0]?.url
+              : '';
+          const lvmChannelId =
+            meta?.image?.decoratedAvatarViewModel?.rendererContext?.commandContext
+              ?.onTap?.innertubeCommand?.browseEndpoint?.browseId;
           const overlays =
             lvm.contentImage?.thumbnailViewModel?.overlays || [];
           let badgeText = '';
@@ -1169,6 +1192,12 @@
             source: 'youtube',
             title,
             channelTitle,
+            ...(typeof lvmChannelId === 'string' && lvmChannelId.startsWith('UC')
+              ? { channelId: lvmChannelId }
+              : {}),
+            ...(typeof lvmAvatar === 'string' && lvmAvatar.startsWith('http')
+              ? { channelThumbnailUrl: lvmAvatar }
+              : {}),
             thumbnailUrl: thumbUrl || `https://i.ytimg.com/vi/${lvmVid}/hqdefault.jpg`,
             durationSec: isLive ? null : parseDurationLabel(badgeText),
             isLive,
@@ -1510,6 +1539,14 @@
       video.muted = Boolean(req.muted);
     }
     applyCaptionsState(desiredCaptions);
+    if (!video.paused && !video.ended && video.readyState >= 2) {
+      sendPlayerEvent('screen.player_state', {
+        ytState: 1,
+        videoId: getReportedVideoId(),
+        positionSec: Math.max(0, video.currentTime || 0),
+        durationSec: getReportedDuration(video),
+      });
+    }
     showOverlay(3500, 'command');
   }
 
@@ -1700,8 +1737,23 @@
             return;
           }
           syncExternalAutoplayTrack(boundVideo);
+          const reportedVid = getReportedVideoId();
+          const pbStatus = latestSession?.playback?.status;
+          const sessionVid = latestSession?.playback?.currentItem?.track?.videoId;
+          if (
+            (pbStatus === 'LOADING' || pbStatus === 'BUFFERING') &&
+            reportedVid &&
+            reportedVid === sessionVid
+          ) {
+            sendPlayerEvent('screen.player_state', {
+              ytState: 1,
+              videoId: reportedVid,
+              positionSec: Math.max(0, boundVideo.currentTime || 0),
+              durationSec: getReportedDuration(boundVideo),
+            });
+          }
           sendPlayerEvent('screen.telemetry', {
-            videoId: getReportedVideoId(),
+            videoId: reportedVid,
             positionSec: Math.max(0, boundVideo.currentTime || 0),
             durationSec: getReportedDuration(boundVideo),
             volume: Math.round((boundVideo.volume ?? 0.8) * 100),

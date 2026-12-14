@@ -8,10 +8,11 @@ import {
 } from 'lucide-react';
 import type { VideoTrack } from '@yuno/protocol';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
+import { ChannelAvatar } from './ChannelAvatar';
 import { TrackThumbnail } from './TrackThumbnail';
 
 interface ChannelSheetProps {
-  channel: { channelId: string; title: string } | null;
+  channel: { channelId: string; title: string; thumbnailUrl?: string } | null;
   currentVideoId: string | null;
   isFollowing: boolean;
   isFavorite: (videoId: string) => boolean;
@@ -21,7 +22,11 @@ interface ChannelSheetProps {
     videos: VideoTrack[];
     errorMessage?: string;
   }>;
-  onToggleFollow: (channel: { channelId: string; title: string }) => void;
+  onToggleFollow: (channel: {
+    channelId: string;
+    title: string;
+    thumbnailUrl?: string;
+  }) => void;
   onPlayNow: (track: VideoTrack) => void;
   onToggleFavorite: (track: VideoTrack) => void;
 }
@@ -88,6 +93,12 @@ export function ChannelSheet({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
+          <ChannelAvatar
+            title={title || activeChannel.title}
+            src={activeChannel.thumbnailUrl}
+            className="h-10 w-10"
+            textClassName="text-sm font-semibold text-[#FF0033]"
+          />
           <div className="min-w-0 flex-1">
             <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-400">
               Channel
@@ -103,6 +114,7 @@ export function ChannelSheet({
               onToggleFollow({
                 channelId: activeChannel.channelId,
                 title: title || activeChannel.title,
+                thumbnailUrl: activeChannel.thumbnailUrl,
               })
             }
             className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition ${

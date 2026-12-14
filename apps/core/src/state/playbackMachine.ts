@@ -1020,11 +1020,33 @@ export class PlaybackEngine {
     if (payload.videoId && payload.videoId !== current.track.videoId) {
       return effects;
     }
-    if (this.state.playback.status !== 'PLAYING') {
+
+    const nowMs = this.nowFn();
+    if (
+      (this.state.playback.status === 'LOADING' ||
+        this.state.playback.status === 'BUFFERING') &&
+      (payload.positionSec > 0 ||
+        (payload.durationSec !== null && payload.durationSec > 0))
+    ) {
+      this.consecutiveErrors = 0;
+      effects.cancelPendingTimers = true;
+      this.state.playback.status = 'PLAYING';
+      this.state.playback.positionSec = payload.positionSec;
+      if (payload.durationSec && payload.durationSec > 0) {
+        this.state.playback.durationSec = payload.durationSec;
+      }
+      this.state.playback.positionUpdatedAtMs = nowMs;
+      this.state.playback.lastError = null;
+      this.state.tvDisplayMode = 'PLAYING';
+      this.bumpVersion();
+      effects.broadcastState = true;
+      effects.persist = true;
       return effects;
     }
 
-    const nowMs = this.nowFn();
+    if (this.state.playback.status !== 'PLAYING') {
+      return effects;
+    }
     const prevPos = this.state.playback.positionSec;
     this.state.playback.positionSec = payload.positionSec;
     if (payload.durationSec && payload.durationSec > 0) {

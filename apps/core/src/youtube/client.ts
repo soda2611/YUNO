@@ -192,6 +192,38 @@ function extractLockupChannelTitle(
   return 'YouTube';
 }
 
+function extractLockupChannelAvatar(lmv: unknown): string | undefined {
+  const avatarSources = (
+    lmv as {
+      image?: {
+        decoratedAvatarViewModel?: {
+          avatar?: {
+            avatarViewModel?: {
+              image?: { sources?: Array<{ url?: string }> };
+            };
+          };
+        };
+      };
+    } | null
+  )?.image?.decoratedAvatarViewModel?.avatar?.avatarViewModel?.image?.sources;
+  if (!Array.isArray(avatarSources) || avatarSources.length === 0) return undefined;
+  const url = avatarSources[avatarSources.length - 1]?.url ?? avatarSources[0]?.url;
+  return typeof url === 'string' && url.startsWith('http') ? url : undefined;
+}
+
+function extractRendererChannelAvatar(vr: Record<string, unknown>): string | undefined {
+  const thumbs = (
+    vr.channelThumbnailSupportedRenderers as {
+      channelThumbnailWithLinkRenderer?: {
+        thumbnail?: { thumbnails?: Array<{ url?: string }> };
+      };
+    } | undefined
+  )?.channelThumbnailWithLinkRenderer?.thumbnail?.thumbnails;
+  if (!Array.isArray(thumbs) || thumbs.length === 0) return undefined;
+  const url = thumbs[thumbs.length - 1]?.url ?? thumbs[0]?.url;
+  return typeof url === 'string' && url.startsWith('http') ? url : undefined;
+}
+
 function extractTracksFromYtData(
   root: unknown,
   options: {
@@ -249,6 +281,7 @@ function extractTracksFromYtData(
       const lmv = meta?.lockupMetadataViewModel;
       const title = lmv?.title?.content?.trim() || 'Untitled Video';
       const channelTitle = extractLockupChannelTitle(lmv);
+      const channelThumbnailUrl = extractLockupChannelAvatar(lmv);
       const channelId =
         lmv?.image?.decoratedAvatarViewModel?.rendererContext?.commandContext
           ?.onTap?.innertubeCommand?.browseEndpoint?.browseId;
@@ -292,6 +325,7 @@ function extractTracksFromYtData(
         title,
         channelTitle,
         channelId,
+        ...(channelThumbnailUrl ? { channelThumbnailUrl } : {}),
         thumbnailUrl: thumbUrl,
         durationSec,
         isLive,
@@ -326,6 +360,7 @@ function extractTracksFromYtData(
       const bylineRun = bylineObj?.runs?.[0];
       const channelTitle = bylineRun?.text?.trim() || 'YouTube';
       const channelId = bylineRun?.navigationEndpoint?.browseEndpoint?.browseId;
+      const channelThumbnailUrl = extractRendererChannelAvatar(vr);
 
       const lengthObj = vr.lengthText as { simpleText?: string } | undefined;
       const durationSec = forceLive ? null : parseHumanDurationSec(lengthObj?.simpleText);
@@ -350,6 +385,7 @@ function extractTracksFromYtData(
         title,
         channelTitle,
         channelId,
+        ...(channelThumbnailUrl ? { channelThumbnailUrl } : {}),
         thumbnailUrl: thumbUrl,
         durationSec: isLive ? null : durationSec,
         isLive,
@@ -807,6 +843,7 @@ export class YouTubeClient {
         const lmv = meta?.lockupMetadataViewModel;
         const title = lmv?.title?.content?.trim() || 'Untitled Video';
         const channelTitle = extractLockupChannelTitle(lmv);
+        const channelThumbnailUrl = extractLockupChannelAvatar(lmv);
         const channelId =
           lmv?.image?.decoratedAvatarViewModel?.rendererContext?.commandContext
             ?.onTap?.innertubeCommand?.browseEndpoint?.browseId;
@@ -849,6 +886,7 @@ export class YouTubeClient {
           title,
           channelTitle,
           channelId,
+          ...(channelThumbnailUrl ? { channelThumbnailUrl } : {}),
           thumbnailUrl: thumbUrl,
           durationSec,
           isLive,
@@ -878,6 +916,7 @@ export class YouTubeClient {
         const bylineRun = bylineObj?.runs?.[0];
         const channelTitle = bylineRun?.text?.trim() || 'YouTube';
         const channelId = bylineRun?.navigationEndpoint?.browseEndpoint?.browseId;
+        const channelThumbnailUrl = extractRendererChannelAvatar(cv);
         const lengthObj = cv.lengthText as { simpleText?: string } | undefined;
         const durationSec = parseHumanDurationSec(lengthObj?.simpleText);
         const thumbs = (cv.thumbnail as { thumbnails?: Array<{ url?: string }> } | undefined)
@@ -892,6 +931,7 @@ export class YouTubeClient {
           title,
           channelTitle,
           channelId,
+          ...(channelThumbnailUrl ? { channelThumbnailUrl } : {}),
           thumbnailUrl: thumbUrl,
           durationSec,
           isLive: durationSec === null,
@@ -996,6 +1036,7 @@ export class YouTubeClient {
         const bylineRun = bylineObj?.runs?.[0];
         const channelTitle = bylineRun?.text?.trim() || 'YouTube';
         const resolvedChannelId = bylineRun?.navigationEndpoint?.browseEndpoint?.browseId;
+        const channelThumbnailUrl = extractRendererChannelAvatar(vr);
 
         const lengthObj = vr.lengthText as { simpleText?: string } | undefined;
         const durationSec = forceLive ? null : parseHumanDurationSec(lengthObj?.simpleText);
@@ -1017,6 +1058,7 @@ export class YouTubeClient {
           title,
           channelTitle,
           channelId: resolvedChannelId,
+          ...(channelThumbnailUrl ? { channelThumbnailUrl } : {}),
           thumbnailUrl: thumbUrl,
           durationSec: isLive ? null : durationSec,
           isLive,
