@@ -24,6 +24,8 @@ export class MobileWsClient {
   private reconnectAttempt = 0;
   private reconnectTimer: number | null = null;
   private sessionId: string | undefined;
+  private lastActivityMs = Date.now();
+  private pendingMessages: string[] = [];
 
   constructor(
     token: string,
@@ -36,17 +38,53 @@ export class MobileWsClient {
 
   public start(): void {
     this.closedByCaller = false;
+    window.addEventListener('online', this.handleWake);
+    window.addEventListener('pageshow', this.handleWake);
     this.connect();
   }
 
   public stop(): void {
     this.closedByCaller = true;
+    window.removeEventListener('online', this.handleWake);
+    window.removeEventListener('pageshow', this.handleWake);
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
+    this.pendingMessages = [];
     this.ws?.close();
     this.ws = null;
+  }
+
+  private handleWake = (): void => {
+    this.reconnectNow(true);
+  };
+
+  public reconnectNow(forceIfStale = false): void {
+    if (this.closedByCaller) return;
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.reconnectAttempt = 0;
+
+    const state = this.ws?.readyState;
+    if (state === WebSocket.OPEN) {
+      if (forceIfStale && Date.now() - this.lastActivityMs > 12_000) {
+        try {
+          this.ws?.close();
+        } catch {
+          // ignore
+        }
+        this.ws = null;
+        this.connect();
+      }
+      return;
+    }
+    if (state === WebSocket.CONNECTING) {
+      return;
+    }
+    this.connect();
   }
 
   public sendCommand<T extends MobileCommandType>(
@@ -54,11 +92,8 @@ export class MobileWsClient {
     payload: CommandPayloadMap[T],
     baseVersion?: number,
   ): string | null {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
-      return null;
-    }
     const commandId = generateId();
-    const msg = {
+    const json = JSON.stringify({
       v: 1,
       type,
       messageId: generateId(),
@@ -67,8 +102,15 @@ export class MobileWsClient {
       timestampMs: Date.now(),
       baseVersion,
       payload,
-    };
-    this.ws.send(JSON.stringify(msg));
+    });
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      if (this.pendingMessages.length < 8) {
+        this.pendingMessages.push(json);
+      }
+      this.reconnectNow(false);
+      return commandId;
+    }
+    this.ws.send(json);
     return commandId;
   }
 
@@ -89,10 +131,20 @@ export class MobileWsClient {
 
     ws.onopen = () => {
       this.reconnectAttempt = 0;
+      this.lastActivityMs = Date.now();
       this.handlers.onOpen();
+      if (this.pendingMessages.length > 0) {
+        const queued = this.pendingMessages.splice(0, this.pendingMessages.length);
+        for (const msg of queued) {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(msg);
+          }
+        }
+      }
     };
 
     ws.onmessage = (ev) => {
+      this.lastActivityMs = Date.now();
       try {
         const msg = JSON.parse(String(ev.data)) as CoreToMobileMessage;
         if (msg.sessionId) this.sessionId = msg.sessionId;

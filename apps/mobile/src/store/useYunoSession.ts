@@ -420,6 +420,7 @@ export function useYunoSession() {
 
     const syncSessionNow = () => {
       if (cancelled) return;
+      clientRef.current?.reconnectNow(true);
       fetch(apiUrl('/api/session'), {
         headers: { Authorization: `Bearer ${token}` },
       })
