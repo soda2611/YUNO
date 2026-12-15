@@ -163,12 +163,12 @@
         pointer-events: none !important;
       }
       .yuno-tv-yt-focus {
-        outline: 3px solid #f5f6f8 !important;
-        outline-offset: 3px !important;
-        border-radius: 16px !important;
+        outline: 3px solid #a78bfa !important;
+        outline-offset: 2px !important;
+        border-radius: 18px !important;
         background: #191d24 !important;
-        box-shadow: 0 0 0 7px rgba(167, 139, 250, 0.45), 0 20px 44px rgba(0, 0, 0, 0.8) !important;
-        transform: scale(1.03) !important;
+        box-shadow: 0 20px 44px rgba(0, 0, 0, 0.8) !important;
+        transform: scale(1.025) !important;
         transition: transform 150ms ease, box-shadow 150ms ease !important;
       }
       @media (prefers-reduced-motion: reduce) {

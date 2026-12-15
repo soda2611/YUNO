@@ -391,12 +391,12 @@ html.yuno-tv-active.yuno-cursor-hidden * {
 .yuno-tv-yt-focus {
   position: relative !important;
   z-index: 10 !important;
-  outline: 3px solid #f5f6f8 !important;
-  outline-offset: 3px !important;
-  border-radius: 16px !important;
+  outline: 3px solid #ff334f !important;
+  outline-offset: 2px !important;
+  border-radius: 18px !important;
   background: #191d24 !important;
-  box-shadow: 0 0 0 7px rgba(255, 51, 79, 0.45), 0 22px 48px rgba(0, 0, 0, 0.85) !important;
-  transform: scale(1.03) !important;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.85) !important;
+  transform: scale(1.025) !important;
   transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease !important;
 }
 

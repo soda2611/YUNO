@@ -2217,7 +2217,8 @@
           align-items: flex-start;
           gap: 28px;
           overflow-x: auto;
-          padding: 10px 8px 18px 8px;
+          padding: 18px 24px 24px 20px;
+          margin-left: -20px;
           scrollbar-width: none;
         }
         .row::-webkit-scrollbar { display: none; }
@@ -2227,7 +2228,7 @@
           min-width: 480px;
           max-width: 480px;
           background: #111318;
-          border: 2px solid rgba(255, 255, 255, 0.06);
+          border: 3px solid rgba(255, 255, 255, 0.06);
           border-radius: 22px;
           padding: 16px;
           box-sizing: border-box;
@@ -2240,9 +2241,9 @@
         }
         .card.focused {
           background: #191d24;
-          border-color: #f5f6f8;
-          box-shadow: 0 0 0 7px rgba(255, 51, 79, 0.48), 0 22px 48px rgba(0, 0, 0, 0.85);
-          transform: scale(1.03);
+          border-color: #ff334f;
+          box-shadow: 0 22px 48px rgba(0, 0, 0, 0.85);
+          transform: scale(1.025);
         }
         .thumb-wrap {
           position: relative;
