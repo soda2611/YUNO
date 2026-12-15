@@ -95,12 +95,12 @@ html.yuno-tv-browse #footer {
   display: none !important;
 }
 
-/* Reserve 80px for Left TV Navigation Rail; branding lives at top-left of the Rail */
+/* Top-left official logo floats cleanly above content with no sidebar */
 html.yuno-tv-browse ytd-page-manager#page-manager {
-  margin-left: 80px !important;
+  margin-left: 0 !important;
   margin-top: 0 !important;
-  padding-top: 0 !important;
-  width: calc(100% - 80px) !important;
+  padding-top: 64px !important;
+  width: 100% !important;
   background: transparent !important;
 }
 

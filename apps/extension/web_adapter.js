@@ -73,9 +73,9 @@
       }
       html.yuno-ytm-tv:not(.yuno-ytm-playing) ytmusic-app,
       html.yuno-ytm-tv:not(.yuno-ytm-playing) ytmusic-app-layout {
-        margin-left: 80px !important;
-        width: calc(100% - 80px) !important;
-        padding-top: 0 !important;
+        margin-left: 0 !important;
+        width: 100% !important;
+        padding-top: 64px !important;
         --ytmusic-nav-bar-height: 0px !important;
       }
       html.yuno-ytm-tv ytmusic-nav-bar,
@@ -1021,7 +1021,7 @@
     if (ytmNavHost && document.documentElement.contains(ytmNavHost)) return;
     ytmNavHost = document.createElement('div');
     ytmNavHost.id = 'yuno-ytm-nav-host';
-    ytmNavHost.style.cssText = 'position:fixed;top:0;left:0;bottom:0;z-index:2147482900;pointer-events:auto;';
+    ytmNavHost.style.cssText = 'position:fixed;top:20px;left:48px;z-index:2147482900;pointer-events:auto;';
     ytmNavShadow = ytmNavHost.attachShadow({ mode: 'open' });
     document.documentElement.appendChild(ytmNavHost);
   }
@@ -1038,154 +1038,25 @@
 
   function renderYtmNavRail() {
     if (!ytmNavShadow) return;
-    const activeId = getActiveYtmNavId();
-    const connected = Boolean(latestSession?.controllerConnected);
-    const expandedClass = ytmRailFocused ? 'expanded' : '';
     ytmNavShadow.innerHTML = `
       <style>
         :host { all: initial; }
-        .rail {
-          height: 100vh;
-          width: 80px;
-          background: linear-gradient(180deg, #111318 0%, #090a0d 100%);
-          border-right: 1px solid rgba(255, 255, 255, 0.06);
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          padding: 20px 12px;
-          box-sizing: border-box;
-          transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
-          overflow: hidden;
-          font-family: 'Inter', 'Roboto', -apple-system, sans-serif;
-          color: #f5f6f8;
-        }
-        .rail:hover,
-        .rail.expanded {
-          width: 232px;
-          box-shadow: 18px 0 48px rgba(0, 0, 0, 0.72);
-        }
-        .brand {
-          display: flex;
+        .logo-btn {
+          background: transparent;
+          border: none;
+          padding: 4px 0;
+          cursor: pointer;
+          display: inline-flex;
           align-items: center;
-          gap: 14px;
-          padding: 8px 12px 18px 12px;
-          white-space: nowrap;
         }
-        .brand-logo-wrap {
-          height: 24px;
-          width: 26px;
-          overflow: hidden;
-          display: flex;
-          align-items: center;
-          transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1);
-        }
-        .rail:hover .brand-logo-wrap,
-        .rail.expanded .brand-logo-wrap {
-          width: 140px;
-        }
-        .brand-logo-wrap img,
-        .brand-logo-wrap svg {
-          height: 24px !important;
+        .logo-btn img,
+        .logo-btn svg {
+          height: 26px !important;
           width: auto !important;
           display: block !important;
-          flex-shrink: 0 !important;
         }
-        .items {
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
-        }
-        .divider {
-          height: 1px;
-          background: rgba(255, 255, 255, 0.08);
-          margin: 10px 10px;
-        }
-        .item {
-          display: flex;
-          align-items: center;
-          gap: 16px;
-          height: 48px;
-          padding: 0 14px;
-          border-radius: 14px;
-          border: 2px solid transparent;
-          background: transparent;
-          color: #a5aab4;
-          cursor: pointer;
-          white-space: nowrap;
-          font-size: 16px;
-          font-weight: 500;
-          text-align: left;
-          transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 140ms ease;
-        }
-        .item svg {
-          width: 24px;
-          height: 24px;
-          flex-shrink: 0;
-          fill: none;
-          stroke: currentColor;
-          stroke-width: 2;
-          stroke-linecap: round;
-          stroke-linejoin: round;
-        }
-        .item span { opacity: 0; transition: opacity 140ms ease; }
-        .rail:hover .item span,
-        .rail.expanded .item span { opacity: 1; }
-        .item:hover { background: #191d24; color: #f5f6f8; }
-        .item.active {
-          background: rgba(167, 139, 250, 0.18);
-          color: #f5f6f8;
-          font-weight: 600;
-        }
-        .item.active svg { color: #a78bfa; }
-        .item.focused {
-          background: #222731;
-          color: #f5f6f8;
-          border-color: #f5f6f8;
-          box-shadow: 0 0 0 4px rgba(167, 139, 250, 0.45);
-          transform: scale(1.02);
-        }
-        .status {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          padding: 10px 16px;
-          border-radius: 12px;
-          background: rgba(255, 255, 255, 0.04);
-          font-size: 13px;
-          color: #a5aab4;
-          white-space: nowrap;
-        }
-        .dot {
-          width: 10px;
-          height: 10px;
-          border-radius: 999px;
-          flex-shrink: 0;
-          background: ${connected ? '#6c9eff' : '#707783'};
-          box-shadow: ${connected ? '0 0 10px rgba(108, 158, 255, 0.7)' : 'none'};
-        }
-        .status-text { opacity: 0; transition: opacity 140ms ease; }
-        .rail:hover .status-text,
-        .rail.expanded .status-text { opacity: 1; }
       </style>
-      <nav class="rail ${expandedClass}" aria-label="YT Music TV Navigation">
-        <div>
-          <div class="brand">
-            <div class="brand-logo-wrap" id="yuno-ytm-official-logo"></div>
-          </div>
-          <div class="items">
-            ${YTM_NAV_ITEMS.map((item, idx) => `
-              <button
-                type="button"
-                class="item ${item.id === activeId ? 'active' : ''} ${ytmRailFocused && idx === ytmRailIndex ? 'focused' : ''}"
-                data-idx="${idx}"
-              >
-                <svg viewBox="0 0 24 24">${item.icon}</svg>
-                <span>${item.label}</span>
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      </nav>
+      <button type="button" class="logo-btn" id="yuno-ytm-official-logo" title="YouTube Music Home"></button>
     `;
     const logoSlot = ytmNavShadow.getElementById('yuno-ytm-official-logo');
     const sourceLogo = document.querySelector(
@@ -1196,12 +1067,11 @@
       cloned.removeAttribute('id');
       logoSlot.replaceChildren(cloned);
     }
-    ytmNavShadow.querySelectorAll('.item').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = Number(btn.getAttribute('data-idx'));
-        activateYtmNavItem(YTM_NAV_ITEMS[idx]);
+    if (logoSlot) {
+      logoSlot.addEventListener('click', () => {
+        if (window.location.pathname !== '/') window.location.assign('/');
       });
-    });
+    }
   }
 
   function handleYtmBrowseDpad(key) {

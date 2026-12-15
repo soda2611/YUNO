@@ -1887,7 +1887,7 @@
     if (navRailHost && document.documentElement.contains(navRailHost)) return;
     navRailHost = document.createElement('div');
     navRailHost.id = 'yuno-tv-nav-host';
-    navRailHost.style.cssText = 'position:fixed;top:0;left:0;bottom:0;z-index:2147482900;pointer-events:auto;';
+    navRailHost.style.cssText = 'position:fixed;top:20px;left:48px;z-index:2147482900;pointer-events:auto;';
     navRailShadow = navRailHost.attachShadow({ mode: 'open' });
     document.documentElement.appendChild(navRailHost);
     renderNavRail();
@@ -1905,170 +1905,27 @@
 
   function renderNavRail() {
     if (!navRailShadow) return;
-    const activeId = getActiveNavId();
-    const connected = Boolean(latestSession?.controllerConnected);
-    const expandedClass = railFocused ? 'expanded' : '';
     navRailShadow.innerHTML = `
       <style>
         :host { all: initial; }
-        .rail {
-          height: 100vh;
-          width: 80px;
-          background: linear-gradient(180deg, #111318 0%, #090a0d 100%);
-          border-right: 1px solid rgba(255, 255, 255, 0.06);
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          padding: 20px 12px;
-          box-sizing: border-box;
-          transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
-          overflow: hidden;
-          font-family: 'Inter', 'Roboto', -apple-system, sans-serif;
-          color: #f5f6f8;
-        }
-        .rail:hover,
-        .rail.expanded {
-          width: 232px;
-          box-shadow: 18px 0 48px rgba(0, 0, 0, 0.72);
-        }
-        .brand {
-          display: flex;
+        .logo-btn {
+          background: transparent;
+          border: none;
+          padding: 4px 0;
+          cursor: pointer;
+          display: inline-flex;
           align-items: center;
-          padding: 8px 10px 22px 10px;
-          white-space: nowrap;
         }
-        .brand-logo-wrap {
-          height: 24px;
-          width: 36px;
-          overflow: hidden;
-          display: flex;
-          align-items: center;
-          transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1);
-        }
-        .rail:hover .brand-logo-wrap,
-        .rail.expanded .brand-logo-wrap {
-          width: 196px;
-        }
-        .brand-logo-wrap svg {
-          height: 24px !important;
+        .logo-btn svg {
+          height: 26px !important;
           width: auto !important;
           display: block !important;
-          flex-shrink: 0 !important;
         }
-        .brand-logo-wrap svg path:not([fill="#FF0000"]):not([fill="#ff0000"]):not([fill="#FF0033"]):not([fill="#ff0033"]):not([fill="#FFFFFF"]):not([fill="#ffffff"]):not([fill="#fff"]) {
+        .logo-btn svg path:not([fill="#FF0000"]):not([fill="#ff0000"]):not([fill="#FF0033"]):not([fill="#ff0033"]):not([fill="#FFFFFF"]):not([fill="#ffffff"]):not([fill="#fff"]) {
           fill: #f5f6f8 !important;
         }
-        .items {
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
-        }
-        .divider {
-          height: 1px;
-          background: rgba(255, 255, 255, 0.08);
-          margin: 10px 10px;
-        }
-        .item {
-          display: flex;
-          align-items: center;
-          gap: 16px;
-          height: 48px;
-          padding: 0 14px;
-          border-radius: 14px;
-          border: 2px solid transparent;
-          background: transparent;
-          color: #a5aab4;
-          cursor: pointer;
-          white-space: nowrap;
-          font-size: 16px;
-          font-weight: 500;
-          text-align: left;
-          transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 140ms ease;
-        }
-        .item svg {
-          width: 24px;
-          height: 24px;
-          flex-shrink: 0;
-          fill: none;
-          stroke: currentColor;
-          stroke-width: 2;
-          stroke-linecap: round;
-          stroke-linejoin: round;
-        }
-        .item span {
-          opacity: 0;
-          transition: opacity 140ms ease;
-        }
-        .rail:hover .item span,
-        .rail.expanded .item span {
-          opacity: 1;
-        }
-        .item:hover {
-          background: #191d24;
-          color: #f5f6f8;
-        }
-        .item.active {
-          background: rgba(255, 51, 79, 0.16);
-          color: #f5f6f8;
-          font-weight: 600;
-        }
-        .item.active svg {
-          color: #ff334f;
-        }
-        .item.focused {
-          background: #222731;
-          color: #f5f6f8;
-          border-color: #f5f6f8;
-          box-shadow: 0 0 0 4px rgba(255, 51, 79, 0.4);
-          transform: scale(1.02);
-        }
-        .status {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          padding: 10px 16px;
-          border-radius: 12px;
-          background: rgba(255, 255, 255, 0.04);
-          font-size: 13px;
-          color: #a5aab4;
-          white-space: nowrap;
-        }
-        .dot {
-          width: 10px;
-          height: 10px;
-          border-radius: 999px;
-          flex-shrink: 0;
-          background: ${connected ? '#6c9eff' : '#707783'};
-          box-shadow: ${connected ? '0 0 10px rgba(108, 158, 255, 0.7)' : 'none'};
-        }
-        .status-text {
-          opacity: 0;
-          transition: opacity 140ms ease;
-        }
-        .rail:hover .status-text,
-        .rail.expanded .status-text {
-          opacity: 1;
-        }
       </style>
-      <nav class="rail ${expandedClass}" aria-label="TV Navigation">
-        <div>
-          <div class="brand">
-            <div class="brand-logo-wrap" id="yuno-yt-official-logo"></div>
-          </div>
-          <div class="items">
-            ${YT_NAV_ITEMS.map((item, idx) => `
-              <button
-                type="button"
-                class="item ${item.id === activeId ? 'active' : ''} ${railFocused && idx === railIndex ? 'focused' : ''}"
-                data-idx="${idx}"
-              >
-                <svg viewBox="0 0 24 24">${item.icon}</svg>
-                <span>${item.label}</span>
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      </nav>
+      <button type="button" class="logo-btn" id="yuno-yt-official-logo" title="YouTube Home"></button>
     `;
     const logoSlot = navRailShadow.getElementById('yuno-yt-official-logo');
     const sourceSvg = document.querySelector(
@@ -2079,12 +1936,11 @@
       cloned.removeAttribute('id');
       logoSlot.replaceChildren(cloned);
     }
-    navRailShadow.querySelectorAll('.item').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = Number(btn.getAttribute('data-idx'));
-        activateNavItem(YT_NAV_ITEMS[idx]);
+    if (logoSlot) {
+      logoSlot.addEventListener('click', () => {
+        if (window.location.pathname !== '/') window.location.assign('/');
       });
-    });
+    }
   }
 
   let homeShowcaseModel = null; // { hero, shelves: [{ title, items }] }
@@ -2093,23 +1949,24 @@
 
   function extractHomeFeedCards() {
     if (window.location.pathname !== '/' || isWatchPage()) return [];
-    const browse =
-      document.querySelector('ytd-browse[page-subtype="home"]:not([hidden])') ||
-      document.querySelector('ytd-browse:not([hidden])');
-    if (!browse) return [];
-    const nodes = Array.from(browse.querySelectorAll('ytd-rich-item-renderer'));
+    const grid =
+      document.querySelector('ytd-browse[page-subtype="home"]:not([hidden]) ytd-rich-grid-renderer') ||
+      document.querySelector('ytd-browse:not([hidden]) ytd-rich-grid-renderer') ||
+      document.querySelector('ytd-rich-grid-renderer');
+    if (!grid) return [];
+    const nodes = Array.from(grid.querySelectorAll('ytd-rich-item-renderer'));
     const seen = new Set();
     const out = [];
     for (const card of nodes) {
       const link = card.querySelector(
-        'a#thumbnail, a#video-title-link, a.yt-lockup-metadata-view-model__title, a.yt-simple-endpoint[href*="/watch"]',
+        'a#thumbnail, a#video-title-link, a.yt-lockup-metadata-view-model__title, a[href*="/watch"]',
       );
       const href = link?.getAttribute('href');
       if (!href || !href.includes('/watch') || seen.has(href)) continue;
       const titleEl = card.querySelector(
-        '#video-title, .yt-lockup-metadata-view-model__title, .yt-lockup-metadata-view-model-wiz__title, h3 a, h3',
+        '#video-title, .yt-lockup-metadata-view-model__title, .yt-lockup-metadata-view-model-wiz__title, h3 a, h3, a[href*="/watch"][title]',
       );
-      const title = titleEl?.textContent?.trim();
+      const title = (titleEl?.textContent || titleEl?.getAttribute('title') || '').trim();
       if (!title) continue;
       const channelEl = card.querySelector(
         'ytd-channel-name #text, #channel-name, .yt-content-metadata-view-model__metadata-row, .yt-content-metadata-view-model-wiz__metadata-row',
@@ -2176,10 +2033,10 @@
     if (navRailShadow && !navRailShadow.querySelector('#yuno-yt-official-logo svg')) {
       renderNavRail();
     }
-    const browse =
-      document.querySelector('ytd-browse[page-subtype="home"]:not([hidden])') ||
-      document.querySelector('ytd-browse:not([hidden])');
-    const grid = browse?.querySelector('ytd-rich-grid-renderer');
+    const grid =
+      document.querySelector('ytd-browse[page-subtype="home"]:not([hidden]) ytd-rich-grid-renderer') ||
+      document.querySelector('ytd-browse:not([hidden]) ytd-rich-grid-renderer') ||
+      document.querySelector('ytd-rich-grid-renderer');
     const container = grid?.parentElement;
     if (!container || !grid) return;
 
@@ -2412,11 +2269,6 @@
     if (homeShowcaseModel && window.location.pathname === '/' && !isWatchPage()) {
       const shelves = homeShowcaseModel.shelves;
       if (!heroFocused) {
-        if (key === 'left') {
-          railFocused = true;
-          renderNavRail();
-          return;
-        }
         heroFocused = true;
         homeRowIdx = 0;
         homeColIdx = 0;
@@ -2435,12 +2287,7 @@
         return;
       }
       if (key === 'left') {
-        if (homeColIdx === 0) {
-          heroFocused = false;
-          renderHeroBanner();
-          railFocused = true;
-          renderNavRail();
-        } else {
+        if (homeColIdx > 0) {
           homeColIdx -= 1;
           renderHeroBanner();
         }
