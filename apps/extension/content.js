@@ -906,15 +906,26 @@
   }
 
   function getWatchPageChannelName() {
+    const mediaArtist = navigator.mediaSession?.metadata?.artist?.trim();
+    if (mediaArtist && mediaArtist !== 'YouTube') return mediaArtist;
+
+    const microdataName = document
+      .querySelector('span[itemprop="author"] link[itemprop="name"], span[itemprop="author"] meta[itemprop="name"]')
+      ?.getAttribute('content')
+      ?.trim();
+    if (microdataName && microdataName !== 'YouTube') return microdataName;
+
     const selectors = [
       '#owner #channel-name #text a',
       '#owner #channel-name a',
       '#owner ytd-channel-name #text',
+      'ytd-video-owner-renderer #channel-name yt-formatted-string',
       'ytd-video-owner-renderer #channel-name #text a',
       'ytd-video-owner-renderer #channel-name a',
       '#upload-info #channel-name a',
       'ytd-watch-metadata #channel-name #text',
       'ytd-watch-metadata ytd-channel-name a',
+      '.ytp-title-channel-name',
     ];
     for (const sel of selectors) {
       const nodes = document.querySelectorAll(sel);
