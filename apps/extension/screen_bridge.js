@@ -1,15 +1,14 @@
 (() => {
   const syncRoomToExtension = () => {
     try {
-      const host = window.location.hostname;
-      const isLocal = host === '127.0.0.1' || host === 'localhost' || host === '::1';
-      const roomId = isLocal
-        ? 'default'
-        : window.localStorage.getItem('yuno_screen_room_id');
-      if (roomId && roomId.trim()) {
+      const params = new URLSearchParams(window.location.search);
+      const paramRoom = params.get('roomId')?.trim();
+      const tabRoom = window.sessionStorage.getItem('yuno_screen_tab_room_id')?.trim();
+      const roomId = paramRoom || tabRoom;
+      if (roomId) {
         chrome.runtime.sendMessage({
           type: 'yuno.sync_screen_room',
-          roomId: roomId.trim(),
+          roomId,
         });
       }
     } catch {
@@ -17,13 +16,31 @@
     }
   };
 
-  syncRoomToExtension();
-  window.setTimeout(syncRoomToExtension, 1000);
-  window.addEventListener('storage', (e) => {
-    if (e.key === 'yuno_screen_room_id') {
-      syncRoomToExtension();
+  const pullExtensionState = () => {
+    try {
+      chrome.runtime.sendMessage({ type: 'yuno.content_hello' }, (resp) => {
+        if (chrome.runtime.lastError || !resp) return;
+        if (resp.active && resp.session) {
+          window.postMessage(
+            {
+              channel: 'yuno-ext-to-screen',
+              msg: {
+                type: 'screen.state_sync',
+                payload: { state: resp.session },
+              },
+            },
+            window.location.origin,
+          );
+        }
+      });
+    } catch {
+      // ignore
     }
-  });
+  };
+
+  syncRoomToExtension();
+  pullExtensionState();
+  window.setTimeout(pullExtensionState, 800);
 
   chrome.runtime.onMessage.addListener((message) => {
     if (!message || message.type !== 'yuno.directive' || !message.msg) return;
@@ -35,7 +52,9 @@
 
   window.addEventListener('message', (ev) => {
     if (ev.origin !== window.location.origin) return;
-    if (ev.data?.channel === 'yuno-screen-to-ext' && ev.data?.type) {
+    if (ev.data?.channel === 'yuno-screen-to-ext-hello') {
+      pullExtensionState();
+    } else if (ev.data?.channel === 'yuno-screen-to-ext' && ev.data?.type) {
       chrome.runtime.sendMessage({
         type: 'yuno.player_event',
         eventType: ev.data.type,

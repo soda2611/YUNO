@@ -49,21 +49,15 @@ export function getScreenRoomId(): string | null {
     const params = new URLSearchParams(window.location.search);
     const paramRoom = params.get('roomId')?.trim();
     if (paramRoom) {
-      localStorage.setItem(STORAGE_ROOM_ID_KEY, paramRoom);
+      sessionStorage.setItem('yuno_screen_tab_room_id', paramRoom);
       return paramRoom;
     }
 
-    const host = window.location.hostname;
-    const isLocalHost =
-      host === '127.0.0.1' || host === 'localhost' || host === '::1';
-    if (isLocalHost) {
-      return null;
-    }
+    const existingTab = sessionStorage.getItem('yuno_screen_tab_room_id');
+    if (existingTab) return existingTab;
 
-    const existing = localStorage.getItem(STORAGE_ROOM_ID_KEY);
-    if (existing) return existing;
     const created = generateId();
-    localStorage.setItem(STORAGE_ROOM_ID_KEY, created);
+    sessionStorage.setItem('yuno_screen_tab_room_id', created);
     return created;
   } catch {
     return null;

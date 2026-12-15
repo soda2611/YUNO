@@ -239,20 +239,16 @@ export function App() {
 
     if (isExtensionManaged) {
       window.addEventListener('message', onWindowMessage);
-      const pollState = async () => {
-        try {
-          const res = await fetch('/api/screen/state');
-          if (!res.ok) throw new Error('offline');
-          const data = (await res.json()) as { state: SessionState };
-          setCoreConnected(true);
-          setSession(data.state);
-          volumeRef.current = data.state.playback.volume;
-        } catch {
-          setCoreConnected(false);
-        }
-      };
-      void pollState();
-      extPollTimer = window.setInterval(() => void pollState(), 2000);
+      window.postMessage(
+        { channel: 'yuno-screen-to-ext-hello' },
+        window.location.origin,
+      );
+      extPollTimer = window.setInterval(() => {
+        window.postMessage(
+          { channel: 'yuno-screen-to-ext-hello' },
+          window.location.origin,
+        );
+      }, 4000);
     } else {
       ws?.start();
     }
