@@ -899,8 +899,6 @@
 
   const YTM_NAV_ITEMS = [
     { id: 'home', label: 'Home', path: '/', icon: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/>' },
-    { id: 'explore', label: 'Explore', path: '/explore', icon: '<circle cx="12" cy="12" r="9"/><polygon points="10 14 15.5 8.5 14 10 8.5 15.5 10 14" fill="currentColor"/>' },
-    { id: 'library', label: 'Library', path: '/library', icon: '<path d="M4 6h16M4 12h16M4 18h10"/>' },
   ];
 
   function getActiveYtmNavId() {
