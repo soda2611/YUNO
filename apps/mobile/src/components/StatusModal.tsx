@@ -48,9 +48,9 @@ export function StatusModal({
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold text-white">
-              {session?.deviceName ?? 'YouTube TV'}
+              {session?.deviceName ?? 'YUNO TV OS'}
             </h2>
-            <p className="text-xs text-zinc-400">TV Remote</p>
+            <p className="text-xs text-zinc-400">YUNO Remote</p>
           </div>
           <button
             type="button"

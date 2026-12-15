@@ -252,7 +252,7 @@ export function App() {
                     ? 'YT Music'
                     : activeApp === 'web'
                       ? 'Web TV'
-                      : 'TV OS'}
+                      : 'YUNO TV'}
               </span>
             </>
           )}
