@@ -722,10 +722,15 @@
       refs.trackChannel.textContent = resolvedChannel;
     }
 
+    const nativeUpNext =
+      document.querySelector('.ytp-autonav-endscreen-upnext-title')?.textContent?.trim() ||
+      document.querySelector('#related ytd-compact-video-renderer #video-title')?.textContent?.trim() ||
+      '';
     const next = latestSession?.queue?.[0]?.track;
-    if (next) {
+    const upNextTitle = nativeUpNext || next?.title || '';
+    if (upNextTitle) {
       refs.upNextBox.style.display = 'block';
-      refs.upNextTitle.textContent = next.title;
+      refs.upNextTitle.textContent = upNextTitle;
     } else {
       refs.upNextBox.style.display = 'none';
     }
@@ -2878,6 +2883,34 @@
           attemptPlayVideo(boundVideo, boundVideo.muted);
         }
         showOverlay(2500, 'command', 'Jumped to Live');
+        break;
+      }
+      case 'screen.next': {
+        const nextBtn = document.querySelector('#movie_player .ytp-next-button');
+        if (nextBtn && typeof nextBtn.click === 'function' && nextBtn.getAttribute('aria-disabled') !== 'true') {
+          nextBtn.click();
+        } else {
+          const relatedLink = document.querySelector(
+            '#related ytd-compact-video-renderer a#thumbnail, ytd-watch-next-secondary-results-renderer a[href*="/watch"]',
+          );
+          if (relatedLink) relatedLink.click();
+        }
+        showOverlay(2500, 'command', 'Next');
+        break;
+      }
+      case 'screen.previous': {
+        const prevBtn = document.querySelector('#movie_player .ytp-prev-button');
+        if (
+          prevBtn &&
+          typeof prevBtn.click === 'function' &&
+          prevBtn.getAttribute('aria-disabled') !== 'true' &&
+          prevBtn.style.display !== 'none'
+        ) {
+          prevBtn.click();
+        } else {
+          window.history.back();
+        }
+        showOverlay(2500, 'command', 'Previous');
         break;
       }
       case 'screen.overlay':

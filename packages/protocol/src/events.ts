@@ -120,6 +120,14 @@ export const CoreToScreenMessageSchema = z.discriminatedUnion('type', [
     payload: z.object({}),
   }),
   EventEnvelopeBase.extend({
+    type: z.literal('screen.next'),
+    payload: z.object({}),
+  }),
+  EventEnvelopeBase.extend({
+    type: z.literal('screen.previous'),
+    payload: z.object({}),
+  }),
+  EventEnvelopeBase.extend({
     type: z.literal('screen.set_autoplay'),
     payload: z.object({
       enabled: z.boolean(),

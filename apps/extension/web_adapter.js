@@ -1379,6 +1379,26 @@
         if (video) video.currentTime = Math.max(0, msg.payload.positionSec);
         renderOverlay();
         break;
+      case 'screen.next': {
+        const nextBtn = document.querySelector(
+          'ytmusic-player-bar .next-button, tp-yt-paper-icon-button.next-button, button[aria-label*="Next" i], button[aria-label*="Tiếp theo" i]',
+        );
+        if (nextBtn && typeof nextBtn.click === 'function') {
+          nextBtn.click();
+        }
+        break;
+      }
+      case 'screen.previous': {
+        const prevBtn = document.querySelector(
+          'ytmusic-player-bar .previous-button, tp-yt-paper-icon-button.previous-button, button[aria-label*="Previous" i], button[aria-label*="Trước" i]',
+        );
+        if (prevBtn && typeof prevBtn.click === 'function') {
+          prevBtn.click();
+        } else {
+          window.history.back();
+        }
+        break;
+      }
       case 'screen.dpad': {
         const key = msg.payload?.key;
         const isWatchingYtm = Boolean(getVideoIdFromUrl());

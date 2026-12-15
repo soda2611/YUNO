@@ -48,6 +48,8 @@ export type ScreenDirective =
   | { type: 'screen.set_captions'; payload: { enabled: boolean } }
   | { type: 'screen.set_aspect_mode'; payload: { mode: 'contain' | 'cover' } }
   | { type: 'screen.seek_live'; payload: Record<string, never> }
+  | { type: 'screen.next'; payload: Record<string, never> }
+  | { type: 'screen.previous'; payload: Record<string, never> }
   | { type: 'screen.set_autoplay'; payload: { enabled: boolean } }
   | { type: 'screen.set_sponsor_block'; payload: { enabled: boolean } }
   | { type: 'screen.open_app'; payload: { appId: 'home' | 'youtube' | 'ytmusic' | 'games' | 'web'; url?: string } }
@@ -570,8 +572,20 @@ export class PlaybackEngine {
         this.consecutiveErrors = 0;
         const { item, queue } = takeNextFromQueue(this.state.queue);
         if (!item) {
-          this.stopToIdle(effects);
-          effects.toasts.push({ level: 'info', message: 'Queue finished.' });
+          this.state.tvDisplayMode = 'OVERLAY';
+          effects.directives.push({
+            type: 'screen.next',
+            payload: {},
+          });
+          effects.directives.push({
+            type: 'screen.overlay',
+            payload: {
+              visible: true,
+              reason: 'command',
+              autoHideMs: OVERLAY_HIDE_MS,
+            },
+          });
+          effects.broadcastState = true;
           return { ok: true, effects };
         }
         this.pushHistory(this.state.playback.currentItem);
@@ -584,17 +598,35 @@ export class PlaybackEngine {
         if (!this.state.playback.currentItem) {
           const prev = this.history.pop();
           if (!prev) {
-            return {
-              ok: false,
-              error: { code: 'NO_PREVIOUS', message: 'No previous video.' },
-              effects,
-            };
+            effects.directives.push({
+              type: 'screen.previous',
+              payload: {},
+            });
+            return { ok: true, effects };
           }
           this.startLoadingItem(prev, 0, true, effects);
           return { ok: true, effects };
         }
 
         const currentPos = this.estimateCurrentPosition(nowMs);
+        if (this.history.length === 0 && currentPos <= 3) {
+          this.state.tvDisplayMode = 'OVERLAY';
+          effects.directives.push({
+            type: 'screen.previous',
+            payload: {},
+          });
+          effects.directives.push({
+            type: 'screen.overlay',
+            payload: {
+              visible: true,
+              reason: 'command',
+              autoHideMs: OVERLAY_HIDE_MS,
+            },
+          });
+          effects.broadcastState = true;
+          return { ok: true, effects };
+        }
+
         if (currentPos > 3 || this.history.length === 0) {
           this.state.playback.positionSec = 0;
           this.state.playback.positionUpdatedAtMs = nowMs;
