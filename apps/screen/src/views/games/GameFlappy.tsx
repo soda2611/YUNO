@@ -242,27 +242,29 @@ export function GameFlappy({ lastDpad, lastGameInput, onBack }: NativeGameProps)
           />
 
         {status === 'ready' && (
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/35">
-            <div className="rounded-full border border-white/15 bg-[#141418]/90 px-6 py-2.5 text-sm font-semibold text-white">
+          <div className="yuno-backdrop-in pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/35">
+            <div className="yuno-modal-in rounded-full border border-white/15 bg-[#141418]/90 px-6 py-2.5 text-sm font-semibold text-white">
               Press Space / Jump / OK to Flap
             </div>
           </div>
         )}
 
         {status === 'gameover' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/75 backdrop-blur-sm">
-            <div className="text-3xl font-bold text-white">Game Over</div>
-            <div className="mt-2 font-mono text-base text-zinc-300">
-              Score: {score} · Best: {best}
+          <div className="yuno-backdrop-in absolute inset-0 flex flex-col items-center justify-center bg-black/75 backdrop-blur-sm">
+            <div className="yuno-modal-in flex flex-col items-center">
+              <div className="text-3xl font-bold text-white">Game Over</div>
+              <div className="mt-2 font-mono text-base text-zinc-300">
+                Score: {score} · Best: {best}
+              </div>
+              <button
+                type="button"
+                onClick={flap}
+                className="mt-5 flex items-center gap-2 rounded-full bg-[#FF0033] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#FF2A4B]"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>Play Again</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={flap}
-              className="mt-5 flex items-center gap-2 rounded-full bg-[#FF0033] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#FF2A4B]"
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>Play Again</span>
-            </button>
           </div>
         )}
         </div>

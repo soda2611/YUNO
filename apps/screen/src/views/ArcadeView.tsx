@@ -305,44 +305,52 @@ export function ArcadeView({
 
   if (mode === '2048') {
     return (
-      <Game2048
-        lastDpad={lastDpad}
-        lastGameInput={lastGameInput}
-        onBack={returnToHub}
-      />
+      <div key="2048" className="yuno-view-enter h-full w-full">
+        <Game2048
+          lastDpad={lastDpad}
+          lastGameInput={lastGameInput}
+          onBack={returnToHub}
+        />
+      </div>
     );
   }
   if (mode === 'tetris') {
     return (
-      <GameTetris
-        lastDpad={lastDpad}
-        lastGameInput={lastGameInput}
-        onBack={returnToHub}
-      />
+      <div key="tetris" className="yuno-view-enter h-full w-full">
+        <GameTetris
+          lastDpad={lastDpad}
+          lastGameInput={lastGameInput}
+          onBack={returnToHub}
+        />
+      </div>
     );
   }
   if (mode === 'flappy') {
     return (
-      <GameFlappy
-        lastDpad={lastDpad}
-        lastGameInput={lastGameInput}
-        onBack={returnToHub}
-      />
+      <div key="flappy" className="yuno-view-enter h-full w-full">
+        <GameFlappy
+          lastDpad={lastDpad}
+          lastGameInput={lastGameInput}
+          onBack={returnToHub}
+        />
+      </div>
     );
   }
   if (mode === 'dino') {
     return (
-      <GameDino
-        lastDpad={lastDpad}
-        lastGameInput={lastGameInput}
-        onBack={returnToHub}
-      />
+      <div key="dino" className="yuno-view-enter h-full w-full">
+        <GameDino
+          lastDpad={lastDpad}
+          lastGameInput={lastGameInput}
+          onBack={returnToHub}
+        />
+      </div>
     );
   }
 
   if (mode === 'hub') {
     return (
-      <div className="flex h-full w-full flex-col justify-between bg-[#0A0A0C] px-10 py-8 text-white lg:px-16 lg:py-10">
+      <div key="hub" className="yuno-view-enter flex h-full w-full flex-col justify-between bg-[#0A0A0C] px-10 py-8 text-white lg:px-16 lg:py-10">
         <div className="flex items-center justify-between">
           <button
             type="button"
@@ -430,7 +438,7 @@ export function ArcadeView({
   }
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center bg-[#0A0A0C] px-8 py-6 text-white">
+    <div key="snake" className="yuno-view-enter flex h-full w-full flex-col items-center justify-center bg-[#0A0A0C] px-8 py-6 text-white">
       <div className="mb-5 flex w-full max-w-xl items-center justify-between">
         <button
           type="button"
@@ -485,19 +493,21 @@ export function ArcadeView({
         />
 
         {gameOver && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm">
-            <div className="text-3xl font-bold text-white">Game Over</div>
-            <div className="mt-2 font-mono text-base text-zinc-300">
-              Final Score: {score}
+          <div className="yuno-backdrop-in absolute inset-0 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm">
+            <div className="yuno-modal-in flex flex-col items-center">
+              <div className="text-3xl font-bold text-white">Game Over</div>
+              <div className="mt-2 font-mono text-base text-zinc-300">
+                Final Score: {score}
+              </div>
+              <button
+                type="button"
+                onClick={resetGame}
+                className="mt-5 flex items-center gap-2 rounded-full bg-[#FF0033] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#FF2A4B]"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>Play Again</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={resetGame}
-              className="mt-5 flex items-center gap-2 rounded-full bg-[#FF0033] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#FF2A4B]"
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>Play Again</span>
-            </button>
           </div>
         )}
       </div>

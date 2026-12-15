@@ -91,6 +91,17 @@ input[type='range'].yuno-slider::-moz-range-thumb {
   }
 }
 
+@keyframes yunoViewEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @keyframes yunoHeartPop {
   0% { transform: scale(1); }
   45% { transform: scale(1.26); }
@@ -140,6 +151,10 @@ input[type='range'].yuno-slider::-moz-range-thumb {
 
 .yuno-scale-in {
   animation: yunoScaleIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.yuno-view-enter {
+  animation: yunoViewEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .yuno-heart-pop {
@@ -264,6 +279,7 @@ input[type='range'].yuno-slider::-moz-range-thumb {
   .yuno-slide-up,
   .yuno-stagger,
   .yuno-scale-in,
+  .yuno-view-enter,
   .yuno-heart-pop,
   .yuno-tab-right,
   .yuno-tab-left,

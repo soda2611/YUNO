@@ -365,7 +365,7 @@ export function TvRemoteView({
         </div>
 
         {webInputOpen && (
-          <form onSubmit={handleOpenCustomUrl} className="flex w-full gap-2">
+          <form onSubmit={handleOpenCustomUrl} className="yuno-slide-up flex w-full gap-2">
             <input
               type="text"
               value={customUrl}

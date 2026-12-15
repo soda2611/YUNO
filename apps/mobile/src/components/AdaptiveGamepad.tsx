@@ -217,7 +217,7 @@ export function AdaptiveGamepad({
 
         {/* Layout 1: Ergonomic Landscape Trackpad */}
         {profile === 'trackpad' && (
-          <div className="flex min-h-0 flex-1 items-stretch gap-3 overflow-hidden pb-1">
+          <div key="trackpad" className="yuno-fade-in flex min-h-0 flex-1 items-stretch gap-3 overflow-hidden pb-1">
             <div
               onPointerDown={(e) => {
                 lastTouchRef.current = { x: e.clientX, y: e.clientY };
@@ -297,7 +297,7 @@ export function AdaptiveGamepad({
 
         {/* Layout 2: Ergonomic Landscape Racing */}
         {profile === 'racing' && (
-          <div className="flex min-h-0 flex-1 items-center justify-between gap-4 overflow-hidden px-1 pb-1">
+          <div key="racing" className="yuno-fade-in flex min-h-0 flex-1 items-center justify-between gap-4 overflow-hidden px-1 pb-1">
             <div className="grid h-full max-h-[210px] w-[46%] grid-cols-2 gap-2.5">
               <button
                 type="button"
@@ -354,7 +354,7 @@ export function AdaptiveGamepad({
 
         {/* Layout 3: Ergonomic Two-Handed Landscape Controller (Platformer / Arcade / D-Pad) */}
         {(profile === 'platformer' || profile === 'arcade' || profile === 'dpad') && (
-          <div className="flex min-h-0 flex-1 items-center justify-between gap-3 overflow-hidden px-1 pb-1">
+          <div key={profile} className="yuno-fade-in flex min-h-0 flex-1 items-center justify-between gap-3 overflow-hidden px-1 pb-1">
             {/* Left Thumb: Large Ergonomic D-Pad */}
             <div className="relative flex aspect-square h-[min(210px,62vw)] w-[min(210px,62vw)] shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#18181E] shadow-inner">
               <button

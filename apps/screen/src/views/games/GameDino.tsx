@@ -135,18 +135,20 @@ export function GameDino({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
         />
 
         {crashed && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/35 backdrop-blur-[1px]">
-            <div className="font-mono text-4xl font-bold tracking-[0.38em] text-white drop-shadow-lg">
-              GAME OVER
+          <div className="yuno-backdrop-in absolute inset-0 flex flex-col items-center justify-center bg-black/35 backdrop-blur-[1px]">
+            <div className="yuno-modal-in flex flex-col items-center">
+              <div className="font-mono text-4xl font-bold tracking-[0.38em] text-white drop-shadow-lg">
+                GAME OVER
+              </div>
+              <button
+                type="button"
+                onClick={() => tapKey(32)}
+                className="mt-6 flex items-center gap-2 rounded-full bg-[#FF0033] px-6 py-3 text-sm font-semibold text-white shadow-xl transition hover:bg-[#FF2A4B]"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>Play Again</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => tapKey(32)}
-              className="mt-6 flex items-center gap-2 rounded-full bg-[#FF0033] px-6 py-3 text-sm font-semibold text-white shadow-xl transition hover:bg-[#FF2A4B]"
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>Play Again</span>
-            </button>
           </div>
         )}
       </div>

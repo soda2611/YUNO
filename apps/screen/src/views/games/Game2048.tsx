@@ -254,19 +254,21 @@ export function Game2048({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
         ))}
 
         {gameOver && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center rounded-3xl bg-black/80 backdrop-blur-sm">
-            <div className="text-3xl font-bold text-white">No Moves Left</div>
-            <div className="mt-2 font-mono text-base text-zinc-300">
-              Final Score: {score}
+          <div className="yuno-backdrop-in absolute inset-0 flex flex-col items-center justify-center rounded-3xl bg-black/80 backdrop-blur-sm">
+            <div className="yuno-modal-in flex flex-col items-center">
+              <div className="text-3xl font-bold text-white">No Moves Left</div>
+              <div className="mt-2 font-mono text-base text-zinc-300">
+                Final Score: {score}
+              </div>
+              <button
+                type="button"
+                onClick={reset}
+                className="mt-5 flex items-center gap-2 rounded-full bg-[#FF0033] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#FF2A4B]"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>Play Again</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={reset}
-              className="mt-5 flex items-center gap-2 rounded-full bg-[#FF0033] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#FF2A4B]"
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>Play Again</span>
-            </button>
           </div>
         )}
       </div>

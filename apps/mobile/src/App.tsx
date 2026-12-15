@@ -349,28 +349,30 @@ export function App() {
           }}
         />
       ) : !isYoutubeMode ? (
-        <TvRemoteView
-          activeApp={activeApp}
-          session={yuno.session}
-          recentTracks={yuno.library.history.slice(0, 4)}
-          onOpenApp={(appId, url) => {
-            setActiveGameId(
-              appId === 'games' ? (url || 'snake') : null,
-            );
-            yuno.sendCommand('cmd.open_app', { appId, ...(url ? { url } : {}) });
-          }}
-          onLaunchWebGame={(url, profile) => {
-            setActiveGameId(inferWebGameFromUrl(url)?.id ?? null);
-            yuno.sendCommand('cmd.set_gamepad_profile', { profile });
-            yuno.sendCommand('cmd.open_app', { appId: 'web', url });
-          }}
-          onPlayTrack={(track) => yuno.sendCommand('cmd.play_now', { track })}
-          onDpad={(key) => yuno.sendCommand('cmd.dpad', { key })}
-          onPlay={() => yuno.sendCommand('cmd.play', {})}
-          onPause={() => yuno.sendCommand('cmd.pause', {})}
-          onSetVolume={(volume) => yuno.sendCommand('cmd.set_volume', { volume })}
-          onSetMute={(muted) => yuno.sendCommand('cmd.set_mute', { muted })}
-        />
+        <div key="remote-ui" className="yuno-view-enter flex min-h-0 flex-1 flex-col">
+          <TvRemoteView
+            activeApp={activeApp}
+            session={yuno.session}
+            recentTracks={yuno.library.history.slice(0, 4)}
+            onOpenApp={(appId, url) => {
+              setActiveGameId(
+                appId === 'games' ? (url || 'snake') : null,
+              );
+              yuno.sendCommand('cmd.open_app', { appId, ...(url ? { url } : {}) });
+            }}
+            onLaunchWebGame={(url, profile) => {
+              setActiveGameId(inferWebGameFromUrl(url)?.id ?? null);
+              yuno.sendCommand('cmd.set_gamepad_profile', { profile });
+              yuno.sendCommand('cmd.open_app', { appId: 'web', url });
+            }}
+            onPlayTrack={(track) => yuno.sendCommand('cmd.play_now', { track })}
+            onDpad={(key) => yuno.sendCommand('cmd.dpad', { key })}
+            onPlay={() => yuno.sendCommand('cmd.play', {})}
+            onPause={() => yuno.sendCommand('cmd.pause', {})}
+            onSetVolume={(volume) => yuno.sendCommand('cmd.set_volume', { volume })}
+            onSetMute={(muted) => yuno.sendCommand('cmd.set_mute', { muted })}
+          />
+        </div>
       ) : (
         <>
           {/* Main Scrollable Content */}
