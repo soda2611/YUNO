@@ -2053,16 +2053,21 @@
       );
       const title = (titleEl?.textContent || titleEl?.getAttribute('title') || '').trim();
       if (!title) continue;
-      const channelEl = card.querySelector(
-        'ytd-channel-name #text, #channel-name, a[href^="/@"], a[href^="/channel/"], .yt-content-metadata-view-model__metadata-row span, .yt-content-metadata-view-model-wiz__metadata-row span',
+      const channelCandidates = Array.from(
+        card.querySelectorAll(
+          'ytd-channel-name #text, #channel-name, .yt-content-metadata-view-model__metadata-row a, .yt-content-metadata-view-model__metadata-row span, .yt-content-metadata-view-model-wiz__metadata-row a, .yt-content-metadata-view-model-wiz__metadata-row span, a[href*="/@"], a[href*="/channel/"], a[href*="/c/"], a[href*="/user/"]',
+        ),
       );
-      const channelLinkEl = card.querySelector('a[href^="/@"], a[href^="/channel/"]');
+      const channelName =
+        channelCandidates.map((el) => el.textContent?.trim()).find((t) => Boolean(t)) || 'YouTube';
+      const channelLinkEl = card.querySelector(
+        'a[href*="/@"], a[href*="/channel/"], a[href*="/c/"], a[href*="/user/"]',
+      );
       const metaRows = Array.from(
         card.querySelectorAll('#metadata-line span, .yt-content-metadata-view-model__metadata-row, .yt-content-metadata-view-model-wiz__metadata-row'),
       )
         .map((n) => n.textContent?.trim())
         .filter(Boolean);
-      const channelName = channelEl?.textContent?.trim() || 'YouTube';
       const viewsMeta =
         metaRows.find((t) => t !== channelName && /\d/.test(t)) || '';
       const imgEl = card.querySelector('ytd-thumbnail img, yt-image img, img');
@@ -2163,6 +2168,8 @@
     const changed =
       !homeShowcaseModel ||
       homeShowcaseModel.heroes[0]?.href !== model.heroes[0]?.href ||
+      homeShowcaseModel.heroes[0]?.channel !== model.heroes[0]?.channel ||
+      homeShowcaseModel.heroes[0]?.channelHref !== model.heroes[0]?.channelHref ||
       prevCount !== nextCount;
 
     homeShowcaseModel = model;
