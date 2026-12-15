@@ -212,7 +212,7 @@ export function IdleView({
   const totalItems = apps.length + recentTracks.length;
   const focusIndexRef = useRef(focusIndex);
   focusIndexRef.current = focusIndex;
-  const lastHandledSeqRef = useRef<number>(0);
+  const lastHandledSeqRef = useRef<number>(lastDpad?.seq ?? 0);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const videoRefs = useRef<Array<HTMLVideoElement | null>>([]);
 

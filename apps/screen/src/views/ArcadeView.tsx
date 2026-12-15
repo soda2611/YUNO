@@ -42,7 +42,7 @@ export function ArcadeView({ lastDpad, onExit, onLaunchWebGame }: ArcadeViewProp
 
   const dirRef = useRef<Point>({ x: 1, y: 0 });
   const nextDirRef = useRef<Point>({ x: 1, y: 0 });
-  const lastHandledSeqRef = useRef<number>(0);
+  const lastHandledSeqRef = useRef<number>(lastDpad?.seq ?? 0);
 
   const resetGame = useCallback(() => {
     const init = [
