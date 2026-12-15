@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 import {
   inferGamepadProfileForUrl,
-  WEB_GAMES,
   type GamepadProfile,
   type SessionState,
   type VideoTrack,
@@ -383,62 +382,6 @@ export function TvRemoteView({
             </button>
           </form>
         )}
-
-        {/* Quick Web Games Strip */}
-        <div className="w-full pt-1">
-          <div className="mb-2 flex items-center justify-between px-0.5">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
-              Web Games
-            </span>
-            <span className="text-[10px] text-zinc-500">Auto Gamepad</span>
-          </div>
-          <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-            {WEB_GAMES.map((game) => {
-              let faviconUrl = game.iconUrl ?? '';
-              if (!game.nativeGameId && !faviconUrl) {
-                try {
-                  faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(
-                    new URL(game.url).hostname,
-                  )}&sz=64`;
-                } catch {
-                  // ignore
-                }
-              }
-              return (
-                <button
-                  key={game.id}
-                  type="button"
-                  onClick={() => {
-                    if (game.nativeGameId) {
-                      onOpenApp('games', game.nativeGameId);
-                      return;
-                    }
-                    if (onLaunchWebGame) {
-                      onLaunchWebGame(game.url, game.profile);
-                    } else {
-                      onOpenApp('web', game.url);
-                    }
-                  }}
-                  className={`yuno-press flex shrink-0 items-center gap-2.5 rounded-2xl border bg-gradient-to-br px-3.5 py-2.5 text-left ${game.accent}`}
-                >
-                  {faviconUrl && (
-                    <img
-                      src={faviconUrl}
-                      alt=""
-                      className="h-5 w-5 shrink-0 rounded-md object-contain"
-                    />
-                  )}
-                  <div className="flex flex-col">
-                    <span className="text-xs font-semibold text-white">{game.title}</span>
-                    <span className="mt-0.5 text-[10px] uppercase tracking-wider text-zinc-300">
-                      {game.nativeGameId ? game.profile : `Web · ${game.profile}`}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
       </div>
 
       {/* DESKTOP: Clone of TV Home OS (no touch D-Pad on desktop) */}
@@ -472,59 +415,6 @@ export function TvRemoteView({
                       <div className="mt-0.5 text-xs text-zinc-300">
                         {app.subtitle}
                       </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Web Games Grid */}
-          <div>
-            <div className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-400">
-              Web Games
-            </div>
-            <div className="grid grid-cols-3 gap-3 lg:grid-cols-6">
-              {WEB_GAMES.map((game) => {
-                let faviconUrl = game.iconUrl ?? '';
-                if (!game.nativeGameId && !faviconUrl) {
-                  try {
-                    faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(
-                      new URL(game.url).hostname,
-                    )}&sz=64`;
-                  } catch {
-                    // ignore
-                  }
-                }
-                return (
-                  <button
-                    key={game.id}
-                    type="button"
-                    onClick={() => {
-                      if (game.nativeGameId) {
-                        onOpenApp('games', game.nativeGameId);
-                        return;
-                      }
-                      if (onLaunchWebGame) {
-                        onLaunchWebGame(game.url, game.profile);
-                      } else {
-                        onOpenApp('web', game.url);
-                      }
-                    }}
-                    className={`yuno-press flex flex-col justify-between rounded-2xl border bg-gradient-to-br p-3.5 text-left ${game.accent}`}
-                  >
-                    <div className="flex items-center gap-2">
-                      {faviconUrl && (
-                        <img
-                          src={faviconUrl}
-                          alt=""
-                          className="h-5 w-5 shrink-0 rounded-md object-contain"
-                        />
-                      )}
-                      <div className="text-sm font-semibold text-white">{game.title}</div>
-                    </div>
-                    <div className="mt-1.5 text-[10px] uppercase tracking-wider text-zinc-300">
-                      {game.nativeGameId ? game.profile : `Web · ${game.profile}`}
                     </div>
                   </button>
                 );

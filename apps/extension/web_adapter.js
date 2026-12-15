@@ -60,40 +60,95 @@
       html.yuno-ytm-tv,
       html.yuno-ytm-tv body,
       html.yuno-ytm-tv ytmusic-app {
-        background: radial-gradient(circle at 12% 8%, rgba(255, 0, 51, 0.1) 0%, #0a0a0c 48%) fixed !important;
+        background: radial-gradient(circle at 14% 6%, rgba(167, 139, 250, 0.12) 0%, #090a0d 48%) fixed !important;
+        color: #f5f6f8 !important;
         margin: 0 !important;
         padding: 0 !important;
         scrollbar-width: none !important;
+        font-family: 'Inter', 'Roboto', -apple-system, sans-serif !important;
       }
       html.yuno-ytm-tv::-webkit-scrollbar,
       html.yuno-ytm-tv *::-webkit-scrollbar {
         display: none !important;
       }
-      html.yuno-ytm-tv ytmusic-nav-bar {
-        background: rgba(10, 10, 12, 0.88) !important;
+      html.yuno-ytm-tv:not(.yuno-ytm-playing) ytmusic-app {
+        margin-left: 80px !important;
+        width: calc(100% - 80px) !important;
+      }
+      html.yuno-ytm-tv:not(.yuno-ytm-playing) ytmusic-nav-bar {
+        margin-left: 80px !important;
+        width: calc(100% - 80px) !important;
+        background: rgba(9, 10, 13, 0.88) !important;
         backdrop-filter: blur(16px) !important;
         border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
       }
       html.yuno-ytm-tv ytmusic-guide-renderer,
+      html.yuno-ytm-tv #mini-guide-background,
+      html.yuno-ytm-tv ytmusic-nav-bar #left-content,
       html.yuno-ytm-tv #right-content,
       html.yuno-ytm-tv ytmusic-mealbar-promo-renderer {
         display: none !important;
       }
-      html.yuno-ytm-tv ytmusic-two-row-item-renderer,
+      html.yuno-ytm-tv ytmusic-browse-response,
+      html.yuno-ytm-tv ytmusic-search-page {
+        padding: 16px 48px 72px 48px !important;
+        box-sizing: border-box !important;
+      }
+      html.yuno-ytm-tv ytmusic-two-row-item-renderer {
+        background: #111318 !important;
+        border: 1px solid rgba(255, 255, 255, 0.06) !important;
+        border-radius: 18px !important;
+        padding: 12px !important;
+        transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease !important;
+      }
+      html.yuno-ytm-tv ytmusic-two-row-item-renderer ytmusic-thumbnail-renderer {
+        border-radius: 14px !important;
+        overflow: hidden !important;
+      }
+      html.yuno-ytm-tv ytmusic-two-row-item-renderer .title,
+      html.yuno-ytm-tv ytmusic-responsive-list-item-renderer .title {
+        font-size: 18px !important;
+        font-weight: 600 !important;
+        color: #f5f6f8 !important;
+      }
+      html.yuno-ytm-tv ytmusic-two-row-item-renderer .subtitle,
+      html.yuno-ytm-tv ytmusic-responsive-list-item-renderer .secondary-flex-columns {
+        font-size: 14px !important;
+        color: #a5aab4 !important;
+      }
       html.yuno-ytm-tv ytmusic-responsive-list-item-renderer {
-        border-radius: 16px !important;
-        transition: transform 160ms ease, box-shadow 160ms ease !important;
+        border-radius: 14px !important;
+        padding: 8px 12px !important;
+        transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease !important;
+      }
+      html.yuno-ytm-tv ytmusic-chip-cloud-chip-renderer {
+        border-radius: 12px !important;
+        background: #191d24 !important;
+        color: #a5aab4 !important;
+      }
+      html.yuno-ytm-tv ytmusic-chip-cloud-chip-renderer[is-selected] {
+        background: rgba(167, 139, 250, 0.22) !important;
+        color: #f5f6f8 !important;
+        box-shadow: inset 0 -2px 0 #a78bfa !important;
       }
       html.yuno-ytm-tv.yuno-ytm-playing ytmusic-app {
         opacity: 0 !important;
         pointer-events: none !important;
       }
       .yuno-tv-yt-focus {
-        outline: 3px solid #ff0033 !important;
-        outline-offset: 4px !important;
-        border-radius: 14px !important;
-        transform: scale(1.02) !important;
-        transition: transform 150ms ease !important;
+        outline: 3px solid #f5f6f8 !important;
+        outline-offset: 3px !important;
+        border-radius: 16px !important;
+        background: #191d24 !important;
+        box-shadow: 0 0 0 7px rgba(167, 139, 250, 0.45), 0 20px 44px rgba(0, 0, 0, 0.8) !important;
+        transform: scale(1.03) !important;
+        transition: transform 150ms ease, box-shadow 150ms ease !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html.yuno-ytm-tv *,
+        .yuno-tv-yt-focus {
+          transition: none !important;
+        }
       }
     `;
     document.documentElement.appendChild(styleEl);
@@ -121,8 +176,8 @@
         .wrap {
           position: fixed;
           inset: 0;
-          background: #070709;
-          color: #fff;
+          background: #090a0d;
+          color: #f5f6f8;
           font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
           display: flex;
           flex-direction: column;
@@ -211,7 +266,7 @@
           font-weight: 700;
           letter-spacing: 0.2em;
           text-transform: uppercase;
-          color: #FF2A4B;
+          color: #a78bfa;
         }
         .title {
           margin: 10px 0 0;
@@ -250,7 +305,7 @@
         .fill {
           height: 100%;
           border-radius: 9999px;
-          background: #FF0033;
+          background: #a78bfa;
           transition: width 260ms linear;
         }
         .upnext {
@@ -813,6 +868,417 @@
     }
   }
 
+  // --- 10-Foot YT Music Navigation Rail & Search Modal ---
+  let ytmNavHost = null;
+  let ytmNavShadow = null;
+  let ytmRailFocused = false;
+  let ytmRailIndex = 0;
+  let ytmSearchHost = null;
+  let ytmSearchOpen = false;
+
+  const YTM_NAV_ITEMS = [
+    { id: 'home', label: 'Home', path: '/', icon: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/>' },
+    { id: 'explore', label: 'Explore', path: '/explore', icon: '<circle cx="12" cy="12" r="9"/><polygon points="10 14 15.5 8.5 14 10 8.5 15.5 10 14" fill="currentColor"/>' },
+    { id: 'library', label: 'Library', path: '/library', icon: '<path d="M4 6h16M4 12h16M4 18h10"/>' },
+    { id: 'search', label: 'Search', path: '/search', icon: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>' },
+    { id: 'yt', label: 'YouTube', url: 'https://www.youtube.com', divider: true, icon: '<polygon points="8 5 19 12 8 19 8 5" fill="currentColor"/>' },
+    { id: 'os', label: 'Home OS', url: 'http://127.0.0.1:7420/screen/', icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>' },
+  ];
+
+  function getActiveYtmNavId() {
+    const p = window.location.pathname;
+    if (p.startsWith('/explore') || p.startsWith('/charts') || p.startsWith('/moods_and_genres')) return 'explore';
+    if (p.startsWith('/library')) return 'library';
+    if (p.startsWith('/search')) return 'search';
+    return 'home';
+  }
+
+  function openYtmSearchOverlay() {
+    if (ytmSearchOpen) return;
+    ytmSearchOpen = true;
+    if (ytmSearchHost) ytmSearchHost.remove();
+    ytmSearchHost = document.createElement('div');
+    ytmSearchHost.id = 'yuno-ytm-search-host';
+    ytmSearchHost.style.cssText = 'position:fixed;inset:0;z-index:2147483200;';
+    const shadow = ytmSearchHost.attachShadow({ mode: 'open' });
+    shadow.innerHTML = `
+      <style>
+        .backdrop {
+          position: fixed; inset: 0;
+          background: rgba(9, 10, 13, 0.88);
+          backdrop-filter: blur(20px);
+          display: flex; align-items: flex-start; justify-content: center;
+          padding-top: 110px;
+          font-family: 'Inter', 'Roboto', -apple-system, sans-serif;
+          color: #f5f6f8;
+        }
+        .panel {
+          width: min(760px, 88vw);
+          background: #111318;
+          border: 1px solid rgba(167, 139, 250, 0.22);
+          border-radius: 24px;
+          padding: 32px;
+          box-shadow: 0 32px 80px rgba(0,0,0,0.85);
+        }
+        .eyebrow {
+          font-size: 13px; font-weight: 600; letter-spacing: 0.14em;
+          text-transform: uppercase; color: #a78bfa; margin-bottom: 12px;
+        }
+        .row { display: flex; gap: 14px; }
+        input {
+          flex: 1; height: 58px; border-radius: 14px;
+          border: 2px solid rgba(255,255,255,0.14);
+          background: #191d24; color: #f5f6f8;
+          font-size: 22px; padding: 0 20px; outline: none;
+        }
+        input:focus { border-color: #a78bfa; }
+        button.go {
+          height: 58px; padding: 0 28px; border-radius: 14px; border: none;
+          background: #a78bfa; color: #090a0d; font-size: 18px; font-weight: 700; cursor: pointer;
+        }
+        .hint { margin-top: 16px; font-size: 14px; color: #a5aab4; }
+      </style>
+      <div class="backdrop">
+        <div class="panel">
+          <div class="eyebrow">YouTube Music TV Search</div>
+          <form class="row">
+            <input type="text" placeholder="Search songs, artists, albums, or playlists..." autofocus />
+            <button type="submit" class="go">Search</button>
+          </form>
+          <div class="hint">Tip: Press Enter to search · Press Esc / Back to close · Or search from Mobile Remote</div>
+        </div>
+      </div>
+    `;
+    document.documentElement.appendChild(ytmSearchHost);
+    const input = shadow.querySelector('input');
+    const form = shadow.querySelector('form');
+    const backdrop = shadow.querySelector('.backdrop');
+    setTimeout(() => input && input.focus(), 30);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = (input.value || '').trim();
+      closeYtmSearchOverlay();
+      if (q) {
+        window.location.assign('/search?q=' + encodeURIComponent(q));
+      }
+    });
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeYtmSearchOverlay();
+    });
+  }
+
+  function closeYtmSearchOverlay() {
+    ytmSearchOpen = false;
+    if (ytmSearchHost) {
+      ytmSearchHost.remove();
+      ytmSearchHost = null;
+    }
+  }
+
+  function activateYtmNavItem(item) {
+    if (!item) return;
+    ytmRailFocused = false;
+    renderYtmNavRail();
+    if (item.id === 'search') {
+      openYtmSearchOverlay();
+      return;
+    }
+    if (item.url) {
+      window.location.assign(item.url);
+      return;
+    }
+    if (item.path && window.location.pathname !== item.path) {
+      window.location.assign(item.path);
+    }
+  }
+
+  function syncYtmNavRailVisibility() {
+    if (!active || getVideoIdFromUrl()) {
+      removeYtmNavRail();
+      return;
+    }
+    ensureYtmNavRail();
+    renderYtmNavRail();
+  }
+
+  function ensureYtmNavRail() {
+    if (ytmNavHost && document.documentElement.contains(ytmNavHost)) return;
+    ytmNavHost = document.createElement('div');
+    ytmNavHost.id = 'yuno-ytm-nav-host';
+    ytmNavHost.style.cssText = 'position:fixed;top:0;left:0;bottom:0;z-index:2147482900;pointer-events:auto;';
+    ytmNavShadow = ytmNavHost.attachShadow({ mode: 'open' });
+    document.documentElement.appendChild(ytmNavHost);
+  }
+
+  function removeYtmNavRail() {
+    ytmRailFocused = false;
+    closeYtmSearchOverlay();
+    if (ytmNavHost) {
+      ytmNavHost.remove();
+      ytmNavHost = null;
+      ytmNavShadow = null;
+    }
+  }
+
+  function renderYtmNavRail() {
+    if (!ytmNavShadow) return;
+    const activeId = getActiveYtmNavId();
+    const connected = Boolean(latestSession?.controllerConnected);
+    const expandedClass = ytmRailFocused ? 'expanded' : '';
+    ytmNavShadow.innerHTML = `
+      <style>
+        :host { all: initial; }
+        .rail {
+          height: 100vh;
+          width: 80px;
+          background: linear-gradient(180deg, #111318 0%, #090a0d 100%);
+          border-right: 1px solid rgba(255, 255, 255, 0.06);
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          padding: 20px 12px;
+          box-sizing: border-box;
+          transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
+          overflow: hidden;
+          font-family: 'Inter', 'Roboto', -apple-system, sans-serif;
+          color: #f5f6f8;
+        }
+        .rail:hover,
+        .rail.expanded {
+          width: 232px;
+          box-shadow: 18px 0 48px rgba(0, 0, 0, 0.72);
+        }
+        .brand {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding: 8px 12px 18px 12px;
+          white-space: nowrap;
+        }
+        .brand-mark {
+          width: 32px;
+          height: 32px;
+          border-radius: 10px;
+          background: #a78bfa;
+          display: grid;
+          place-items: center;
+          flex-shrink: 0;
+          box-shadow: 0 6px 18px rgba(167, 139, 250, 0.35);
+        }
+        .brand-text {
+          font-size: 17px;
+          font-weight: 700;
+          letter-spacing: 0.04em;
+          opacity: 0;
+          transition: opacity 150ms ease;
+        }
+        .rail:hover .brand-text,
+        .rail.expanded .brand-text {
+          opacity: 1;
+        }
+        .items {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+        .divider {
+          height: 1px;
+          background: rgba(255, 255, 255, 0.08);
+          margin: 10px 10px;
+        }
+        .item {
+          display: flex;
+          align-items: center;
+          gap: 16px;
+          height: 48px;
+          padding: 0 14px;
+          border-radius: 14px;
+          border: 2px solid transparent;
+          background: transparent;
+          color: #a5aab4;
+          cursor: pointer;
+          white-space: nowrap;
+          font-size: 16px;
+          font-weight: 500;
+          text-align: left;
+          transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 140ms ease;
+        }
+        .item svg {
+          width: 24px;
+          height: 24px;
+          flex-shrink: 0;
+          fill: none;
+          stroke: currentColor;
+          stroke-width: 2;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+        }
+        .item span { opacity: 0; transition: opacity 140ms ease; }
+        .rail:hover .item span,
+        .rail.expanded .item span { opacity: 1; }
+        .item:hover { background: #191d24; color: #f5f6f8; }
+        .item.active {
+          background: rgba(167, 139, 250, 0.18);
+          color: #f5f6f8;
+          font-weight: 600;
+        }
+        .item.active svg { color: #a78bfa; }
+        .item.focused {
+          background: #222731;
+          color: #f5f6f8;
+          border-color: #f5f6f8;
+          box-shadow: 0 0 0 4px rgba(167, 139, 250, 0.45);
+          transform: scale(1.02);
+        }
+        .status {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding: 10px 16px;
+          border-radius: 12px;
+          background: rgba(255, 255, 255, 0.04);
+          font-size: 13px;
+          color: #a5aab4;
+          white-space: nowrap;
+        }
+        .dot {
+          width: 10px;
+          height: 10px;
+          border-radius: 999px;
+          flex-shrink: 0;
+          background: ${connected ? '#6c9eff' : '#707783'};
+          box-shadow: ${connected ? '0 0 10px rgba(108, 158, 255, 0.7)' : 'none'};
+        }
+        .status-text { opacity: 0; transition: opacity 140ms ease; }
+        .rail:hover .status-text,
+        .rail.expanded .status-text { opacity: 1; }
+      </style>
+      <nav class="rail ${expandedClass}" aria-label="YT Music TV Navigation">
+        <div>
+          <div class="brand">
+            <div class="brand-mark">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#090a0d" stroke-width="2.5"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="#090a0d"/></svg>
+            </div>
+            <div class="brand-text">YUNO MUSIC</div>
+          </div>
+          <div class="items">
+            ${YTM_NAV_ITEMS.map((item, idx) => `
+              ${item.divider ? '<div class="divider"></div>' : ''}
+              <button
+                type="button"
+                class="item ${item.id === activeId ? 'active' : ''} ${ytmRailFocused && idx === ytmRailIndex ? 'focused' : ''}"
+                data-idx="${idx}"
+              >
+                <svg viewBox="0 0 24 24">${item.icon}</svg>
+                <span>${item.label}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="status">
+          <div class="dot"></div>
+          <div class="status-text">${connected ? 'Remote Connected' : 'Pairing Ready'}</div>
+        </div>
+      </nav>
+    `;
+    ytmNavShadow.querySelectorAll('.item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-idx'));
+        activateYtmNavItem(YTM_NAV_ITEMS[idx]);
+      });
+    });
+  }
+
+  function handleYtmBrowseDpad(key) {
+    if (ytmSearchOpen) {
+      if (key === 'back') closeYtmSearchOverlay();
+      return;
+    }
+    if (ytmRailFocused) {
+      if (key === 'up') {
+        ytmRailIndex = (ytmRailIndex - 1 + YTM_NAV_ITEMS.length) % YTM_NAV_ITEMS.length;
+        renderYtmNavRail();
+      } else if (key === 'down') {
+        ytmRailIndex = (ytmRailIndex + 1) % YTM_NAV_ITEMS.length;
+        renderYtmNavRail();
+      } else if (key === 'enter') {
+        activateYtmNavItem(YTM_NAV_ITEMS[ytmRailIndex]);
+      } else if (key === 'right' || key === 'back') {
+        ytmRailFocused = false;
+        renderYtmNavRail();
+      }
+      return;
+    }
+    const selector =
+      'ytmusic-two-row-item-renderer, ytmusic-responsive-list-item-renderer, ytmusic-chip-cloud-chip-renderer';
+    const candidates = Array.from(document.querySelectorAll(selector)).filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 40 && r.height > 24;
+    });
+    let cur = document.querySelector('.yuno-tv-yt-focus');
+    if (key === 'back') {
+      if (cur) cur.classList.remove('yuno-tv-yt-focus');
+      window.history.back();
+      return;
+    }
+    if (key === 'enter') {
+      if (cur) {
+        const link = cur.querySelector('a, button, [role="button"]') || cur;
+        link.click();
+      } else if (candidates[0]) {
+        candidates[0].classList.add('yuno-tv-yt-focus');
+        candidates[0].scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+      }
+      return;
+    }
+    if (!cur || !candidates.includes(cur)) {
+      if (key === 'left') {
+        ytmRailFocused = true;
+        renderYtmNavRail();
+      } else if (candidates[0]) {
+        candidates[0].classList.add('yuno-tv-yt-focus');
+        candidates[0].scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+      }
+      return;
+    }
+    const curRect = cur.getBoundingClientRect();
+    const curCx = curRect.left + curRect.width / 2;
+    const curCy = curRect.top + curRect.height / 2;
+    let best = null;
+    let bestScore = Infinity;
+    for (const el of candidates) {
+      if (el === cur) continue;
+      const r = el.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - curCx;
+      const dy = r.top + r.height / 2 - curCy;
+      if (key === 'up' && dy >= -10) continue;
+      if (key === 'down' && dy <= 10) continue;
+      if (key === 'left' && (dx >= -10 || Math.abs(dy) > curRect.height * 0.75)) continue;
+      if (key === 'right' && (dx <= 10 || Math.abs(dy) > curRect.height * 0.75)) continue;
+      const score =
+        key === 'up' || key === 'down'
+          ? Math.abs(dy) * 2 + Math.abs(dx)
+          : Math.abs(dx) * 2 + Math.abs(dy);
+      if (score < bestScore) {
+        bestScore = score;
+        best = el;
+      }
+    }
+    if (best) {
+      cur.classList.remove('yuno-tv-yt-focus');
+      best.classList.add('yuno-tv-yt-focus');
+      best.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+    } else if (key === 'left') {
+      cur.classList.remove('yuno-tv-yt-focus');
+      ytmRailFocused = true;
+      renderYtmNavRail();
+    } else if (key === 'down') {
+      window.scrollBy({ top: 320, behavior: 'smooth' });
+    } else if (key === 'up') {
+      window.scrollBy({ top: -320, behavior: 'smooth' });
+    }
+  }
+
   function activate(helloResp) {
     active = true;
     latestSession = helloResp.session || latestSession;
@@ -820,6 +1286,7 @@
     pendingLoad = helloResp.pendingLoad || pendingLoad;
     injectTvCss();
     ensureOverlay();
+    syncYtmNavRailVisibility();
     bindMedia();
     renderOverlay();
 
@@ -866,14 +1333,42 @@
 
   window.addEventListener('yt-navigate-finish', () => {
     if (!active) return;
+    syncYtmNavRailVisibility();
     setTimeout(extractAndSyncYtmHomeFeed, 700);
     setTimeout(extractAndSyncYtmQueue, 900);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (!active) return;
+    if (ytmSearchOpen) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeYtmSearchOverlay();
+      }
+      return;
+    }
+    if (!getVideoIdFromUrl() && !['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) {
+      const map = {
+        ArrowUp: 'up',
+        ArrowDown: 'down',
+        ArrowLeft: 'left',
+        ArrowRight: 'right',
+        Enter: 'enter',
+        Escape: 'back',
+      };
+      const k = map[e.key];
+      if (k) {
+        e.preventDefault();
+        handleYtmBrowseDpad(k);
+      }
+    }
   });
 
   function deactivate() {
     active = false;
     removeTvCss();
     removeOverlay();
+    removeYtmNavRail();
     if (telemetryTimer) {
       clearInterval(telemetryTimer);
       telemetryTimer = null;
@@ -902,6 +1397,7 @@
       case 'screen.state_sync':
         latestSession = msg.payload.state;
         renderOverlay();
+        syncYtmNavRailVisibility();
         break;
       case 'screen.load':
         pendingLoad = msg.payload;
@@ -927,64 +1423,7 @@
         const key = msg.payload?.key;
         const isWatchingYtm = Boolean(getVideoIdFromUrl());
         if (!isWatchingYtm) {
-          const selector =
-            'ytmusic-two-row-item-renderer, ytmusic-responsive-list-item-renderer, ytmusic-chip-cloud-chip-renderer';
-          const candidates = Array.from(document.querySelectorAll(selector)).filter((el) => {
-            const r = el.getBoundingClientRect();
-            return r.width > 40 && r.height > 24;
-          });
-          let cur = document.querySelector('.yuno-tv-yt-focus');
-          if (key === 'back') {
-            if (cur) cur.classList.remove('yuno-tv-yt-focus');
-            window.history.back();
-            break;
-          }
-          if (key === 'enter') {
-            if (cur) {
-              const link = cur.querySelector('a, button, [role="button"]') || cur;
-              link.click();
-            }
-            break;
-          }
-          if (!cur || !candidates.includes(cur)) {
-            if (candidates[0]) {
-              candidates[0].classList.add('yuno-tv-yt-focus');
-              candidates[0].scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
-            }
-            break;
-          }
-          const curRect = cur.getBoundingClientRect();
-          const curCx = curRect.left + curRect.width / 2;
-          const curCy = curRect.top + curRect.height / 2;
-          let best = null;
-          let bestScore = Infinity;
-          for (const el of candidates) {
-            if (el === cur) continue;
-            const r = el.getBoundingClientRect();
-            const dx = r.left + r.width / 2 - curCx;
-            const dy = r.top + r.height / 2 - curCy;
-            if (key === 'up' && dy >= -10) continue;
-            if (key === 'down' && dy <= 10) continue;
-            if (key === 'left' && (dx >= -10 || Math.abs(dy) > curRect.height * 0.75)) continue;
-            if (key === 'right' && (dx <= 10 || Math.abs(dy) > curRect.height * 0.75)) continue;
-            const score =
-              key === 'up' || key === 'down'
-                ? Math.abs(dy) * 2 + Math.abs(dx)
-                : Math.abs(dx) * 2 + Math.abs(dy);
-            if (score < bestScore) {
-              bestScore = score;
-              best = el;
-            }
-          }
-          if (best) {
-            cur.classList.remove('yuno-tv-yt-focus');
-            best.classList.add('yuno-tv-yt-focus');
-            best.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
-          } else if (key === 'down') {
-            window.scrollBy({ top: 320, behavior: 'smooth' });
-          } else if (key === 'up') {
-            window.scrollBy({ top: -320, behavior: 'smooth' });
-          }
+          handleYtmBrowseDpad(key);
           break;
         }
         if (key === 'back') {

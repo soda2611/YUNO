@@ -1745,6 +1745,722 @@
     }
   }
 
+  // --- 10-Foot TV Navigation Rail, Search Modal & Hero Banner (YouTube Browse) ---
+  let navRailHost = null;
+  let navRailShadow = null;
+  let railFocused = false;
+  let railIndex = 0;
+  let heroHost = null;
+  let heroShadow = null;
+  let heroFocused = false;
+  let heroData = null;
+  let heroSyncTimer = null;
+  let searchOverlayHost = null;
+  let searchOverlayOpen = false;
+
+  const YT_NAV_ITEMS = [
+    { id: 'home', label: 'Home', path: '/', icon: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/>' },
+    { id: 'explore', label: 'Explore', path: '/feed/explore', icon: '<circle cx="12" cy="12" r="9"/><polygon points="10 14 15.5 8.5 14 10 8.5 15.5 10 14" fill="currentColor"/>' },
+    { id: 'subscriptions', label: 'Subscriptions', path: '/feed/subscriptions', icon: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M7 3h10"/>' },
+    { id: 'library', label: 'Library', path: '/feed/you', icon: '<path d="M4 6h16M4 12h16M4 18h10"/>' },
+    { id: 'search', label: 'Search', path: '/results', icon: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>' },
+    { id: 'ytm', label: 'YT Music', url: 'https://music.youtube.com', divider: true, icon: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/>' },
+    { id: 'os', label: 'Home OS', url: 'http://127.0.0.1:7420/screen/', icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>' },
+  ];
+
+  function getActiveNavId() {
+    const p = window.location.pathname;
+    if (p.startsWith('/feed/explore') || p.startsWith('/gaming') || p.startsWith('/feed/trending')) return 'explore';
+    if (p.startsWith('/feed/subscriptions')) return 'subscriptions';
+    if (p.startsWith('/feed/you') || p.startsWith('/feed/library') || p.startsWith('/feed/history')) return 'library';
+    if (p.startsWith('/results')) return 'search';
+    return 'home';
+  }
+
+  function openTvSearchOverlay() {
+    if (searchOverlayOpen) return;
+    searchOverlayOpen = true;
+    if (searchOverlayHost) searchOverlayHost.remove();
+    searchOverlayHost = document.createElement('div');
+    searchOverlayHost.id = 'yuno-tv-search-host';
+    searchOverlayHost.style.cssText = 'position:fixed;inset:0;z-index:2147483200;';
+    const shadow = searchOverlayHost.attachShadow({ mode: 'open' });
+    shadow.innerHTML = `
+      <style>
+        .backdrop {
+          position: fixed; inset: 0;
+          background: rgba(9, 10, 13, 0.88);
+          backdrop-filter: blur(20px);
+          display: flex; align-items: flex-start; justify-content: center;
+          padding-top: 110px;
+          font-family: 'Inter', 'Roboto', -apple-system, sans-serif;
+          color: #f5f6f8;
+        }
+        .panel {
+          width: min(760px, 88vw);
+          background: #111318;
+          border: 1px solid rgba(255,255,255,0.1);
+          border-radius: 24px;
+          padding: 32px;
+          box-shadow: 0 32px 80px rgba(0,0,0,0.85);
+        }
+        .eyebrow {
+          font-size: 13px; font-weight: 600; letter-spacing: 0.14em;
+          text-transform: uppercase; color: #ff334f; margin-bottom: 12px;
+        }
+        .row { display: flex; gap: 14px; }
+        input {
+          flex: 1; height: 58px; border-radius: 14px;
+          border: 2px solid rgba(255,255,255,0.14);
+          background: #191d24; color: #f5f6f8;
+          font-size: 22px; padding: 0 20px; outline: none;
+        }
+        input:focus { border-color: #ff334f; }
+        button.go {
+          height: 58px; padding: 0 28px; border-radius: 14px; border: none;
+          background: #ff334f; color: #fff; font-size: 18px; font-weight: 600; cursor: pointer;
+        }
+        .hint {
+          margin-top: 16px; font-size: 14px; color: #a5aab4;
+        }
+      </style>
+      <div class="backdrop">
+        <div class="panel">
+          <div class="eyebrow">YouTube TV Search</div>
+          <form class="row">
+            <input type="text" placeholder="Search videos, channels, or use your phone..." autofocus />
+            <button type="submit" class="go">Search</button>
+          </form>
+          <div class="hint">Tip: Press Enter to search · Press Esc / Back to close · Or search directly from Mobile Remote</div>
+        </div>
+      </div>
+    `;
+    document.documentElement.appendChild(searchOverlayHost);
+    const input = shadow.querySelector('input');
+    const form = shadow.querySelector('form');
+    const backdrop = shadow.querySelector('.backdrop');
+    setTimeout(() => input && input.focus(), 30);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = (input.value || '').trim();
+      closeTvSearchOverlay();
+      if (q) {
+        window.location.assign('/results?search_query=' + encodeURIComponent(q));
+      }
+    });
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeTvSearchOverlay();
+    });
+  }
+
+  function closeTvSearchOverlay() {
+    searchOverlayOpen = false;
+    if (searchOverlayHost) {
+      searchOverlayHost.remove();
+      searchOverlayHost = null;
+    }
+  }
+
+  function activateNavItem(item) {
+    if (!item) return;
+    railFocused = false;
+    renderNavRail();
+    if (item.id === 'search') {
+      openTvSearchOverlay();
+      return;
+    }
+    if (item.url) {
+      window.location.assign(item.url);
+      return;
+    }
+    if (item.path && window.location.pathname !== item.path) {
+      window.location.assign(item.path);
+    }
+  }
+
+  function ensureNavRail() {
+    if (navRailHost && document.documentElement.contains(navRailHost)) return;
+    navRailHost = document.createElement('div');
+    navRailHost.id = 'yuno-tv-nav-host';
+    navRailHost.style.cssText = 'position:fixed;top:0;left:0;bottom:0;z-index:2147482900;pointer-events:auto;';
+    navRailShadow = navRailHost.attachShadow({ mode: 'open' });
+    document.documentElement.appendChild(navRailHost);
+    renderNavRail();
+  }
+
+  function removeNavRail() {
+    railFocused = false;
+    closeTvSearchOverlay();
+    if (navRailHost) {
+      navRailHost.remove();
+      navRailHost = null;
+      navRailShadow = null;
+    }
+  }
+
+  function renderNavRail() {
+    if (!navRailShadow) return;
+    const activeId = getActiveNavId();
+    const connected = Boolean(latestSession?.controllerConnected);
+    const expandedClass = railFocused ? 'expanded' : '';
+    navRailShadow.innerHTML = `
+      <style>
+        :host { all: initial; }
+        .rail {
+          height: 100vh;
+          width: 80px;
+          background: linear-gradient(180deg, #111318 0%, #090a0d 100%);
+          border-right: 1px solid rgba(255, 255, 255, 0.06);
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          padding: 20px 12px;
+          box-sizing: border-box;
+          transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
+          overflow: hidden;
+          font-family: 'Inter', 'Roboto', -apple-system, sans-serif;
+          color: #f5f6f8;
+        }
+        .rail:hover,
+        .rail.expanded {
+          width: 232px;
+          box-shadow: 18px 0 48px rgba(0, 0, 0, 0.72);
+        }
+        .brand {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding: 8px 12px 18px 12px;
+          white-space: nowrap;
+        }
+        .brand-mark {
+          width: 32px;
+          height: 32px;
+          border-radius: 10px;
+          background: #ff334f;
+          display: grid;
+          place-items: center;
+          flex-shrink: 0;
+          box-shadow: 0 6px 18px rgba(255, 51, 79, 0.35);
+        }
+        .brand-text {
+          font-size: 17px;
+          font-weight: 700;
+          letter-spacing: 0.04em;
+          opacity: 0;
+          transition: opacity 150ms ease;
+        }
+        .rail:hover .brand-text,
+        .rail.expanded .brand-text {
+          opacity: 1;
+        }
+        .items {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+        .divider {
+          height: 1px;
+          background: rgba(255, 255, 255, 0.08);
+          margin: 10px 10px;
+        }
+        .item {
+          display: flex;
+          align-items: center;
+          gap: 16px;
+          height: 48px;
+          padding: 0 14px;
+          border-radius: 14px;
+          border: 2px solid transparent;
+          background: transparent;
+          color: #a5aab4;
+          cursor: pointer;
+          white-space: nowrap;
+          font-size: 16px;
+          font-weight: 500;
+          text-align: left;
+          transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 140ms ease;
+        }
+        .item svg {
+          width: 24px;
+          height: 24px;
+          flex-shrink: 0;
+          fill: none;
+          stroke: currentColor;
+          stroke-width: 2;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+        }
+        .item span {
+          opacity: 0;
+          transition: opacity 140ms ease;
+        }
+        .rail:hover .item span,
+        .rail.expanded .item span {
+          opacity: 1;
+        }
+        .item:hover {
+          background: #191d24;
+          color: #f5f6f8;
+        }
+        .item.active {
+          background: rgba(255, 51, 79, 0.16);
+          color: #f5f6f8;
+          font-weight: 600;
+        }
+        .item.active svg {
+          color: #ff334f;
+        }
+        .item.focused {
+          background: #222731;
+          color: #f5f6f8;
+          border-color: #f5f6f8;
+          box-shadow: 0 0 0 4px rgba(255, 51, 79, 0.4);
+          transform: scale(1.02);
+        }
+        .status {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding: 10px 16px;
+          border-radius: 12px;
+          background: rgba(255, 255, 255, 0.04);
+          font-size: 13px;
+          color: #a5aab4;
+          white-space: nowrap;
+        }
+        .dot {
+          width: 10px;
+          height: 10px;
+          border-radius: 999px;
+          flex-shrink: 0;
+          background: ${connected ? '#6c9eff' : '#707783'};
+          box-shadow: ${connected ? '0 0 10px rgba(108, 158, 255, 0.7)' : 'none'};
+        }
+        .status-text {
+          opacity: 0;
+          transition: opacity 140ms ease;
+        }
+        .rail:hover .status-text,
+        .rail.expanded .status-text {
+          opacity: 1;
+        }
+      </style>
+      <nav class="rail ${expandedClass}" aria-label="TV Navigation">
+        <div>
+          <div class="brand">
+            <div class="brand-mark">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><polygon points="8 5 19 12 8 19 8 5"/></svg>
+            </div>
+            <div class="brand-text">YUNO TV</div>
+          </div>
+          <div class="items">
+            ${YT_NAV_ITEMS.map((item, idx) => `
+              ${item.divider ? '<div class="divider"></div>' : ''}
+              <button
+                type="button"
+                class="item ${item.id === activeId ? 'active' : ''} ${railFocused && idx === railIndex ? 'focused' : ''}"
+                data-idx="${idx}"
+              >
+                <svg viewBox="0 0 24 24">${item.icon}</svg>
+                <span>${item.label}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="status">
+          <div class="dot"></div>
+          <div class="status-text">${connected ? 'Remote Connected' : 'Pairing Ready'}</div>
+        </div>
+      </nav>
+    `;
+    navRailShadow.querySelectorAll('.item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-idx'));
+        activateNavItem(YT_NAV_ITEMS[idx]);
+      });
+    });
+  }
+
+  function extractHeroFromDom() {
+    if (window.location.pathname !== '/' || isWatchPage()) return null;
+    const firstCard = document.querySelector(
+      'ytd-browse[page-subtype="home"] ytd-rich-item-renderer',
+    );
+    if (!firstCard) return null;
+    const link = firstCard.querySelector('a#thumbnail, a#video-title-link, a.yt-simple-endpoint[href*="/watch"]');
+    const titleEl = firstCard.querySelector('#video-title, h3');
+    const channelEl = firstCard.querySelector('ytd-channel-name, #channel-name, .yt-content-metadata-view-model-wiz__metadata-row');
+    const imgEl = firstCard.querySelector('ytd-thumbnail img, img');
+    const href = link?.getAttribute('href');
+    const title = titleEl?.textContent?.trim();
+    if (!href || !title) return null;
+    const thumb = imgEl?.src || '';
+    const channel = channelEl?.textContent?.trim() || 'Featured on YouTube';
+    return { href, title, channel, thumb };
+  }
+
+  function ensureHeroBanner() {
+    if (!active || isWatchPage() || window.location.pathname !== '/') {
+      removeHeroBanner();
+      return;
+    }
+    const primary = document.querySelector('ytd-browse[page-subtype="home"] #primary');
+    const grid = primary?.querySelector('ytd-rich-grid-renderer');
+    if (!primary || !grid) return;
+
+    const nextHero = extractHeroFromDom();
+    if (!nextHero) return;
+    const changed =
+      !heroData ||
+      heroData.href !== nextHero.href ||
+      heroData.title !== nextHero.title ||
+      heroData.thumb !== nextHero.thumb;
+    heroData = nextHero;
+
+    if (!heroHost || !primary.contains(heroHost)) {
+      if (heroHost) heroHost.remove();
+      heroHost = document.createElement('div');
+      heroHost.id = 'yuno-tv-hero-host';
+      heroHost.style.cssText = 'display:block;padding:12px 56px 10px 48px;box-sizing:border-box;';
+      heroShadow = heroHost.attachShadow({ mode: 'open' });
+      primary.insertBefore(heroHost, grid);
+      renderHeroBanner();
+    } else if (changed) {
+      renderHeroBanner();
+    }
+  }
+
+  function removeHeroBanner() {
+    heroFocused = false;
+    heroData = null;
+    if (heroHost) {
+      heroHost.remove();
+      heroHost = null;
+      heroShadow = null;
+    }
+  }
+
+  function renderHeroBanner() {
+    if (!heroShadow || !heroData) return;
+    const esc = (s) =>
+      String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    heroShadow.innerHTML = `
+      <style>
+        :host { all: initial; }
+        .hero {
+          position: relative;
+          height: 360px;
+          border-radius: 24px;
+          overflow: hidden;
+          background: #111318;
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          display: flex;
+          align-items: flex-end;
+          font-family: 'Inter', 'Roboto', -apple-system, sans-serif;
+          color: #f5f6f8;
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+          transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+        }
+        .hero.focused {
+          border: 3px solid #f5f6f8;
+          box-shadow: 0 0 0 7px rgba(255, 51, 79, 0.45), 0 24px 60px rgba(0, 0, 0, 0.85);
+          transform: scale(1.01);
+        }
+        .bg {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          opacity: 0.72;
+        }
+        .scrim {
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(90deg, #090a0d 16%, rgba(9,10,13,0.78) 54%, rgba(9,10,13,0.22) 100%),
+                      linear-gradient(0deg, #090a0d 4%, transparent 50%);
+        }
+        .content {
+          position: relative;
+          z-index: 2;
+          max-width: 68%;
+          padding: 36px 44px;
+        }
+        .eyebrow {
+          font-size: 13px;
+          font-weight: 700;
+          letter-spacing: 0.16em;
+          text-transform: uppercase;
+          color: #ff334f;
+          margin-bottom: 10px;
+        }
+        .title {
+          font-size: 40px;
+          font-weight: 700;
+          line-height: 1.15;
+          margin: 0 0 12px 0;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+        .meta {
+          font-size: 17px;
+          color: #a5aab4;
+          margin-bottom: 22px;
+        }
+        .play-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          height: 48px;
+          padding: 0 26px;
+          border-radius: 14px;
+          border: none;
+          background: #ff334f;
+          color: #ffffff;
+          font-size: 17px;
+          font-weight: 600;
+          cursor: pointer;
+          box-shadow: 0 10px 26px rgba(255, 51, 79, 0.4);
+        }
+      </style>
+      <div class="hero ${heroFocused ? 'focused' : ''}">
+        ${heroData.thumb ? `<img class="bg" src="${esc(heroData.thumb)}" alt="" />` : ''}
+        <div class="scrim"></div>
+        <div class="content">
+          <div class="eyebrow">Featured</div>
+          <h1 class="title">${esc(heroData.title)}</h1>
+          <div class="meta">${esc(heroData.channel)}</div>
+          <button type="button" class="play-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            Play Now
+          </button>
+        </div>
+      </div>
+    `;
+    const btn = heroShadow.querySelector('.play-btn');
+    if (btn) {
+      btn.addEventListener('click', () => {
+        if (heroData?.href) window.location.assign(heroData.href);
+      });
+    }
+  }
+
+  function scheduleHeroSync(delay = 350) {
+    if (heroSyncTimer) clearTimeout(heroSyncTimer);
+    heroSyncTimer = setTimeout(() => {
+      heroSyncTimer = null;
+      ensureHeroBanner();
+    }, delay);
+  }
+
+  function handleBrowseDpad(key) {
+    if (searchOverlayOpen) {
+      if (key === 'back') closeTvSearchOverlay();
+      return;
+    }
+
+    if (railFocused) {
+      if (key === 'up') {
+        railIndex = (railIndex - 1 + YT_NAV_ITEMS.length) % YT_NAV_ITEMS.length;
+        renderNavRail();
+      } else if (key === 'down') {
+        railIndex = (railIndex + 1) % YT_NAV_ITEMS.length;
+        renderNavRail();
+      } else if (key === 'enter') {
+        activateNavItem(YT_NAV_ITEMS[railIndex]);
+      } else if (key === 'right' || key === 'back') {
+        railFocused = false;
+        renderNavRail();
+        if (!document.querySelector('.yuno-tv-yt-focus') && heroHost && heroData) {
+          heroFocused = true;
+          renderHeroBanner();
+        }
+      }
+      return;
+    }
+
+    if (heroFocused) {
+      if (key === 'left') {
+        heroFocused = false;
+        renderHeroBanner();
+        railFocused = true;
+        renderNavRail();
+        return;
+      }
+      if (key === 'enter') {
+        if (heroData?.href) window.location.assign(heroData.href);
+        return;
+      }
+      if (key === 'back') {
+        heroFocused = false;
+        renderHeroBanner();
+        window.history.back();
+        return;
+      }
+      if (key === 'down') {
+        heroFocused = false;
+        renderHeroBanner();
+        // fall through to focus first grid item
+      } else {
+        return;
+      }
+    }
+
+    const selector =
+      'yt-chip-cloud-chip-renderer, ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-playlist-renderer';
+    const items = Array.from(document.querySelectorAll(selector))
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        return { el, r, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+      })
+      .filter(
+        (b) =>
+          b.r.width > 40 &&
+          b.r.height > 24 &&
+          b.el.offsetParent !== null &&
+          !b.el.closest('[hidden]'),
+      );
+
+    let cur = document.querySelector('.yuno-tv-yt-focus');
+    if (key === 'back') {
+      if (cur) cur.classList.remove('yuno-tv-yt-focus');
+      window.history.back();
+      return;
+    }
+    if (key === 'enter') {
+      if (cur) {
+        const link =
+          cur.querySelector('a#thumbnail, a#video-title, a.yt-simple-endpoint, a, button') || cur;
+        link.click();
+      } else if (items[0]) {
+        items[0].el.classList.add('yuno-tv-yt-focus');
+        items[0].el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+      }
+      return;
+    }
+    if (items.length === 0) {
+      if (key === 'left') {
+        railFocused = true;
+        renderNavRail();
+      } else if (key === 'up') {
+        window.scrollBy({ top: -320, behavior: 'smooth' });
+      } else if (key === 'down') {
+        window.scrollBy({ top: 320, behavior: 'smooth' });
+      }
+      return;
+    }
+
+    items.sort((a, b) => a.cy - b.cy || a.cx - b.cx);
+    const rows = [];
+    for (const item of items) {
+      const lastRow = rows[rows.length - 1];
+      if (
+        lastRow &&
+        Math.abs(item.cy - lastRow.avgCy) <= Math.max(30, Math.min(item.r.height, lastRow.avgH) * 0.55)
+      ) {
+        lastRow.items.push(item);
+        lastRow.avgCy = lastRow.items.reduce((acc, it) => acc + it.cy, 0) / lastRow.items.length;
+      } else {
+        rows.push({ avgCy: item.cy, avgH: item.r.height, items: [item] });
+      }
+    }
+    for (const row of rows) row.items.sort((a, b) => a.cx - b.cx);
+
+    let curRowIdx = -1;
+    let curColIdx = -1;
+    if (cur) {
+      for (let r = 0; r < rows.length; r += 1) {
+        const c = rows[r].items.findIndex((it) => it.el === cur);
+        if (c !== -1) {
+          curRowIdx = r;
+          curColIdx = c;
+          break;
+        }
+      }
+    }
+
+    if (curRowIdx === -1) {
+      if (cur) cur.classList.remove('yuno-tv-yt-focus');
+      const first = rows[0].items[0].el;
+      first.classList.add('yuno-tv-yt-focus');
+      first.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+      return;
+    }
+
+    const curItem = rows[curRowIdx].items[curColIdx];
+    let nextEl = null;
+
+    if (key === 'right') {
+      if (curColIdx + 1 < rows[curRowIdx].items.length) {
+        nextEl = rows[curRowIdx].items[curColIdx + 1].el;
+      } else if (curRowIdx + 1 < rows.length) {
+        nextEl = rows[curRowIdx + 1].items[0].el;
+      } else {
+        window.scrollBy({ top: 420, behavior: 'smooth' });
+      }
+    } else if (key === 'left') {
+      if (curColIdx - 1 >= 0) {
+        nextEl = rows[curRowIdx].items[curColIdx - 1].el;
+      } else {
+        cur.classList.remove('yuno-tv-yt-focus');
+        railFocused = true;
+        renderNavRail();
+        return;
+      }
+    } else if (key === 'down') {
+      if (curRowIdx + 1 < rows.length) {
+        const targetRow = rows[curRowIdx + 1].items;
+        let closest = targetRow[0];
+        let minDx = Math.abs(closest.cx - curItem.cx);
+        for (const cand of targetRow) {
+          const d = Math.abs(cand.cx - curItem.cx);
+          if (d < minDx) {
+            minDx = d;
+            closest = cand;
+          }
+        }
+        nextEl = closest.el;
+      } else {
+        window.scrollBy({ top: 420, behavior: 'smooth' });
+      }
+    } else if (key === 'up') {
+      if (curRowIdx - 1 >= 0) {
+        const targetRow = rows[curRowIdx - 1].items;
+        let closest = targetRow[0];
+        let minDx = Math.abs(closest.cx - curItem.cx);
+        for (const cand of targetRow) {
+          const d = Math.abs(cand.cx - curItem.cx);
+          if (d < minDx) {
+            minDx = d;
+            closest = cand;
+          }
+        }
+        nextEl = closest.el;
+      } else if (heroHost && heroData) {
+        cur.classList.remove('yuno-tv-yt-focus');
+        heroFocused = true;
+        renderHeroBanner();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    if (nextEl && nextEl !== cur) {
+      cur.classList.remove('yuno-tv-yt-focus');
+      nextEl.classList.add('yuno-tv-yt-focus');
+      nextEl.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+    }
+  }
+
   function requestRotatePairing() {
     if (!active) return;
     lastPairingRefreshAt = Date.now();
@@ -1799,6 +2515,8 @@
 
     if (isWatchPage()) {
       removeIdleCanvas();
+      removeNavRail();
+      removeHeroBanner();
       document.documentElement.classList.remove('yuno-tv-browse', 'yuno-tv-idle');
       document.documentElement.classList.add('yuno-tv-active');
       currentVideoId = pendingLoad?.videoId || getVideoIdFromUrl();
@@ -1813,6 +2531,7 @@
             scheduleRelatedFeedSync(900);
           } else {
             scheduleHomeFeedSync(1000);
+            scheduleHeroSync(400);
           }
         });
         domObserver.observe(document.documentElement, {
@@ -1866,6 +2585,8 @@
       removeHud();
       removeIdleCanvas();
       document.documentElement.classList.add('yuno-tv-browse');
+      ensureNavRail();
+      scheduleHeroSync(450);
       if (!domObserver) {
         domObserver = new MutationObserver(() => {
           if (!active) return;
@@ -1874,6 +2595,7 @@
             scheduleRelatedFeedSync(900);
           } else {
             scheduleHomeFeedSync(1000);
+            scheduleHeroSync(400);
           }
         });
         domObserver.observe(document.documentElement, {
@@ -1929,8 +2651,14 @@
       clearInterval(clockTimer);
       clockTimer = null;
     }
+    if (heroSyncTimer) {
+      clearTimeout(heroSyncTimer);
+      heroSyncTimer = null;
+    }
     removeHud();
     removeIdleCanvas();
+    removeNavRail();
+    removeHeroBanner();
   }
 
   function handleDirective(msg) {
@@ -1938,6 +2666,7 @@
     switch (msg.type) {
       case 'screen.state_sync':
         latestSession = msg.payload.state;
+        if (!isWatchPage()) renderNavRail();
         if (latestSession?.playback) {
           desiredPlaybackRate = latestSession.playback.playbackRate ?? 1;
           desiredCaptions = Boolean(latestSession.playback.captionsEnabled);
@@ -2037,149 +2766,7 @@
           break;
         }
 
-        // Row-based spatial D-Pad navigation on YouTube Home / Search / Channel browse pages
-        const selector =
-          'yt-chip-cloud-chip-renderer, ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-playlist-renderer';
-        const items = Array.from(document.querySelectorAll(selector))
-          .map((el) => {
-            const r = el.getBoundingClientRect();
-            return {
-              el,
-              r,
-              cx: r.left + r.width / 2,
-              cy: r.top + r.height / 2,
-            };
-          })
-          .filter(
-            (b) =>
-              b.r.width > 40 &&
-              b.r.height > 24 &&
-              b.el.offsetParent !== null &&
-              !b.el.closest('[hidden]'),
-          );
-
-        let cur = document.querySelector('.yuno-tv-yt-focus');
-        if (key === 'back') {
-          if (cur) cur.classList.remove('yuno-tv-yt-focus');
-          window.history.back();
-          break;
-        }
-        if (key === 'enter') {
-          if (cur) {
-            const link =
-              cur.querySelector('a#thumbnail, a#video-title, a.yt-simple-endpoint, a, button') ||
-              cur;
-            link.click();
-          } else if (items[0]) {
-            items[0].el.classList.add('yuno-tv-yt-focus');
-            items[0].el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
-          }
-          break;
-        }
-        if (items.length === 0) {
-          if (key === 'up') window.scrollBy({ top: -320, behavior: 'smooth' });
-          else if (key === 'down') window.scrollBy({ top: 320, behavior: 'smooth' });
-          break;
-        }
-
-        // Group items into visual rows by vertical center (top-to-bottom), sorted left-to-right
-        items.sort((a, b) => a.cy - b.cy || a.cx - b.cx);
-        const rows = [];
-        for (const item of items) {
-          const lastRow = rows[rows.length - 1];
-          if (
-            lastRow &&
-            Math.abs(item.cy - lastRow.avgCy) <= Math.max(30, Math.min(item.r.height, lastRow.avgH) * 0.55)
-          ) {
-            lastRow.items.push(item);
-            lastRow.avgCy =
-              lastRow.items.reduce((acc, it) => acc + it.cy, 0) / lastRow.items.length;
-          } else {
-            rows.push({ avgCy: item.cy, avgH: item.r.height, items: [item] });
-          }
-        }
-        for (const row of rows) {
-          row.items.sort((a, b) => a.cx - b.cx);
-        }
-
-        let curRowIdx = -1;
-        let curColIdx = -1;
-        if (cur) {
-          for (let r = 0; r < rows.length; r += 1) {
-            const c = rows[r].items.findIndex((it) => it.el === cur);
-            if (c !== -1) {
-              curRowIdx = r;
-              curColIdx = c;
-              break;
-            }
-          }
-        }
-
-        if (curRowIdx === -1) {
-          if (cur) cur.classList.remove('yuno-tv-yt-focus');
-          const first = rows[0].items[0].el;
-          first.classList.add('yuno-tv-yt-focus');
-          first.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
-          break;
-        }
-
-        const curItem = rows[curRowIdx].items[curColIdx];
-        let nextEl = null;
-
-        if (key === 'right') {
-          if (curColIdx + 1 < rows[curRowIdx].items.length) {
-            nextEl = rows[curRowIdx].items[curColIdx + 1].el;
-          } else if (curRowIdx + 1 < rows.length) {
-            nextEl = rows[curRowIdx + 1].items[0].el;
-          } else {
-            window.scrollBy({ top: 420, behavior: 'smooth' });
-          }
-        } else if (key === 'left') {
-          if (curColIdx - 1 >= 0) {
-            nextEl = rows[curRowIdx].items[curColIdx - 1].el;
-          } else if (curRowIdx - 1 >= 0) {
-            const prevRow = rows[curRowIdx - 1].items;
-            nextEl = prevRow[prevRow.length - 1].el;
-          }
-        } else if (key === 'down') {
-          if (curRowIdx + 1 < rows.length) {
-            const targetRow = rows[curRowIdx + 1].items;
-            let closest = targetRow[0];
-            let minDx = Math.abs(closest.cx - curItem.cx);
-            for (const cand of targetRow) {
-              const d = Math.abs(cand.cx - curItem.cx);
-              if (d < minDx) {
-                minDx = d;
-                closest = cand;
-              }
-            }
-            nextEl = closest.el;
-          } else {
-            window.scrollBy({ top: 420, behavior: 'smooth' });
-          }
-        } else if (key === 'up') {
-          if (curRowIdx - 1 >= 0) {
-            const targetRow = rows[curRowIdx - 1].items;
-            let closest = targetRow[0];
-            let minDx = Math.abs(closest.cx - curItem.cx);
-            for (const cand of targetRow) {
-              const d = Math.abs(cand.cx - curItem.cx);
-              if (d < minDx) {
-                minDx = d;
-                closest = cand;
-              }
-            }
-            nextEl = closest.el;
-          } else {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }
-        }
-
-        if (nextEl && nextEl !== cur) {
-          cur.classList.remove('yuno-tv-yt-focus');
-          nextEl.classList.add('yuno-tv-yt-focus');
-          nextEl.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
-        }
+        handleBrowseDpad(key);
         break;
       }
       case 'screen.set_aspect_mode':
@@ -2253,8 +2840,31 @@
 
   window.addEventListener('keydown', (e) => {
     if (!active) return;
-    if (e.key.toLowerCase() === 'f') {
+    if (searchOverlayOpen) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeTvSearchOverlay();
+      }
+      return;
+    }
+    if (e.key.toLowerCase() === 'f' && !['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) {
       toggleFullscreen();
+      return;
+    }
+    if (!isWatchPage() && !['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) {
+      const map = {
+        ArrowUp: 'up',
+        ArrowDown: 'down',
+        ArrowLeft: 'left',
+        ArrowRight: 'right',
+        Enter: 'enter',
+        Escape: 'back',
+      };
+      const k = map[e.key];
+      if (k) {
+        e.preventDefault();
+        handleBrowseDpad(k);
+      }
     }
   });
 

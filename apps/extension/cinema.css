@@ -2,10 +2,11 @@
 html.yuno-tv-browse,
 html.yuno-tv-browse body,
 html.yuno-tv-browse ytd-app {
-  background: radial-gradient(circle at 12% 8%, rgba(255, 0, 51, 0.1) 0%, #0a0a0c 48%) fixed !important;
-  color: #ffffff !important;
+  background: radial-gradient(circle at 14% 6%, rgba(255, 51, 79, 0.08) 0%, #090a0d 46%) fixed !important;
+  color: #f5f6f8 !important;
   scrollbar-width: none !important;
   -ms-overflow-style: none !important;
+  font-family: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif !important;
 }
 
 html.yuno-tv-browse::-webkit-scrollbar,
@@ -17,14 +18,26 @@ html.yuno-tv-active *::-webkit-scrollbar {
   display: none !important;
 }
 
-/* Clean TV Browse Skin on YouTube — aligned with YUNO TV OS */
+/* 10-foot TV Browse Design System — Deep Obsidian + Electric Coral */
 html.yuno-tv-browse {
+  --yuno-bg-obsidian: #090a0d;
+  --yuno-surface-primary: #111318;
+  --yuno-surface-secondary: #191d24;
+  --yuno-surface-elevated: #222731;
+  --yuno-text-primary: #f5f6f8;
+  --yuno-text-secondary: #a5aab4;
+  --yuno-text-muted: #707783;
+  --yuno-accent-coral: #ff334f;
+  --yuno-accent-blue: #6c9eff;
+
   --ytd-app-margin-left: 0px !important;
   --ytd-rich-grid-items-per-row: 3 !important;
-  --ytd-rich-grid-gutter-margin: 32px !important;
-  --yt-spec-base-background: #0a0a0c !important;
-  --yt-spec-raised-background: #141418 !important;
-  --yt-spec-menu-background: #141418 !important;
+  --ytd-rich-grid-gutter-margin: 28px !important;
+  --yt-spec-base-background: #090a0d !important;
+  --yt-spec-raised-background: #111318 !important;
+  --yt-spec-menu-background: #191d24 !important;
+  --yt-spec-text-primary: #f5f6f8 !important;
+  --yt-spec-text-secondary: #a5aab4 !important;
 }
 
 html.yuno-tv-browse #masthead-container yt-icon-button#guide-button,
@@ -60,25 +73,67 @@ html.yuno-tv-browse #footer {
   display: none !important;
 }
 
+/* Reserve 80px for Left TV Navigation Rail so content never overlaps */
 html.yuno-tv-browse ytd-page-manager#page-manager {
-  margin-left: 0 !important;
+  margin-left: 80px !important;
+  width: calc(100% - 80px) !important;
   background: transparent !important;
 }
 
+html.yuno-tv-browse ytd-masthead {
+  margin-left: 80px !important;
+  width: calc(100% - 80px) !important;
+  background: rgba(9, 10, 13, 0.88) !important;
+  backdrop-filter: blur(14px) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+}
+
+html.yuno-tv-browse ytd-masthead #container {
+  justify-content: flex-start !important;
+  padding: 0 48px !important;
+  height: 68px !important;
+}
+
+html.yuno-tv-browse ytd-topbar-logo-renderer {
+  transform: scale(1.36) !important;
+  transform-origin: left center !important;
+}
+
+/* Home & Channel 3-column 10-foot grid */
 html.yuno-tv-browse ytd-rich-grid-renderer #contents.ytd-rich-grid-renderer {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 32px !important;
-  padding: 20px 64px 72px 64px !important;
+  gap: 28px !important;
+  padding: 20px 56px 72px 48px !important;
   width: 100% !important;
   max-width: none !important;
   box-sizing: border-box !important;
 }
 
-html.yuno-tv-browse ytd-search #container.ytd-search {
-  padding: 20px 64px 72px 64px !important;
+/* Explore, Subscriptions, Library & Search containers */
+html.yuno-tv-browse ytd-search #container.ytd-search,
+html.yuno-tv-browse ytd-two-column-browse-results-renderer {
+  padding: 20px 56px 72px 48px !important;
+  width: 100% !important;
+  max-width: none !important;
   box-sizing: border-box !important;
   background: transparent !important;
+}
+
+html.yuno-tv-browse ytd-grid-renderer #items.ytd-grid-renderer {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 28px !important;
+  width: 100% !important;
+}
+
+html.yuno-tv-browse #title.ytd-shelf-renderer,
+html.yuno-tv-browse h2.ytd-rich-shelf-renderer {
+  font-size: 28px !important;
+  font-weight: 700 !important;
+  color: #f5f6f8 !important;
+  letter-spacing: -0.02em !important;
+  margin-bottom: 16px !important;
 }
 
 html.yuno-tv-browse ytd-feed-filter-chip-bar-renderer,
@@ -93,7 +148,7 @@ html.yuno-tv-browse ytd-search yt-chip-cloud-renderer {
 
 html.yuno-tv-browse ytd-feed-filter-chip-bar-renderer #chips-wrapper,
 html.yuno-tv-browse ytd-search yt-chip-cloud-renderer {
-  padding: 18px 64px 6px 64px !important;
+  padding: 18px 56px 6px 48px !important;
   width: 100% !important;
   box-sizing: border-box !important;
 }
@@ -123,13 +178,13 @@ html.yuno-tv-browse yt-chip-cloud-chip-renderer:nth-child(n + 8) {
 html.yuno-tv-browse yt-chip-cloud-chip-renderer #chip-container,
 html.yuno-tv-browse yt-chip-cloud-chip-renderer .ytChipShapeChip,
 html.yuno-tv-browse yt-chip-cloud-chip-renderer chip-shape > button {
-  height: 40px !important;
-  padding: 0 20px !important;
+  height: 42px !important;
+  padding: 0 22px !important;
   border-radius: 12px !important;
-  background: rgba(255, 255, 255, 0.05) !important;
+  background: #191d24 !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  color: rgba(255, 255, 255, 0.72) !important;
-  font-size: 14px !important;
+  color: #a5aab4 !important;
+  font-size: 15px !important;
   font-weight: 500 !important;
   letter-spacing: 0.01em !important;
   box-shadow: none !important;
@@ -139,28 +194,11 @@ html.yuno-tv-browse yt-chip-cloud-chip-renderer[selected] #chip-container,
 html.yuno-tv-browse yt-chip-cloud-chip-renderer[selected] .ytChipShapeChip,
 html.yuno-tv-browse yt-chip-cloud-chip-renderer[selected] chip-shape > button,
 html.yuno-tv-browse yt-chip-cloud-chip-renderer .ytChipShapeActive {
-  background: rgba(255, 0, 51, 0.18) !important;
-  border-color: rgba(255, 0, 51, 0.65) !important;
-  box-shadow: inset 0 -2px 0 #ff0033 !important;
-  color: #ffffff !important;
+  background: rgba(255, 51, 79, 0.2) !important;
+  border-color: rgba(255, 51, 79, 0.72) !important;
+  box-shadow: inset 0 -2px 0 #ff334f !important;
+  color: #f5f6f8 !important;
   font-weight: 600 !important;
-}
-
-html.yuno-tv-browse ytd-masthead {
-  background: rgba(10, 10, 12, 0.85) !important;
-  backdrop-filter: blur(18px) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
-}
-
-html.yuno-tv-browse ytd-masthead #container {
-  justify-content: flex-start !important;
-  padding: 0 64px !important;
-  height: 72px !important;
-}
-
-html.yuno-tv-browse ytd-topbar-logo-renderer {
-  transform: scale(1.42) !important;
-  transform-origin: left center !important;
 }
 
 html.yuno-tv-browse ytd-rich-item-renderer {
@@ -172,17 +210,43 @@ html.yuno-tv-browse ytd-rich-item-renderer {
 html.yuno-tv-browse ytd-rich-item-renderer,
 html.yuno-tv-browse ytd-video-renderer,
 html.yuno-tv-browse ytd-grid-video-renderer {
-  background: rgba(20, 20, 24, 0.42) !important;
-  border: 1px solid rgba(255, 255, 255, 0.05) !important;
-  border-radius: 22px !important;
-  padding: 12px !important;
+  background: #111318 !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 20px !important;
+  padding: 14px !important;
   box-sizing: border-box !important;
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease !important;
+}
+
+html.yuno-tv-browse ytd-video-renderer {
+  margin-bottom: 18px !important;
 }
 
 html.yuno-tv-browse ytd-thumbnail {
   border-radius: 14px !important;
   overflow: hidden !important;
+}
+
+/* 10-foot readable typography on cards */
+html.yuno-tv-browse #video-title,
+html.yuno-tv-browse .yt-lockup-metadata-view-model-wiz__title,
+html.yuno-tv-browse yt-lockup-metadata-view-model h3 {
+  font-size: 20px !important;
+  line-height: 1.32 !important;
+  font-weight: 600 !important;
+  color: #f5f6f8 !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+}
+
+html.yuno-tv-browse #metadata-line,
+html.yuno-tv-browse ytd-channel-name,
+html.yuno-tv-browse .yt-content-metadata-view-model-wiz__metadata-row {
+  font-size: 15px !important;
+  line-height: 1.4 !important;
+  color: #a5aab4 !important;
 }
 
 html.yuno-tv-active,
@@ -305,10 +369,18 @@ html.yuno-tv-active.yuno-cursor-hidden * {
 .yuno-tv-yt-focus {
   position: relative !important;
   z-index: 10 !important;
-  outline: 3px solid #ffffff !important;
-  outline-offset: 4px !important;
-  border-radius: 14px !important;
-  box-shadow: 0 0 0 7px rgba(255, 0, 51, 0.45), 0 20px 44px rgba(0, 0, 0, 0.8) !important;
+  outline: 3px solid #f5f6f8 !important;
+  outline-offset: 3px !important;
+  border-radius: 16px !important;
+  background: #191d24 !important;
+  box-shadow: 0 0 0 7px rgba(255, 51, 79, 0.45), 0 22px 48px rgba(0, 0, 0, 0.85) !important;
   transform: scale(1.03) !important;
-  transition: transform 150ms ease, box-shadow 150ms ease !important;
+  transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.yuno-tv-browse *,
+  .yuno-tv-yt-focus {
+    transition: none !important;
+  }
 }
