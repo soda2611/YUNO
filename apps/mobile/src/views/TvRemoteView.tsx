@@ -18,6 +18,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import {
+  inferGamepadProfileForUrl,
   WEB_GAMES,
   type GamepadProfile,
   type SessionState,
@@ -105,7 +106,12 @@ export function TvRemoteView({
     const normalized = /^https?:\/\//i.test(trimmed)
       ? trimmed
       : `https://${trimmed}`;
-    onOpenApp('web', normalized);
+    const inferredProfile = inferGamepadProfileForUrl(normalized);
+    if (onLaunchWebGame) {
+      onLaunchWebGame(normalized, inferredProfile);
+    } else {
+      onOpenApp('web', normalized);
+    }
     setCustomUrl('');
     setWebInputOpen(false);
   };

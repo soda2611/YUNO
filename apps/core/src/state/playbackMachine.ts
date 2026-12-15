@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type {
-  ConnectedDevice,
+import {
+  inferGamepadProfileForUrl,
+  type ConnectedDevice,
   MobileCommand,
   OverlayPayload,
   PairingInfo,
@@ -941,6 +942,11 @@ export class PlaybackEngine {
           this.stopToIdle(effects);
         }
         this.state.activeApp = appId;
+        if (appId === 'games') {
+          this.state.gamepadProfile = 'dpad';
+        } else if (appId === 'web' && url) {
+          this.state.gamepadProfile = inferGamepadProfileForUrl(url);
+        }
         if (this.state.screenConnected) {
           effects.directives.push({
             type: 'screen.open_app',

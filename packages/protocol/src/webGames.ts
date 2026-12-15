@@ -59,3 +59,62 @@ export const WEB_GAMES: WebGameItem[] = [
     accent: 'from-rose-500/25 to-rose-500/5 border-rose-500/35',
   },
 ];
+
+const TRACKPAD_KEYWORDS = [
+  'slither',
+  'agar',
+  'diep',
+  'paper-io',
+  'paper.io',
+  'hole.io',
+  'osu',
+  'clicker',
+  'solitaire',
+  'chess',
+  'mahjong',
+  'minesweeper',
+  'skribbl',
+  'geoguessr',
+  'bloons',
+  'aim',
+];
+
+const ARCADE_KEYWORDS = [
+  'tetris',
+  'jstris',
+  'dino',
+  'flappy',
+  'mario',
+  'sonic',
+  'contra',
+  'celeste',
+  'doom',
+  'krunker',
+  'smash',
+  'fight',
+  'kombat',
+  'shooter',
+  'galaga',
+  'asteroids',
+  'geometry',
+  'dash',
+  'subway',
+  'temple',
+];
+
+export function inferGamepadProfileForUrl(rawUrl: string): GamepadProfile {
+  const lower = rawUrl.trim().toLowerCase();
+  const matched = WEB_GAMES.find((g) => {
+    try {
+      const targetHost = new URL(g.url).hostname.replace(/^www\./, '');
+      const inputHost = new URL(rawUrl).hostname.replace(/^www\./, '');
+      return inputHost === targetHost || lower.includes(g.id);
+    } catch {
+      return lower.includes(g.id);
+    }
+  });
+  if (matched) return matched.profile;
+  if (TRACKPAD_KEYWORDS.some((kw) => lower.includes(kw))) return 'trackpad';
+  if (ARCADE_KEYWORDS.some((kw) => lower.includes(kw))) return 'arcade';
+  return 'dpad';
+}
