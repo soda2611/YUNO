@@ -17,23 +17,42 @@ html.yuno-tv-active *::-webkit-scrollbar {
 }
 
 /* Clean TV Browse Skin on YouTube */
+html.yuno-tv-browse {
+  --ytd-app-margin-left: 0px !important;
+}
+
 html.yuno-tv-browse #masthead-container yt-icon-button#guide-button,
 html.yuno-tv-browse #voice-search-button,
-html.yuno-tv-browse #buttons ytd-button-renderer,
-html.yuno-tv-browse #buttons ytd-topbar-menu-button-renderer,
+html.yuno-tv-browse #buttons,
+html.yuno-tv-browse #country-code,
 html.yuno-tv-browse #masthead-ad,
 html.yuno-tv-browse ytd-ad-slot-renderer,
+html.yuno-tv-browse ytd-promoted-sparkles-web-renderer,
 html.yuno-tv-browse ytd-banner-promo-renderer,
 html.yuno-tv-browse ytd-statement-banner-renderer,
+html.yuno-tv-browse ytd-merch-shelf-renderer,
 html.yuno-tv-browse ytd-mini-guide-renderer,
+html.yuno-tv-browse tp-yt-app-drawer,
+html.yuno-tv-browse #guide,
+html.yuno-tv-browse ytd-guide-renderer,
+html.yuno-tv-browse #menu.ytd-rich-grid-media,
 html.yuno-tv-browse #footer {
   display: none !important;
 }
 
+html.yuno-tv-browse ytd-page-manager#page-manager {
+  margin-left: 0 !important;
+}
+
 html.yuno-tv-browse ytd-masthead {
-  background: rgba(10, 10, 12, 0.92) !important;
-  backdrop-filter: blur(12px) !important;
+  background: rgba(10, 10, 12, 0.94) !important;
+  backdrop-filter: blur(14px) !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+html.yuno-tv-browse ytd-masthead #container {
+  justify-content: space-between !important;
+  padding: 0 28px !important;
 }
 
 html.yuno-tv-browse ytd-rich-item-renderer,
@@ -166,10 +185,12 @@ html.yuno-tv-active.yuno-cursor-hidden * {
 }
 
 .yuno-tv-yt-focus {
-  outline: 3px solid #ff0033 !important;
+  position: relative !important;
+  z-index: 10 !important;
+  outline: 3px solid #ffffff !important;
   outline-offset: 4px !important;
   border-radius: 14px !important;
-  box-shadow: 0 0 0 6px rgba(255, 0, 51, 0.2), 0 18px 40px rgba(0, 0, 0, 0.65) !important;
-  transform: scale(1.02) !important;
+  box-shadow: 0 0 0 7px rgba(255, 0, 51, 0.45), 0 20px 44px rgba(0, 0, 0, 0.8) !important;
+  transform: scale(1.03) !important;
   transition: transform 150ms ease, box-shadow 150ms ease !important;
 }

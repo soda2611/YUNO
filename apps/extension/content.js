@@ -2037,13 +2037,26 @@
           break;
         }
 
-        // Spatial D-Pad navigation on YouTube Home / Search / Channel browse pages
+        // Row-based spatial D-Pad navigation on YouTube Home / Search / Channel browse pages
         const selector =
-          'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-playlist-renderer, yt-chip-cloud-chip-renderer';
-        const candidates = Array.from(document.querySelectorAll(selector)).filter((el) => {
-          const r = el.getBoundingClientRect();
-          return r.width > 40 && r.height > 24;
-        });
+          'yt-chip-cloud-chip-renderer, ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-playlist-renderer';
+        const items = Array.from(document.querySelectorAll(selector))
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return {
+              el,
+              r,
+              cx: r.left + r.width / 2,
+              cy: r.top + r.height / 2,
+            };
+          })
+          .filter(
+            (b) =>
+              b.r.width > 40 &&
+              b.r.height > 24 &&
+              b.el.offsetParent !== null &&
+              !b.el.closest('[hidden]'),
+          );
 
         let cur = document.querySelector('.yuno-tv-yt-focus');
         if (key === 'back') {
@@ -2057,53 +2070,115 @@
               cur.querySelector('a#thumbnail, a#video-title, a.yt-simple-endpoint, a, button') ||
               cur;
             link.click();
+          } else if (items[0]) {
+            items[0].el.classList.add('yuno-tv-yt-focus');
+            items[0].el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
           }
           break;
         }
-        if (candidates.length === 0) {
+        if (items.length === 0) {
           if (key === 'up') window.scrollBy({ top: -320, behavior: 'smooth' });
           else if (key === 'down') window.scrollBy({ top: 320, behavior: 'smooth' });
           break;
         }
-        if (!cur || !candidates.includes(cur)) {
-          const first = candidates[0];
+
+        // Group items into visual rows by vertical center (top-to-bottom), sorted left-to-right
+        items.sort((a, b) => a.cy - b.cy || a.cx - b.cx);
+        const rows = [];
+        for (const item of items) {
+          const lastRow = rows[rows.length - 1];
+          if (
+            lastRow &&
+            Math.abs(item.cy - lastRow.avgCy) <= Math.max(30, Math.min(item.r.height, lastRow.avgH) * 0.55)
+          ) {
+            lastRow.items.push(item);
+            lastRow.avgCy =
+              lastRow.items.reduce((acc, it) => acc + it.cy, 0) / lastRow.items.length;
+          } else {
+            rows.push({ avgCy: item.cy, avgH: item.r.height, items: [item] });
+          }
+        }
+        for (const row of rows) {
+          row.items.sort((a, b) => a.cx - b.cx);
+        }
+
+        let curRowIdx = -1;
+        let curColIdx = -1;
+        if (cur) {
+          for (let r = 0; r < rows.length; r += 1) {
+            const c = rows[r].items.findIndex((it) => it.el === cur);
+            if (c !== -1) {
+              curRowIdx = r;
+              curColIdx = c;
+              break;
+            }
+          }
+        }
+
+        if (curRowIdx === -1) {
+          if (cur) cur.classList.remove('yuno-tv-yt-focus');
+          const first = rows[0].items[0].el;
           first.classList.add('yuno-tv-yt-focus');
           first.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
           break;
         }
 
-        const curRect = cur.getBoundingClientRect();
-        const curCx = curRect.left + curRect.width / 2;
-        const curCy = curRect.top + curRect.height / 2;
-        let best = null;
-        let bestScore = Infinity;
+        const curItem = rows[curRowIdx].items[curColIdx];
+        let nextEl = null;
 
-        for (const el of candidates) {
-          if (el === cur) continue;
-          const r = el.getBoundingClientRect();
-          const dx = r.left + r.width / 2 - curCx;
-          const dy = r.top + r.height / 2 - curCy;
-          if (key === 'up' && dy >= -10) continue;
-          if (key === 'down' && dy <= 10) continue;
-          if (key === 'left' && (dx >= -10 || Math.abs(dy) > curRect.height * 0.75)) continue;
-          if (key === 'right' && (dx <= 10 || Math.abs(dy) > curRect.height * 0.75)) continue;
-          const score =
-            key === 'up' || key === 'down'
-              ? Math.abs(dy) * 2 + Math.abs(dx)
-              : Math.abs(dx) * 2 + Math.abs(dy);
-          if (score < bestScore) {
-            bestScore = score;
-            best = el;
+        if (key === 'right') {
+          if (curColIdx + 1 < rows[curRowIdx].items.length) {
+            nextEl = rows[curRowIdx].items[curColIdx + 1].el;
+          } else if (curRowIdx + 1 < rows.length) {
+            nextEl = rows[curRowIdx + 1].items[0].el;
+          } else {
+            window.scrollBy({ top: 420, behavior: 'smooth' });
+          }
+        } else if (key === 'left') {
+          if (curColIdx - 1 >= 0) {
+            nextEl = rows[curRowIdx].items[curColIdx - 1].el;
+          } else if (curRowIdx - 1 >= 0) {
+            const prevRow = rows[curRowIdx - 1].items;
+            nextEl = prevRow[prevRow.length - 1].el;
+          }
+        } else if (key === 'down') {
+          if (curRowIdx + 1 < rows.length) {
+            const targetRow = rows[curRowIdx + 1].items;
+            let closest = targetRow[0];
+            let minDx = Math.abs(closest.cx - curItem.cx);
+            for (const cand of targetRow) {
+              const d = Math.abs(cand.cx - curItem.cx);
+              if (d < minDx) {
+                minDx = d;
+                closest = cand;
+              }
+            }
+            nextEl = closest.el;
+          } else {
+            window.scrollBy({ top: 420, behavior: 'smooth' });
+          }
+        } else if (key === 'up') {
+          if (curRowIdx - 1 >= 0) {
+            const targetRow = rows[curRowIdx - 1].items;
+            let closest = targetRow[0];
+            let minDx = Math.abs(closest.cx - curItem.cx);
+            for (const cand of targetRow) {
+              const d = Math.abs(cand.cx - curItem.cx);
+              if (d < minDx) {
+                minDx = d;
+                closest = cand;
+              }
+            }
+            nextEl = closest.el;
+          } else {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           }
         }
-        if (best) {
+
+        if (nextEl && nextEl !== cur) {
           cur.classList.remove('yuno-tv-yt-focus');
-          best.classList.add('yuno-tv-yt-focus');
-          best.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
-        } else if (key === 'down') {
-          window.scrollBy({ top: 360, behavior: 'smooth' });
-        } else if (key === 'up') {
-          window.scrollBy({ top: -360, behavior: 'smooth' });
+          nextEl.classList.add('yuno-tv-yt-focus');
+          nextEl.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
         }
         break;
       }
