@@ -82,7 +82,8 @@ html.yuno-tv-browse ytd-search #container.ytd-search {
 }
 
 html.yuno-tv-browse ytd-feed-filter-chip-bar-renderer,
-html.yuno-tv-browse #chips-wrapper.ytd-feed-filter-chip-bar-renderer {
+html.yuno-tv-browse #chips-wrapper.ytd-feed-filter-chip-bar-renderer,
+html.yuno-tv-browse ytd-search yt-chip-cloud-renderer {
   position: relative !important;
   top: 0 !important;
   background: transparent !important;
@@ -90,16 +91,19 @@ html.yuno-tv-browse #chips-wrapper.ytd-feed-filter-chip-bar-renderer {
   border-bottom: none !important;
 }
 
-html.yuno-tv-browse ytd-feed-filter-chip-bar-renderer #chips-wrapper {
+html.yuno-tv-browse ytd-feed-filter-chip-bar-renderer #chips-wrapper,
+html.yuno-tv-browse ytd-search yt-chip-cloud-renderer {
   padding: 18px 64px 6px 64px !important;
   width: 100% !important;
   box-sizing: border-box !important;
 }
 
-html.yuno-tv-browse #chips.ytd-feed-filter-chip-bar-renderer {
+html.yuno-tv-browse #chips.ytd-feed-filter-chip-bar-renderer,
+html.yuno-tv-browse yt-chip-cloud-renderer #chips {
   display: flex !important;
-  gap: 8px !important;
+  gap: 10px !important;
   align-items: center !important;
+  flex-wrap: nowrap !important;
 }
 
 html.yuno-tv-browse yt-chip-cloud-chip-renderer {
@@ -108,24 +112,35 @@ html.yuno-tv-browse yt-chip-cloud-chip-renderer {
   padding: 0 !important;
   margin: 0 !important;
   height: auto !important;
-  border-radius: 12px !important;
+  border-radius: 14px !important;
   transition: transform 150ms ease, box-shadow 150ms ease !important;
 }
 
-html.yuno-tv-browse yt-chip-cloud-chip-renderer #chip-container {
-  height: 40px !important;
-  padding: 0 18px !important;
-  border-radius: 12px !important;
-  background: transparent !important;
-  border: none !important;
-  color: rgba(255, 255, 255, 0.58) !important;
-  font-size: 15px !important;
-  font-weight: 500 !important;
-  letter-spacing: 0.01em !important;
+html.yuno-tv-browse yt-chip-cloud-chip-renderer:nth-child(n + 8) {
+  display: none !important;
 }
 
-html.yuno-tv-browse yt-chip-cloud-chip-renderer[selected] #chip-container {
-  background: rgba(255, 255, 255, 0.1) !important;
+html.yuno-tv-browse yt-chip-cloud-chip-renderer #chip-container,
+html.yuno-tv-browse yt-chip-cloud-chip-renderer .ytChipShapeChip,
+html.yuno-tv-browse yt-chip-cloud-chip-renderer chip-shape > button {
+  height: 40px !important;
+  padding: 0 20px !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: rgba(255, 255, 255, 0.72) !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.01em !important;
+  box-shadow: none !important;
+}
+
+html.yuno-tv-browse yt-chip-cloud-chip-renderer[selected] #chip-container,
+html.yuno-tv-browse yt-chip-cloud-chip-renderer[selected] .ytChipShapeChip,
+html.yuno-tv-browse yt-chip-cloud-chip-renderer[selected] chip-shape > button,
+html.yuno-tv-browse yt-chip-cloud-chip-renderer .ytChipShapeActive {
+  background: rgba(255, 0, 51, 0.18) !important;
+  border-color: rgba(255, 0, 51, 0.65) !important;
   box-shadow: inset 0 -2px 0 #ff0033 !important;
   color: #ffffff !important;
   font-weight: 600 !important;
