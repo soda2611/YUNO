@@ -543,9 +543,17 @@ async function sendToTvTab(message) {
 async function navigateToTvApp(appId, customUrl) {
   pendingLoad = null;
   if (appId === 'youtube') {
-    await ensureTvTab(YOUTUBE_HOME_URL, true);
+    const ytTarget =
+      typeof customUrl === 'string' && /^https:\/\/(www|m)\.youtube\.com\//i.test(customUrl)
+        ? customUrl
+        : YOUTUBE_HOME_URL;
+    await ensureTvTab(ytTarget, true);
   } else if (appId === 'ytmusic') {
-    await ensureTvTab(YTMUSIC_URL, true);
+    const ytmTarget =
+      typeof customUrl === 'string' && /^https:\/\/music\.youtube\.com\//i.test(customUrl)
+        ? customUrl
+        : YTMUSIC_URL;
+    await ensureTvTab(ytmTarget, true);
   } else if (appId === 'games') {
     const gameUrl =
       typeof customUrl === 'string' && customUrl.trim()

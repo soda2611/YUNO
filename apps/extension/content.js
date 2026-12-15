@@ -2011,30 +2011,96 @@
         break;
       case 'screen.dpad': {
         const key = msg.payload?.key;
-        if (key === 'up') {
-          window.scrollBy({ top: -320, behavior: 'smooth' });
-        } else if (key === 'down') {
-          window.scrollBy({ top: 320, behavior: 'smooth' });
-        } else if (key === 'left') {
-          if (isWatchPage() && boundVideo) {
+        if (isWatchPage()) {
+          if (key === 'up') {
+            window.scrollBy({ top: -320, behavior: 'smooth' });
+          } else if (key === 'down') {
+            window.scrollBy({ top: 320, behavior: 'smooth' });
+          } else if (key === 'left' && boundVideo) {
             boundVideo.currentTime = Math.max(0, (boundVideo.currentTime || 0) - 10);
             showOverlay(2000, 'command', '-10s');
-          }
-        } else if (key === 'right') {
-          if (isWatchPage() && boundVideo) {
+          } else if (key === 'right' && boundVideo) {
             boundVideo.currentTime = (boundVideo.currentTime || 0) + 10;
             showOverlay(2000, 'command', '+10s');
-          }
-        } else if (key === 'enter') {
-          if (isWatchPage() && boundVideo) {
+          } else if (key === 'enter' && boundVideo) {
             if (boundVideo.paused) {
               attemptPlayVideo(boundVideo, boundVideo.muted);
             } else {
               boundVideo.pause();
             }
+          } else if (key === 'back') {
+            window.history.back();
           }
-        } else if (key === 'back') {
+          break;
+        }
+
+        // Spatial D-Pad navigation on YouTube Home / Search / Channel browse pages
+        const selector =
+          'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-playlist-renderer, yt-chip-cloud-chip-renderer';
+        const candidates = Array.from(document.querySelectorAll(selector)).filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 40 && r.height > 24;
+        });
+
+        let cur = document.querySelector('.yuno-tv-yt-focus');
+        if (key === 'back') {
+          if (cur) cur.classList.remove('yuno-tv-yt-focus');
           window.history.back();
+          break;
+        }
+        if (key === 'enter') {
+          if (cur) {
+            const link =
+              cur.querySelector('a#thumbnail, a#video-title, a.yt-simple-endpoint, a, button') ||
+              cur;
+            link.click();
+          }
+          break;
+        }
+        if (candidates.length === 0) {
+          if (key === 'up') window.scrollBy({ top: -320, behavior: 'smooth' });
+          else if (key === 'down') window.scrollBy({ top: 320, behavior: 'smooth' });
+          break;
+        }
+        if (!cur || !candidates.includes(cur)) {
+          const first = candidates[0];
+          first.classList.add('yuno-tv-yt-focus');
+          first.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+          break;
+        }
+
+        const curRect = cur.getBoundingClientRect();
+        const curCx = curRect.left + curRect.width / 2;
+        const curCy = curRect.top + curRect.height / 2;
+        let best = null;
+        let bestScore = Infinity;
+
+        for (const el of candidates) {
+          if (el === cur) continue;
+          const r = el.getBoundingClientRect();
+          const dx = r.left + r.width / 2 - curCx;
+          const dy = r.top + r.height / 2 - curCy;
+          if (key === 'up' && dy >= -10) continue;
+          if (key === 'down' && dy <= 10) continue;
+          if (key === 'left' && (dx >= -10 || Math.abs(dy) > curRect.height * 0.75)) continue;
+          if (key === 'right' && (dx <= 10 || Math.abs(dy) > curRect.height * 0.75)) continue;
+          const score =
+            key === 'up' || key === 'down'
+              ? Math.abs(dy) * 2 + Math.abs(dx)
+              : Math.abs(dx) * 2 + Math.abs(dy);
+          if (score < bestScore) {
+            bestScore = score;
+            best = el;
+          }
+        }
+        if (best) {
+          cur.classList.remove('yuno-tv-yt-focus');
+          best.classList.add('yuno-tv-yt-focus');
+          best.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+        } else if (key === 'down') {
+          window.scrollBy({ top: 360, behavior: 'smooth' });
+        } else if (key === 'up') {
+          window.scrollBy({ top: -360, behavior: 'smooth' });
         }
         break;
       }

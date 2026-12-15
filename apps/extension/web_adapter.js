@@ -894,6 +894,27 @@
         if (video) video.currentTime = Math.max(0, msg.payload.positionSec);
         renderOverlay();
         break;
+      case 'screen.dpad': {
+        const key = msg.payload?.key;
+        if (key === 'back') {
+          window.history.back();
+        } else if (key === 'enter' && video) {
+          if (video.paused) void video.play().catch(() => {});
+          else video.pause();
+          renderOverlay();
+        } else if (key === 'left' && video) {
+          video.currentTime = Math.max(0, (video.currentTime || 0) - 10);
+          renderOverlay();
+        } else if (key === 'right' && video) {
+          video.currentTime = (video.currentTime || 0) + 10;
+          renderOverlay();
+        } else if (key === 'up') {
+          window.scrollBy({ top: -300, behavior: 'smooth' });
+        } else if (key === 'down') {
+          window.scrollBy({ top: 300, behavior: 'smooth' });
+        }
+        break;
+      }
       case 'screen.set_volume':
         if (video) {
           video.volume = Math.max(0, Math.min(1, msg.payload.volume / 100));
