@@ -2200,6 +2200,18 @@
     }
   }
 
+  function getHeroHighResThumb(hero) {
+    if (!hero) return '';
+    try {
+      const u = new URL(hero.href, window.location.origin);
+      const vid = u.searchParams.get('v');
+      if (vid) return `https://i.ytimg.com/vi/${encodeURIComponent(vid)}/maxresdefault.jpg`;
+    } catch {
+      // ignore
+    }
+    return hero.thumb || '';
+  }
+
   function updateHeroSlideOnly() {
     if (!heroShadow || !homeShowcaseModel) return;
     const hero = homeShowcaseModel.heroes[heroSlideIdx];
@@ -2211,7 +2223,10 @@
     const metaEl = heroShadow.querySelector('.hero-meta');
     const cardEl = heroShadow.querySelector('.hero-card');
     const chBtn = heroShadow.querySelector('.hero-channel-btn');
-    if (bgEl) bgEl.src = hero.thumb;
+    if (bgEl) {
+      bgEl.dataset.fallback = hero.thumb || '';
+      bgEl.src = getHeroHighResThumb(hero);
+    }
     if (ambEl) ambEl.src = hero.thumb;
     if (titleEl) titleEl.textContent = hero.title;
     if (metaEl) {
@@ -2509,7 +2524,7 @@
         ${hero ? `<img class="ambient-bg" src="${esc(hero.thumb)}" alt="" />` : ''}
         ${hero ? `
           <div class="hero-card ${heroFocused && homeRowIdx === -1 ? 'focused' : ''}" data-href="${esc(hero.href)}">
-            <img class="hero-bg" src="${esc(hero.thumb)}" alt="" />
+            <img class="hero-bg" src="${esc(getHeroHighResThumb(hero))}" data-fallback="${esc(hero.thumb)}" alt="" />
             <div class="hero-scrim"></div>
             <div class="hero-info">
               <div class="hero-eyebrow">Nổi bật</div>
@@ -2561,6 +2576,21 @@
       </div>
     `;
 
+    const bgImgEl = heroShadow.querySelector('.hero-bg');
+    if (bgImgEl) {
+      bgImgEl.addEventListener('error', () => {
+        const fb = bgImgEl.dataset.fallback;
+        if (fb && bgImgEl.src !== fb) {
+          bgImgEl.src = fb;
+        }
+      });
+      bgImgEl.addEventListener('load', () => {
+        // YouTube returns a 120x90 gray placeholder when maxresdefault doesn't exist
+        if (bgImgEl.naturalWidth <= 120 && bgImgEl.dataset.fallback && bgImgEl.src !== bgImgEl.dataset.fallback) {
+          bgImgEl.src = bgImgEl.dataset.fallback;
+        }
+      });
+    }
     const heroEl = heroShadow.querySelector('.hero-card');
     if (heroEl) {
       heroEl.addEventListener('click', () => {
