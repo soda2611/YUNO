@@ -345,6 +345,10 @@ export function App() {
           onOpenApp={(appId, url) =>
             yuno.sendCommand('cmd.open_app', { appId, ...(url ? { url } : {}) })
           }
+          onLaunchWebGame={(url, profile) => {
+            yuno.sendCommand('cmd.set_gamepad_profile', { profile });
+            yuno.sendCommand('cmd.open_app', { appId: 'web', url });
+          }}
           onPlayTrack={(track) => yuno.sendCommand('cmd.play_now', { track })}
           onDpad={(key) => yuno.sendCommand('cmd.dpad', { key })}
           onPlay={() => yuno.sendCommand('cmd.play', {})}

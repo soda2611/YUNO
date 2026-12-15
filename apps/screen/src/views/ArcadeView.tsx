@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Gamepad2, RotateCcw, Trophy } from 'lucide-react';
+import { WEB_GAMES, type GamepadProfile } from '@yuno/protocol';
+import { ArrowLeft, Gamepad2, Globe, RotateCcw, Trophy } from 'lucide-react';
 
 interface ArcadeViewProps {
   lastDpad?: { key: 'up' | 'down' | 'left' | 'right' | 'enter' | 'back'; seq: number } | null;
   onExit: () => void;
+  onLaunchWebGame?: (url: string, profile: GamepadProfile) => void;
 }
 
 const GRID_SIZE = 20;
@@ -19,7 +21,9 @@ function randomFood(snake: Point[]): Point {
   return { x: 0, y: 0 };
 }
 
-export function ArcadeView({ lastDpad, onExit }: ArcadeViewProps) {
+export function ArcadeView({ lastDpad, onExit, onLaunchWebGame }: ArcadeViewProps) {
+  const [mode, setMode] = useState<'hub' | 'snake'>('hub');
+  const [hubFocus, setHubFocus] = useState(0);
   const [snake, setSnake] = useState<Point[]>([
     { x: 10, y: 10 },
     { x: 9, y: 10 },
@@ -54,10 +58,47 @@ export function ArcadeView({ lastDpad, onExit }: ArcadeViewProps) {
     setGameOver(false);
   }, []);
 
+  const totalHubItems = 1 + WEB_GAMES.length;
+
+  const activateHubItem = useCallback(
+    (idx: number) => {
+      if (idx === 0) {
+        resetGame();
+        setMode('snake');
+        return;
+      }
+      const game = WEB_GAMES[idx - 1];
+      if (game) {
+        onLaunchWebGame?.(game.url, game.profile);
+      }
+    },
+    [onLaunchWebGame, resetGame],
+  );
+
   const applyDirection = useCallback(
     (key: 'up' | 'down' | 'left' | 'right' | 'enter' | 'back') => {
+      if (mode === 'hub') {
+        if (key === 'back') {
+          onExit();
+          return;
+        }
+        if (key === 'enter') {
+          activateHubItem(hubFocus);
+          return;
+        }
+        const cols = typeof window !== 'undefined' && window.innerWidth >= 1024 ? 3 : 2;
+        setHubFocus((prev) => {
+          if (key === 'right') return (prev + 1) % totalHubItems;
+          if (key === 'left') return (prev - 1 + totalHubItems) % totalHubItems;
+          if (key === 'down') return Math.min(totalHubItems - 1, prev + cols);
+          if (key === 'up') return Math.max(0, prev - cols);
+          return prev;
+        });
+        return;
+      }
+
       if (key === 'back') {
-        onExit();
+        setMode('hub');
         return;
       }
       if (key === 'enter' && gameOver) {
@@ -70,7 +111,7 @@ export function ArcadeView({ lastDpad, onExit }: ArcadeViewProps) {
       else if (key === 'left' && cur.x !== 1) nextDirRef.current = { x: -1, y: 0 };
       else if (key === 'right' && cur.x !== -1) nextDirRef.current = { x: 1, y: 0 };
     },
-    [gameOver, onExit, resetGame],
+    [activateHubItem, gameOver, hubFocus, mode, onExit, resetGame, totalHubItems],
   );
 
   const applyDirectionRef = useRef(applyDirection);
@@ -109,7 +150,7 @@ export function ArcadeView({ lastDpad, onExit }: ArcadeViewProps) {
   }, [applyDirection]);
 
   useEffect(() => {
-    if (gameOver) return;
+    if (mode !== 'snake' || gameOver) return;
     const timer = window.setInterval(() => {
       setSnake((prev) => {
         const dir = nextDirRef.current;
@@ -145,18 +186,106 @@ export function ArcadeView({ lastDpad, onExit }: ArcadeViewProps) {
       });
     }, 150);
     return () => window.clearInterval(timer);
-  }, [food, gameOver, highScore]);
+  }, [food, gameOver, highScore, mode]);
+
+  if (mode === 'hub') {
+    return (
+      <div className="flex h-full w-full flex-col justify-between bg-[#0A0A0C] px-10 py-8 text-white lg:px-16 lg:py-10">
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            onClick={onExit}
+            className="flex items-center gap-2 rounded-full border border-white/10 bg-[#141418] px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-[#FF0033]/50 hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Home OS</span>
+          </button>
+
+          <div className="flex items-center gap-2.5 text-xl font-semibold">
+            <Gamepad2 className="h-6 w-6 text-emerald-400" />
+            <span>Arcade & Web Games</span>
+          </div>
+
+          <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-[#141418] px-3.5 py-1.5 font-mono text-xs text-amber-400">
+            <Trophy className="h-3.5 w-3.5" />
+            <span>Snake Best: {highScore}</span>
+          </div>
+        </div>
+
+        <div className="mx-auto grid w-full max-w-5xl grid-cols-2 gap-4 lg:grid-cols-3">
+          <button
+            type="button"
+            onClick={() => activateHubItem(0)}
+            className={`flex flex-col items-start justify-between rounded-3xl border bg-gradient-to-br from-[#FF0033]/25 to-[#FF0033]/5 p-5 text-left transition-all duration-200 ${
+              hubFocus === 0
+                ? 'scale-[1.03] border-white ring-2 ring-white shadow-2xl'
+                : 'border-[#FF0033]/35 opacity-85 hover:opacity-100'
+            }`}
+          >
+            <div className="flex w-full items-center justify-between">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-black/45">
+                <Gamepad2 className="h-6 w-6 text-[#FF0033]" />
+              </div>
+              <span className="rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-200">
+                Built-in · D-Pad
+              </span>
+            </div>
+            <div className="mt-5">
+              <div className="text-lg font-semibold text-white">Neon Snake</div>
+              <div className="mt-0.5 text-xs text-zinc-300">
+                Play instantly on TV with phone D-Pad
+              </div>
+            </div>
+          </button>
+
+          {WEB_GAMES.map((game, i) => {
+            const idx = i + 1;
+            const focused = hubFocus === idx;
+            return (
+              <button
+                key={game.id}
+                type="button"
+                onClick={() => activateHubItem(idx)}
+                className={`flex flex-col items-start justify-between rounded-3xl border bg-gradient-to-br p-5 text-left transition-all duration-200 ${game.accent} ${
+                  focused
+                    ? 'scale-[1.03] border-white ring-2 ring-white shadow-2xl'
+                    : 'opacity-85 hover:opacity-100'
+                }`}
+              >
+                <div className="flex w-full items-center justify-between">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-black/45">
+                    <Globe className="h-5 w-5 text-white" />
+                  </div>
+                  <span className="rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-200">
+                    {game.profile}
+                  </span>
+                </div>
+                <div className="mt-5">
+                  <div className="text-lg font-semibold text-white">{game.title}</div>
+                  <div className="mt-0.5 text-xs text-zinc-300">{game.subtitle}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="text-center text-xs text-zinc-400">
+          Use phone D-Pad or arrow keys to pick a game · Press OK to launch
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center bg-[#0A0A0C] px-8 py-6 text-white">
       <div className="mb-5 flex w-full max-w-xl items-center justify-between">
         <button
           type="button"
-          onClick={onExit}
+          onClick={() => setMode('hub')}
           className="flex items-center gap-2 rounded-full border border-white/10 bg-[#141418] px-4 py-2 text-sm font-medium text-zinc-200 hover:border-[#FF0033]/50 hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Home OS</span>
+          <span>Arcade Hub</span>
         </button>
 
         <div className="flex items-center gap-2 text-lg font-semibold">

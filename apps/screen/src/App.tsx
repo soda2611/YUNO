@@ -415,6 +415,11 @@ export function App() {
                 setArcadeOpen(false);
                 sendScreenCommand('cmd.open_app', { appId: 'home' });
               }}
+              onLaunchWebGame={(url, profile) => {
+                setArcadeOpen(false);
+                sendScreenCommand('cmd.set_gamepad_profile', { profile });
+                sendScreenCommand('cmd.open_app', { appId: 'web', url });
+              }}
             />
           </div>
         ) : (

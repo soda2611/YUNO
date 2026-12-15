@@ -17,7 +17,12 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { SessionState, VideoTrack } from '@yuno/protocol';
+import {
+  WEB_GAMES,
+  type GamepadProfile,
+  type SessionState,
+  type VideoTrack,
+} from '@yuno/protocol';
 
 interface TvRemoteViewProps {
   activeApp: string;
@@ -27,6 +32,7 @@ interface TvRemoteViewProps {
     appId: 'home' | 'youtube' | 'ytmusic' | 'games' | 'web',
     url?: string,
   ) => void;
+  onLaunchWebGame?: (url: string, profile: GamepadProfile) => void;
   onPlayTrack: (track: VideoTrack) => void;
   onDpad: (key: 'up' | 'down' | 'left' | 'right' | 'enter' | 'back') => void;
   onPlay: () => void;
@@ -40,6 +46,7 @@ export function TvRemoteView({
   session,
   recentTracks,
   onOpenApp,
+  onLaunchWebGame,
   onPlayTrack,
   onDpad,
   onPlay,
@@ -370,6 +377,35 @@ export function TvRemoteView({
             </button>
           </form>
         )}
+
+        {/* Quick Web Games Strip */}
+        <div className="w-full pt-1">
+          <div className="mb-2 flex items-center justify-between px-0.5">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
+              Web Games
+            </span>
+            <span className="text-[10px] text-zinc-500">Auto Gamepad</span>
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+            {WEB_GAMES.map((game) => (
+              <button
+                key={game.id}
+                type="button"
+                onClick={() =>
+                  onLaunchWebGame
+                    ? onLaunchWebGame(game.url, game.profile)
+                    : onOpenApp('web', game.url)
+                }
+                className={`yuno-press flex shrink-0 flex-col justify-between rounded-2xl border bg-gradient-to-br px-3.5 py-2.5 text-left ${game.accent}`}
+              >
+                <span className="text-xs font-semibold text-white">{game.title}</span>
+                <span className="mt-0.5 text-[10px] uppercase tracking-wider text-zinc-300">
+                  {game.profile}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* DESKTOP: Clone of TV Home OS (no touch D-Pad on desktop) */}
@@ -407,6 +443,32 @@ export function TvRemoteView({
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Web Games Grid */}
+          <div>
+            <div className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-400">
+              Web Games
+            </div>
+            <div className="grid grid-cols-3 gap-3 lg:grid-cols-6">
+              {WEB_GAMES.map((game) => (
+                <button
+                  key={game.id}
+                  type="button"
+                  onClick={() =>
+                    onLaunchWebGame
+                      ? onLaunchWebGame(game.url, game.profile)
+                      : onOpenApp('web', game.url)
+                  }
+                  className={`yuno-press flex flex-col justify-between rounded-2xl border bg-gradient-to-br p-3.5 text-left ${game.accent}`}
+                >
+                  <div className="text-sm font-semibold text-white">{game.title}</div>
+                  <div className="mt-1 text-[10px] uppercase tracking-wider text-zinc-300">
+                    {game.profile}
+                  </div>
+                </button>
+              ))}
             </div>
           </div>
 
