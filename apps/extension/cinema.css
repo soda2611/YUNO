@@ -20,8 +20,8 @@ html.yuno-tv-active *::-webkit-scrollbar {
 /* Clean TV Browse Skin on YouTube — aligned with YUNO TV OS */
 html.yuno-tv-browse {
   --ytd-app-margin-left: 0px !important;
-  --ytd-rich-grid-items-per-row: 4 !important;
-  --ytd-rich-grid-gutter-margin: 24px !important;
+  --ytd-rich-grid-items-per-row: 3 !important;
+  --ytd-rich-grid-gutter-margin: 32px !important;
   --yt-spec-base-background: #0a0a0c !important;
   --yt-spec-raised-background: #141418 !important;
   --yt-spec-menu-background: #141418 !important;
@@ -67,16 +67,16 @@ html.yuno-tv-browse ytd-page-manager#page-manager {
 
 html.yuno-tv-browse ytd-rich-grid-renderer #contents.ytd-rich-grid-renderer {
   display: grid !important;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  gap: 24px !important;
-  padding: 16px 48px 64px 48px !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 32px !important;
+  padding: 20px 64px 72px 64px !important;
   width: 100% !important;
   max-width: none !important;
   box-sizing: border-box !important;
 }
 
 html.yuno-tv-browse ytd-search #container.ytd-search {
-  padding: 16px 48px 64px 48px !important;
+  padding: 20px 64px 72px 64px !important;
   box-sizing: border-box !important;
   background: transparent !important;
 }
@@ -91,14 +91,14 @@ html.yuno-tv-browse #chips-wrapper.ytd-feed-filter-chip-bar-renderer {
 }
 
 html.yuno-tv-browse ytd-feed-filter-chip-bar-renderer #chips-wrapper {
-  padding: 16px 48px 8px 48px !important;
+  padding: 18px 64px 6px 64px !important;
   width: 100% !important;
   box-sizing: border-box !important;
 }
 
 html.yuno-tv-browse #chips.ytd-feed-filter-chip-bar-renderer {
   display: flex !important;
-  gap: 10px !important;
+  gap: 8px !important;
   align-items: center !important;
 }
 
@@ -108,42 +108,43 @@ html.yuno-tv-browse yt-chip-cloud-chip-renderer {
   padding: 0 !important;
   margin: 0 !important;
   height: auto !important;
-  border-radius: 9999px !important;
+  border-radius: 12px !important;
   transition: transform 150ms ease, box-shadow 150ms ease !important;
 }
 
 html.yuno-tv-browse yt-chip-cloud-chip-renderer #chip-container {
   height: 40px !important;
-  padding: 0 20px !important;
-  border-radius: 9999px !important;
-  background: rgba(20, 20, 24, 0.92) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  color: #e4e4e7 !important;
-  font-size: 14px !important;
+  padding: 0 18px !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  border: none !important;
+  color: rgba(255, 255, 255, 0.58) !important;
+  font-size: 15px !important;
   font-weight: 500 !important;
+  letter-spacing: 0.01em !important;
 }
 
 html.yuno-tv-browse yt-chip-cloud-chip-renderer[selected] #chip-container {
-  background: #ff0033 !important;
-  border-color: #ff0033 !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: inset 0 -2px 0 #ff0033 !important;
   color: #ffffff !important;
   font-weight: 600 !important;
 }
 
 html.yuno-tv-browse ytd-masthead {
-  background: rgba(10, 10, 12, 0.88) !important;
+  background: rgba(10, 10, 12, 0.85) !important;
   backdrop-filter: blur(18px) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
 }
 
 html.yuno-tv-browse ytd-masthead #container {
   justify-content: flex-start !important;
-  padding: 0 48px !important;
-  height: 68px !important;
+  padding: 0 64px !important;
+  height: 72px !important;
 }
 
 html.yuno-tv-browse ytd-topbar-logo-renderer {
-  transform: scale(1.38) !important;
+  transform: scale(1.42) !important;
   transform-origin: left center !important;
 }
 
@@ -156,12 +157,11 @@ html.yuno-tv-browse ytd-rich-item-renderer {
 html.yuno-tv-browse ytd-rich-item-renderer,
 html.yuno-tv-browse ytd-video-renderer,
 html.yuno-tv-browse ytd-grid-video-renderer {
-  background: rgba(20, 20, 24, 0.72) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: rgba(20, 20, 24, 0.42) !important;
+  border: 1px solid rgba(255, 255, 255, 0.05) !important;
   border-radius: 22px !important;
   padding: 12px !important;
   box-sizing: border-box !important;
-  backdrop-filter: blur(12px) !important;
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease !important;
 }
 
