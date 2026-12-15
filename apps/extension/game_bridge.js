@@ -98,7 +98,8 @@
       match: 'freepacman.org',
       title: 'Pac-Man',
       css: `
-        header, nav, footer, .sidebar, .ads, .social, [class*="ad" i], [id*="ad" i], ins.adsbygoogle {
+        header, nav, footer, .sidebar, .ads, .social, ins.adsbygoogle,
+        .ad-container, .ad-banner, [id^="ad-"], [class^="ad-"] {
           display: none !important;
         }
         body { display: flex !important; align-items: center !important; justify-content: center !important; min-height: 100vh !important; }
@@ -304,11 +305,23 @@
       el.dispatchEvent(new MouseEvent('mouseup', opts));
       el.dispatchEvent(new MouseEvent('click', opts));
     } catch {
-      el.click?.();
+      // ignore
+    }
+    if (typeof el.click === 'function') {
+      try {
+        el.click();
+      } catch {
+        // ignore
+      }
     }
   }
 
   function performSmartAction() {
+    const pacmanStart = document.getElementById('game-start');
+    if (pacmanStart && pacmanStart.getBoundingClientRect().width > 0) {
+      clickElementClean(pacmanStart);
+      return;
+    }
     const startPattern =
       /^(play|play now|start|start game|new game|try again|play again|restart|continue|ok|got it|accept|accept all|agree|chơi|bắt đầu|chơi lại|tiếp tục)$/i;
     const candidates = Array.from(
@@ -360,6 +373,16 @@
       if (action === 'down') {
         dispatchKey('keydown', payload.key, payload.code);
         if (
+          window.location.hostname.includes('freepacman') &&
+          (payload.code === 'Space' || payload.key === ' ' || payload.key === 'Enter')
+        ) {
+          const pacmanStart = document.getElementById('game-start');
+          if (pacmanStart && pacmanStart.getBoundingClientRect().width > 0) {
+            clickElementClean(pacmanStart);
+            return;
+          }
+        }
+        if (
           window.location.hostname.includes('flappybird') &&
           (payload.code === 'Space' || payload.key === ' ' || payload.key === 'Enter')
         ) {
@@ -370,6 +393,16 @@
         dispatchKey('keyup', payload.key, payload.code);
       } else {
         dispatchKey('keydown', payload.key, payload.code);
+        if (
+          window.location.hostname.includes('freepacman') &&
+          (payload.code === 'Space' || payload.key === ' ' || payload.key === 'Enter')
+        ) {
+          const pacmanStart = document.getElementById('game-start');
+          if (pacmanStart && pacmanStart.getBoundingClientRect().width > 0) {
+            clickElementClean(pacmanStart);
+            return;
+          }
+        }
         if (
           window.location.hostname.includes('flappybird') &&
           (payload.code === 'Space' || payload.key === ' ' || payload.key === 'Enter')
