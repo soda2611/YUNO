@@ -1883,19 +1883,46 @@
     }
   }
 
+  let sloganTimer = null;
+  let sloganIndex = 0;
+  const YT_SLOGANS = [
+    'Cinema on your sofa.',
+    'Big screen. Zero clutter.',
+    'Press play, lean back.',
+    'Your living room stage.',
+    'Crafted for ten-foot viewing.',
+  ];
+
   function ensureNavRail() {
     if (navRailHost && document.documentElement.contains(navRailHost)) return;
     navRailHost = document.createElement('div');
     navRailHost.id = 'yuno-tv-nav-host';
-    navRailHost.style.cssText = 'position:fixed;top:20px;left:48px;z-index:2147482900;pointer-events:auto;';
+    navRailHost.style.cssText = 'position:fixed;top:0;left:0;right:0;height:68px;z-index:2147482900;pointer-events:none;';
     navRailShadow = navRailHost.attachShadow({ mode: 'open' });
     document.documentElement.appendChild(navRailHost);
     renderNavRail();
+    if (!sloganTimer) {
+      sloganTimer = setInterval(() => {
+        if (!navRailShadow) return;
+        const el = navRailShadow.getElementById('yuno-tv-slogan');
+        if (!el) return;
+        el.style.opacity = '0';
+        setTimeout(() => {
+          sloganIndex = (sloganIndex + 1 + Math.floor(Math.random() * (YT_SLOGANS.length - 1))) % YT_SLOGANS.length;
+          el.textContent = YT_SLOGANS[sloganIndex];
+          el.style.opacity = '1';
+        }, 220);
+      }, 7000);
+    }
   }
 
   function removeNavRail() {
     railFocused = false;
     closeTvSearchOverlay();
+    if (sloganTimer) {
+      clearInterval(sloganTimer);
+      sloganTimer = null;
+    }
     if (navRailHost) {
       navRailHost.remove();
       navRailHost = null;
@@ -1903,12 +1930,43 @@
     }
   }
 
+  function syncTopbarScrollState() {
+    if (!navRailShadow) return;
+    const bar = navRailShadow.querySelector('.topbar');
+    if (bar) {
+      bar.classList.toggle('scrolled', window.scrollY > 16);
+    }
+  }
+
+  window.addEventListener('scroll', syncTopbarScrollState, { passive: true });
+
   function renderNavRail() {
     if (!navRailShadow) return;
+    const isScrolled = window.scrollY > 16;
     navRailShadow.innerHTML = `
       <style>
         :host { all: initial; }
+        .topbar {
+          height: 68px;
+          width: 100%;
+          padding: 0 48px;
+          box-sizing: border-box;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          background: transparent;
+          border-bottom: 1px solid transparent;
+          transition: background-color 220ms ease, border-color 220ms ease, backdrop-filter 220ms ease;
+          font-family: 'Inter', 'Roboto', -apple-system, sans-serif;
+        }
+        .topbar.scrolled {
+          background: rgba(9, 10, 13, 0.92);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+          border-bottom-color: rgba(255, 255, 255, 0.06);
+        }
         .logo-btn {
+          pointer-events: auto;
           background: transparent;
           border: none;
           padding: 4px 0;
@@ -1924,8 +1982,19 @@
         .logo-btn svg path:not([fill="#FF0000"]):not([fill="#ff0000"]):not([fill="#FF0033"]):not([fill="#ff0033"]):not([fill="#FFFFFF"]):not([fill="#ffffff"]):not([fill="#fff"]) {
           fill: #f5f6f8 !important;
         }
+        .slogan {
+          font-size: 15px;
+          font-weight: 500;
+          letter-spacing: 0.03em;
+          color: #a5aab4;
+          transition: opacity 220ms ease;
+          white-space: nowrap;
+        }
       </style>
-      <button type="button" class="logo-btn" id="yuno-yt-official-logo" title="YouTube Home"></button>
+      <div class="topbar ${isScrolled ? 'scrolled' : ''}">
+        <button type="button" class="logo-btn" id="yuno-yt-official-logo" title="YouTube Home"></button>
+        <div class="slogan" id="yuno-tv-slogan">${YT_SLOGANS[sloganIndex]}</div>
+      </div>
     `;
     const logoSlot = navRailShadow.getElementById('yuno-yt-official-logo');
     const sourceSvg = document.querySelector(

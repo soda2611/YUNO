@@ -1023,18 +1023,45 @@
     renderYtmNavRail();
   }
 
+  let ytmSloganTimer = null;
+  let ytmSloganIndex = 0;
+  const YTM_SLOGANS = [
+    'Feel every beat.',
+    'Pure sound, zero noise.',
+    'Your living room concert.',
+    'Turn it up, lean back.',
+    'Music in full atmosphere.',
+  ];
+
   function ensureYtmNavRail() {
     if (ytmNavHost && document.documentElement.contains(ytmNavHost)) return;
     ytmNavHost = document.createElement('div');
     ytmNavHost.id = 'yuno-ytm-nav-host';
-    ytmNavHost.style.cssText = 'position:fixed;top:20px;left:48px;z-index:2147482900;pointer-events:auto;';
+    ytmNavHost.style.cssText = 'position:fixed;top:0;left:0;right:0;height:68px;z-index:2147482900;pointer-events:none;';
     ytmNavShadow = ytmNavHost.attachShadow({ mode: 'open' });
     document.documentElement.appendChild(ytmNavHost);
+    if (!ytmSloganTimer) {
+      ytmSloganTimer = setInterval(() => {
+        if (!ytmNavShadow) return;
+        const el = ytmNavShadow.getElementById('yuno-ytm-slogan');
+        if (!el) return;
+        el.style.opacity = '0';
+        setTimeout(() => {
+          ytmSloganIndex = (ytmSloganIndex + 1 + Math.floor(Math.random() * (YTM_SLOGANS.length - 1))) % YTM_SLOGANS.length;
+          el.textContent = YTM_SLOGANS[ytmSloganIndex];
+          el.style.opacity = '1';
+        }, 220);
+      }, 7000);
+    }
   }
 
   function removeYtmNavRail() {
     ytmRailFocused = false;
     closeYtmSearchOverlay();
+    if (ytmSloganTimer) {
+      clearInterval(ytmSloganTimer);
+      ytmSloganTimer = null;
+    }
     if (ytmNavHost) {
       ytmNavHost.remove();
       ytmNavHost = null;
@@ -1042,12 +1069,43 @@
     }
   }
 
+  function syncYtmTopbarScrollState() {
+    if (!ytmNavShadow) return;
+    const bar = ytmNavShadow.querySelector('.topbar');
+    if (bar) {
+      bar.classList.toggle('scrolled', window.scrollY > 16);
+    }
+  }
+
+  window.addEventListener('scroll', syncYtmTopbarScrollState, { passive: true });
+
   function renderYtmNavRail() {
     if (!ytmNavShadow) return;
+    const isScrolled = window.scrollY > 16;
     ytmNavShadow.innerHTML = `
       <style>
         :host { all: initial; }
+        .topbar {
+          height: 68px;
+          width: 100%;
+          padding: 0 48px;
+          box-sizing: border-box;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          background: transparent;
+          border-bottom: 1px solid transparent;
+          transition: background-color 220ms ease, border-color 220ms ease, backdrop-filter 220ms ease;
+          font-family: 'Inter', 'Roboto', -apple-system, sans-serif;
+        }
+        .topbar.scrolled {
+          background: rgba(9, 10, 13, 0.92);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+          border-bottom-color: rgba(255, 255, 255, 0.06);
+        }
         .logo-btn {
+          pointer-events: auto;
           background: transparent;
           border: none;
           padding: 4px 0;
@@ -1061,8 +1119,19 @@
           width: auto !important;
           display: block !important;
         }
+        .slogan {
+          font-size: 15px;
+          font-weight: 500;
+          letter-spacing: 0.03em;
+          color: #a5aab4;
+          transition: opacity 220ms ease;
+          white-space: nowrap;
+        }
       </style>
-      <button type="button" class="logo-btn" id="yuno-ytm-official-logo" title="YouTube Music Home"></button>
+      <div class="topbar ${isScrolled ? 'scrolled' : ''}">
+        <button type="button" class="logo-btn" id="yuno-ytm-official-logo" title="YouTube Music Home"></button>
+        <div class="slogan" id="yuno-ytm-slogan">${YTM_SLOGANS[ytmSloganIndex]}</div>
+      </div>
     `;
     const logoSlot = ytmNavShadow.getElementById('yuno-ytm-official-logo');
     const sourceLogo = document.querySelector(
