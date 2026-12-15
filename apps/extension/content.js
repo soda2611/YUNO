@@ -1937,12 +1937,12 @@
         .brand {
           display: flex;
           align-items: center;
-          padding: 8px 12px 22px 12px;
+          padding: 8px 10px 22px 10px;
           white-space: nowrap;
         }
         .brand-logo-wrap {
           height: 24px;
-          width: 34px;
+          width: 36px;
           overflow: hidden;
           display: flex;
           align-items: center;
@@ -1950,13 +1950,16 @@
         }
         .rail:hover .brand-logo-wrap,
         .rail.expanded .brand-logo-wrap {
-          width: 140px;
+          width: 196px;
         }
         .brand-logo-wrap svg {
           height: 24px !important;
           width: auto !important;
           display: block !important;
           flex-shrink: 0 !important;
+        }
+        .brand-logo-wrap svg path:not([fill="#FF0000"]):not([fill="#ff0000"]):not([fill="#FF0033"]):not([fill="#ff0033"]):not([fill="#FFFFFF"]):not([fill="#ffffff"]):not([fill="#fff"]) {
+          fill: #f5f6f8 !important;
         }
         .items {
           display: flex;
@@ -2093,9 +2096,11 @@
 
   function extractHomeFeedCards() {
     if (window.location.pathname !== '/' || isWatchPage()) return [];
-    const nodes = Array.from(
-      document.querySelectorAll('ytd-browse[page-subtype="home"] ytd-rich-item-renderer'),
-    );
+    const browse =
+      document.querySelector('ytd-browse[page-subtype="home"]:not([hidden])') ||
+      document.querySelector('ytd-browse:not([hidden])');
+    if (!browse) return [];
+    const nodes = Array.from(browse.querySelectorAll('ytd-rich-item-renderer'));
     const seen = new Set();
     const out = [];
     for (const card of nodes) {
@@ -2116,8 +2121,8 @@
       const durEl = card.querySelector(
         'ytd-thumbnail-overlay-time-status-renderer, badge-shape .badge-shape-wiz__text, .yt-badge-shape__text',
       );
-      const thumb = imgEl?.getAttribute('src') || imgEl?.src || '';
-      if (!thumb || thumb.startsWith('data:image/gif')) continue;
+      const rawThumb = imgEl?.getAttribute('src') || imgEl?.src || '';
+      const thumb = rawThumb.startsWith('data:image/gif') ? '' : rawThumb;
       seen.add(href);
       out.push({
         href,
@@ -2171,7 +2176,10 @@
     if (navRailShadow && !navRailShadow.querySelector('#yuno-yt-official-logo svg')) {
       renderNavRail();
     }
-    const primary = document.querySelector('ytd-browse[page-subtype="home"] #primary');
+    const browse =
+      document.querySelector('ytd-browse[page-subtype="home"]:not([hidden])') ||
+      document.querySelector('ytd-browse:not([hidden])');
+    const primary = browse?.querySelector('#primary');
     const grid = primary?.querySelector('ytd-rich-grid-renderer');
     if (!primary || !grid) return;
 
