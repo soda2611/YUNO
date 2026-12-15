@@ -41,6 +41,17 @@ export class ScreenWsClient {
   private ablyReconnectTimer: number | null = null;
   private ablyRefreshTimer: number | null = null;
   private lastAblySeek: { sec: number; at: number } | null = null;
+  private seenCommandIds: string[] = [];
+
+  private markCommandSeen(commandId: unknown): boolean {
+    if (typeof commandId !== 'string' || !commandId) return false;
+    if (this.seenCommandIds.includes(commandId)) return true;
+    this.seenCommandIds.push(commandId);
+    if (this.seenCommandIds.length > 64) {
+      this.seenCommandIds.shift();
+    }
+    return false;
+  }
 
   constructor(private readonly handlers: ScreenClientHandlers) {
     this.roomId = getScreenRoomId();
@@ -277,7 +288,12 @@ export class ScreenWsClient {
 
       ws.onmessage = (ev) => {
         try {
-          const parsed = JSON.parse(String(ev.data)) as CoreToScreenMessage;
+          const parsed = JSON.parse(String(ev.data)) as CoreToScreenMessage & {
+            commandId?: string;
+          };
+          if (this.markCommandSeen(parsed.commandId)) {
+            return;
+          }
           if (parsed.sessionId) {
             this.sessionId = parsed.sessionId;
           }
@@ -422,7 +438,10 @@ export class ScreenWsClient {
           if (frame.action !== 15 || !Array.isArray(frame.messages)) return;
           for (const m of frame.messages) {
             if (!m?.data) continue;
-            const msg = JSON.parse(m.data) as CoreToScreenMessage;
+            const msg = JSON.parse(m.data) as CoreToScreenMessage & {
+              commandId?: string;
+            };
+            if (this.markCommandSeen(msg.commandId)) continue;
             if (msg.type === 'screen.seek') {
               this.lastAblySeek = {
                 sec: msg.payload.positionSec,

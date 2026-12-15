@@ -393,10 +393,15 @@ export class WsHub {
 
     if (this.screenSocket && this.screenSocket.readyState === WebSocket.OPEN) {
       for (const directive of effects.directives) {
+        const cmdId =
+          'commandId' in directive && directive.commandId
+            ? { commandId: directive.commandId }
+            : {};
         const msg: CoreToScreenMessage = {
           v: 1,
           type: directive.type,
           messageId: randomUUID(),
+          ...cmdId,
           sessionId,
           timestampMs: Date.now(),
           payload: directive.payload as never,

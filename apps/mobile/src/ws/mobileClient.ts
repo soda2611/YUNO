@@ -217,7 +217,6 @@ export class MobileWsClient {
     switch (type) {
       case 'cmd.dpad':
         screenType = 'screen.dpad';
-        fastOnly = true;
         break;
       case 'cmd.game_input':
         screenType = 'screen.game_input';

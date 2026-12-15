@@ -43,6 +43,17 @@ let ablyDisabled = false;
 let ablyReconnectTimer = null;
 let ablyRefreshTimer = null;
 let lastAblySeek = null;
+const seenCommandIds = [];
+
+function markCommandSeen(commandId) {
+  if (typeof commandId !== 'string' || !commandId) return false;
+  if (seenCommandIds.includes(commandId)) return true;
+  seenCommandIds.push(commandId);
+  if (seenCommandIds.length > 64) {
+    seenCommandIds.shift();
+  }
+  return false;
+}
 let sessionId = 'yuno-ext';
 let latestSession = null;
 let cachedSessionSeed = null;
@@ -545,6 +556,7 @@ async function navigateToTvApp(appId, customUrl) {
 }
 
 async function handleCoreDirective(msg) {
+  if (markCommandSeen(msg?.commandId)) return;
   switch (msg.type) {
     case 'screen.state_sync': {
       const prevTrackId = latestSession?.playback?.currentItem?.track?.videoId ?? '';
@@ -1081,6 +1093,9 @@ async function postScreenJson(pathWithQuery, bodyObj) {
     const nextRoom = message.roomId.trim();
     if (nextRoom) {
       void (async () => {
+        if (sender.tab?.id !== undefined && tvTabId === null && tvModeEnabled) {
+          tvTabId = sender.tab.id;
+        }
         const currentRoom = await getTvRoomId();
         if (currentRoom !== nextRoom) {
           tvRoomId = nextRoom;

@@ -50,7 +50,7 @@ export type ScreenDirective =
   | { type: 'screen.set_autoplay'; payload: { enabled: boolean } }
   | { type: 'screen.set_sponsor_block'; payload: { enabled: boolean } }
   | { type: 'screen.open_app'; payload: { appId: 'home' | 'youtube' | 'ytmusic' | 'games' | 'web'; url?: string } }
-  | { type: 'screen.dpad'; payload: { key: 'up' | 'down' | 'left' | 'right' | 'enter' | 'back' } }
+  | { type: 'screen.dpad'; commandId?: string; payload: { key: 'up' | 'down' | 'left' | 'right' | 'enter' | 'back' } }
   | {
       type: 'screen.game_input';
       payload: {
@@ -956,6 +956,7 @@ export class PlaybackEngine {
         if (this.state.screenConnected) {
           effects.directives.push({
             type: 'screen.dpad',
+            commandId: command.commandId,
             payload: { key: command.payload.key },
           });
         }
