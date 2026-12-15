@@ -877,9 +877,6 @@
     { id: 'home', label: 'Home', path: '/', icon: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/>' },
     { id: 'explore', label: 'Explore', path: '/explore', icon: '<circle cx="12" cy="12" r="9"/><polygon points="10 14 15.5 8.5 14 10 8.5 15.5 10 14" fill="currentColor"/>' },
     { id: 'library', label: 'Library', path: '/library', icon: '<path d="M4 6h16M4 12h16M4 18h10"/>' },
-    { id: 'search', label: 'Search', path: '/search', icon: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>' },
-    { id: 'yt', label: 'YouTube', url: 'https://www.youtube.com', divider: true, icon: '<polygon points="8 5 19 12 8 19 8 5" fill="currentColor"/>' },
-    { id: 'os', label: 'Home OS', url: 'http://127.0.0.1:7420/screen/', icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>' },
   ];
 
   function getActiveYtmNavId() {
@@ -1154,7 +1151,6 @@
         <div>
           <div class="items">
             ${YTM_NAV_ITEMS.map((item, idx) => `
-              ${item.divider ? '<div class="divider"></div>' : ''}
               <button
                 type="button"
                 class="item ${item.id === activeId ? 'active' : ''} ${ytmRailFocused && idx === ytmRailIndex ? 'focused' : ''}"
@@ -1165,10 +1161,6 @@
               </button>
             `).join('')}
           </div>
-        </div>
-        <div class="status">
-          <div class="dot"></div>
-          <div class="status-text">${connected ? 'Remote Connected' : 'Pairing Ready'}</div>
         </div>
       </nav>
     `;

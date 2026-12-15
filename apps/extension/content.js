@@ -1763,9 +1763,6 @@
     { id: 'explore', label: 'Explore', path: '/feed/explore', icon: '<circle cx="12" cy="12" r="9"/><polygon points="10 14 15.5 8.5 14 10 8.5 15.5 10 14" fill="currentColor"/>' },
     { id: 'subscriptions', label: 'Subscriptions', path: '/feed/subscriptions', icon: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M7 3h10"/>' },
     { id: 'library', label: 'Library', path: '/feed/you', icon: '<path d="M4 6h16M4 12h16M4 18h10"/>' },
-    { id: 'search', label: 'Search', path: '/results', icon: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>' },
-    { id: 'ytm', label: 'YT Music', url: 'https://music.youtube.com', divider: true, icon: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/>' },
-    { id: 'os', label: 'Home OS', url: 'http://127.0.0.1:7420/screen/', icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>' },
   ];
 
   function getActiveNavId() {
@@ -2050,7 +2047,6 @@
         <div>
           <div class="items">
             ${YT_NAV_ITEMS.map((item, idx) => `
-              ${item.divider ? '<div class="divider"></div>' : ''}
               <button
                 type="button"
                 class="item ${item.id === activeId ? 'active' : ''} ${railFocused && idx === railIndex ? 'focused' : ''}"
@@ -2061,10 +2057,6 @@
               </button>
             `).join('')}
           </div>
-        </div>
-        <div class="status">
-          <div class="dot"></div>
-          <div class="status-text">${connected ? 'Remote Connected' : 'Pairing Ready'}</div>
         </div>
       </nav>
     `;
