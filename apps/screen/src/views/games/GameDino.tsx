@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useRef } from 'react';
-import { ArrowLeft, Footprints } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Footprints, RotateCcw } from 'lucide-react';
 import type { NativeGameProps } from './types';
 
 export function GameDino({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const lastDpadSeqRef = useRef<number>(lastDpad?.seq ?? 0);
   const lastInputSeqRef = useRef<number>(lastGameInput?.seq ?? 0);
+
+  const [score, setScore] = useState(0);
+  const [highScore, setHighScore] = useState(0);
+  const [crashed, setCrashed] = useState(false);
 
   const sendDinoKey = useCallback(
     (eventType: 'keydown' | 'keyup', keyCode: number) => {
@@ -24,6 +28,18 @@ export function GameDino({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
     },
     [sendDinoKey],
   );
+
+  useEffect(() => {
+    const onMessage = (ev: MessageEvent) => {
+      if (ev.origin !== window.location.origin) return;
+      if (ev.data?.type !== 'yuno-dino-hud') return;
+      if (typeof ev.data.score === 'number') setScore(ev.data.score);
+      if (typeof ev.data.highScore === 'number') setHighScore(ev.data.highScore);
+      if (typeof ev.data.crashed === 'boolean') setCrashed(ev.data.crashed);
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
 
   useEffect(() => {
     if (!lastDpad || lastDpad.seq === lastDpadSeqRef.current) return;
@@ -104,16 +120,35 @@ export function GameDino({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
           <span>Chrome T-Rex Runner</span>
         </div>
 
-        <div className="w-24" />
+        <div className="font-mono text-base font-bold tracking-widest text-zinc-200 tabular-nums">
+          <span className="text-zinc-500">HI {String(highScore).padStart(5, '0')}</span>{' '}
+          <span className="ml-2 text-white">{String(score).padStart(5, '0')}</span>
+        </div>
       </div>
 
-      <div className="min-h-0 flex-1 w-full overflow-hidden rounded-3xl border border-white/15 bg-[#141418] shadow-2xl">
+      <div className="relative min-h-0 flex-1 w-full overflow-hidden rounded-3xl border border-white/15 bg-[#141418] shadow-2xl">
         <iframe
           ref={iframeRef}
           src="/screen/dino/index.html"
           title="Chrome T-Rex Runner"
           className="block h-full w-full border-0 bg-[#141418]"
         />
+
+        {crashed && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/35 backdrop-blur-[1px]">
+            <div className="font-mono text-4xl font-bold tracking-[0.38em] text-white drop-shadow-lg">
+              GAME OVER
+            </div>
+            <button
+              type="button"
+              onClick={() => tapKey(32)}
+              className="mt-6 flex items-center gap-2 rounded-full bg-[#FF0033] px-6 py-3 text-sm font-semibold text-white shadow-xl transition hover:bg-[#FF2A4B]"
+            >
+              <RotateCcw className="h-4 w-4" />
+              <span>Play Again</span>
+            </button>
+          </div>
+        )}
       </div>
 
       <p className="mt-3 shrink-0 text-center text-xs text-zinc-400">

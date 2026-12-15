@@ -804,6 +804,14 @@
 
             // Reset the time clock.
             this.time = getTimeStamp();
+            try {
+                window.parent.postMessage({
+                    type: 'yuno-dino-hud',
+                    crashed: true,
+                    score: this.distanceMeter.getActualDistance(Math.ceil(this.distanceRan)),
+                    highScore: this.distanceMeter.getActualDistance(this.highestScore),
+                }, '*');
+            } catch (_) {}
         },
 
         stop: function () {
@@ -834,6 +842,14 @@
                 this.time = getTimeStamp();
                 this.containerEl.classList.remove(Runner.classes.CRASHED);
                 this.clearCanvas();
+                try {
+                    window.parent.postMessage({
+                        type: 'yuno-dino-hud',
+                        crashed: false,
+                        score: 0,
+                        highScore: this.distanceMeter.getActualDistance(this.highestScore),
+                    }, '*');
+                } catch (_) {}
                 this.distanceMeter.reset(this.highestScore);
                 this.horizon.reset();
                 this.tRex.reset();
@@ -1081,49 +1097,8 @@
          * Draw the panel.
          */
         draw: function () {
-            var dimensions = GameOverPanel.dimensions;
-
-            var centerX = this.canvasDimensions.WIDTH / 2;
-
-            // Game over text.
-            var textSourceX = dimensions.TEXT_X;
-            var textSourceY = dimensions.TEXT_Y;
-            var textSourceWidth = dimensions.TEXT_WIDTH;
-            var textSourceHeight = dimensions.TEXT_HEIGHT;
-
-            var textTargetX = Math.round(centerX - (dimensions.TEXT_WIDTH / 2));
-            var textTargetY = Math.max(14, Math.round((this.canvasDimensions.HEIGHT - 25) / 3) - 18);
-            var textTargetWidth = dimensions.TEXT_WIDTH;
-            var textTargetHeight = dimensions.TEXT_HEIGHT;
-
-            var restartSourceWidth = dimensions.RESTART_WIDTH;
-            var restartSourceHeight = dimensions.RESTART_HEIGHT;
-            var restartTargetX = centerX - (dimensions.RESTART_WIDTH / 2);
-            var restartTargetY = Math.max(40, this.canvasDimensions.HEIGHT / 2 - 14);
-
-            if (IS_HIDPI) {
-                textSourceY *= 2;
-                textSourceX *= 2;
-                textSourceWidth *= 2;
-                textSourceHeight *= 2;
-                restartSourceWidth *= 2;
-                restartSourceHeight *= 2;
-            }
-
-            textSourceX += this.textImgPos.x;
-            textSourceY += this.textImgPos.y;
-
-            // Game over text from sprite.
-            this.canvasCtx.drawImage(Runner.imageSprite,
-                textSourceX, textSourceY, textSourceWidth, textSourceHeight,
-                textTargetX, textTargetY, textTargetWidth, textTargetHeight);
-
-            // Restart button.
-            this.canvasCtx.drawImage(Runner.imageSprite,
-                this.restartImgPos.x, this.restartImgPos.y,
-                restartSourceWidth, restartSourceHeight,
-                restartTargetX, restartTargetY, dimensions.RESTART_WIDTH,
-                dimensions.RESTART_HEIGHT);
+            // Rendered in centered TV overlay HUD
+            return;
         }
     };
 
@@ -2097,13 +2072,14 @@
             }
 
             // Draw the digits if not flashing.
-            if (paint) {
-                for (var i = this.digits.length - 1; i >= 0; i--) {
-                    this.draw(i, parseInt(this.digits[i]));
-                }
-            }
-
-            this.drawHighScore();
+            // Report score to top-right TV HUD instead of drawing inside low canvas.
+            try {
+                window.parent.postMessage({
+                    type: 'yuno-dino-hud',
+                    score: parseInt(this.digits.join(''), 10) || 0,
+                    highScore: this.highScore.length > 2 ? (parseInt(this.highScore.slice(2).join(''), 10) || 0) : 0,
+                }, '*');
+            } catch (_) {}
             return playSound;
         },
 
@@ -2111,12 +2087,7 @@
          * Draw the high score.
          */
         drawHighScore: function () {
-            this.canvasCtx.save();
-            this.canvasCtx.globalAlpha = .8;
-            for (var i = this.highScore.length - 1; i >= 0; i--) {
-                this.draw(i, parseInt(this.highScore[i], 10), true);
-            }
-            this.canvasCtx.restore();
+            // Rendered in top-right TV HUD
         },
 
         /**
