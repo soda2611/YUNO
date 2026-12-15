@@ -201,11 +201,11 @@ export function App() {
       : 'Offline';
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-lg flex-col overflow-x-hidden bg-[#0A0A0C] md:max-w-3xl lg:max-w-5xl">
+    <div className="yuno-fade-in mx-auto flex h-full w-full max-w-lg flex-col overflow-x-hidden bg-[#0A0A0C] md:max-w-3xl lg:max-w-5xl">
       {/* Top Minimal Sticky Header (hidden in full-screen Gamepad mode) */}
       {!isGameMode && (
         <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-2 bg-[#0A0A0C]/90 px-3 pb-2.5 pt-3.5 backdrop-blur-md min-[360px]:px-4 min-[360px]:pt-4 md:px-6">
-        <div className="flex items-center gap-2">
+        <div key={activeApp} className="yuno-fade-in flex items-center gap-2">
           {isMusicMode ? (
             <>
               <svg

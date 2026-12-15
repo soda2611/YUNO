@@ -408,13 +408,15 @@ export function App() {
         }`}
       >
         {arcadeOpen ? (
-          <ArcadeView
-            lastDpad={lastDpad}
-            onExit={() => {
-              setArcadeOpen(false);
-              sendScreenCommand('cmd.open_app', { appId: 'home' });
-            }}
-          />
+          <div className="yuno-view-enter h-full w-full">
+            <ArcadeView
+              lastDpad={lastDpad}
+              onExit={() => {
+                setArcadeOpen(false);
+                sendScreenCommand('cmd.open_app', { appId: 'home' });
+              }}
+            />
+          </div>
         ) : (
           <IdleView
             session={session}

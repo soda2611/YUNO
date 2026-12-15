@@ -397,10 +397,8 @@ export function IdleView({
               key={w.url}
               src={w.url}
               alt=""
-              className={`absolute inset-0 h-full w-full object-cover transition-all duration-[1800ms] ease-out ${
-                !focusedTrack && idx === wallIdx
-                  ? 'yuno-ken-burns opacity-65'
-                  : 'scale-100 opacity-0'
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[1500ms] ease-out ${
+                !focusedTrack && idx === wallIdx ? 'opacity-65' : 'opacity-0'
               }`}
             />
           ),
@@ -603,11 +601,11 @@ export function IdleView({
       {/* QR Modal */}
       {qrOpen && pairing && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6 backdrop-blur-sm"
+          className="yuno-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6 backdrop-blur-sm"
           onClick={() => setQrOpen(false)}
         >
           <div
-            className="relative flex flex-col items-center rounded-3xl border border-white/10 bg-[#141418] p-8 shadow-2xl"
+            className="yuno-modal-in relative flex flex-col items-center rounded-3xl border border-white/10 bg-[#141418] p-8 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
