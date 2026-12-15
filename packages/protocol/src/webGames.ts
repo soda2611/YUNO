@@ -5,6 +5,7 @@ export interface WebGameItem {
   title: string;
   subtitle: string;
   url: string;
+  iconUrl?: string;
   nativeGameId?: 'snake' | '2048' | 'tetris' | 'flappy' | 'dino';
   profile: GamepadProfile;
   accent: string;
@@ -52,6 +53,7 @@ export const WEB_GAMES: WebGameItem[] = [
     title: 'Pac-Man',
     subtitle: 'Retro maze chomper classic',
     url: 'https://freepacman.org/',
+    iconUrl: 'https://freepacman.org/images/pacman-game-icon-180.png',
     profile: 'dpad',
     accent: 'from-yellow-500/25 to-yellow-500/5 border-yellow-500/35',
   },
@@ -60,6 +62,7 @@ export const WEB_GAMES: WebGameItem[] = [
     title: 'Agar.io',
     subtitle: 'Multiplayer arena cells',
     url: 'https://agar.io/',
+    iconUrl: 'https://agar.io/favicon-32x32.png',
     profile: 'trackpad',
     accent: 'from-rose-500/25 to-rose-500/5 border-rose-500/35',
   },

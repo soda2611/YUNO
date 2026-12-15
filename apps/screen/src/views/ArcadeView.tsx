@@ -39,7 +39,7 @@ function randomFood(snake: Point[]): Point {
   return { x: 0, y: 0 };
 }
 
-function renderGameIcon(gameId: string, url: string, isNative: boolean) {
+function renderGameIcon(gameId: string, url: string, isNative: boolean, iconUrl?: string) {
   if (gameId === '2048') return <Grid2x2 className="h-6 w-6 text-amber-400" />;
   if (gameId === 'tetris') return <Blocks className="h-6 w-6 text-sky-400" />;
   if (gameId === 'flappy') return <Feather className="h-6 w-6 text-violet-400" />;
@@ -49,7 +49,7 @@ function renderGameIcon(gameId: string, url: string, isNative: boolean) {
       const host = new URL(url).hostname;
       return (
         <img
-          src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`}
+          src={iconUrl || `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`}
           alt={gameId}
           className="h-7 w-7 rounded-lg object-contain"
         />
@@ -407,7 +407,7 @@ export function ArcadeView({
               >
                 <div className="flex w-full items-center justify-between">
                   <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-black/45">
-                    {renderGameIcon(game.id, game.url, isNative)}
+                    {renderGameIcon(game.id, game.url, isNative, game.iconUrl)}
                   </div>
                   <span className="rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-200">
                     {isNative ? game.profile : `Web · ${game.profile}`}

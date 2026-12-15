@@ -394,8 +394,8 @@ export function TvRemoteView({
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
             {WEB_GAMES.map((game) => {
-              let faviconUrl = '';
-              if (!game.nativeGameId) {
+              let faviconUrl = game.iconUrl ?? '';
+              if (!game.nativeGameId && !faviconUrl) {
                 try {
                   faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(
                     new URL(game.url).hostname,
@@ -486,8 +486,8 @@ export function TvRemoteView({
             </div>
             <div className="grid grid-cols-3 gap-3 lg:grid-cols-6">
               {WEB_GAMES.map((game) => {
-                let faviconUrl = '';
-                if (!game.nativeGameId) {
+                let faviconUrl = game.iconUrl ?? '';
+                if (!game.nativeGameId && !faviconUrl) {
                   try {
                     faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(
                       new URL(game.url).hostname,
