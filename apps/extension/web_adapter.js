@@ -74,24 +74,21 @@
       html.yuno-ytm-tv:not(.yuno-ytm-playing) ytmusic-app {
         margin-left: 80px !important;
         width: calc(100% - 80px) !important;
+        --ytmusic-nav-bar-height: 0px !important;
       }
-      html.yuno-ytm-tv:not(.yuno-ytm-playing) ytmusic-nav-bar {
-        margin-left: 80px !important;
-        width: calc(100% - 80px) !important;
-        background: rgba(9, 10, 13, 0.88) !important;
-        backdrop-filter: blur(16px) !important;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
-      }
+      html.yuno-ytm-tv ytmusic-nav-bar,
       html.yuno-ytm-tv ytmusic-guide-renderer,
       html.yuno-ytm-tv #mini-guide-background,
-      html.yuno-ytm-tv ytmusic-nav-bar #left-content,
-      html.yuno-ytm-tv #right-content,
+      html.yuno-ytm-tv ytmusic-chip-cloud-renderer,
+      html.yuno-ytm-tv ytmusic-background-promo-renderer,
+      html.yuno-ytm-tv ytmusic-menu-renderer,
+      html.yuno-ytm-tv ytmusic-carousel-shelf-basic-header-renderer #more-content-button,
       html.yuno-ytm-tv ytmusic-mealbar-promo-renderer {
         display: none !important;
       }
       html.yuno-ytm-tv ytmusic-browse-response,
       html.yuno-ytm-tv ytmusic-search-page {
-        padding: 16px 48px 72px 48px !important;
+        padding: 28px 56px 72px 48px !important;
         box-sizing: border-box !important;
       }
       html.yuno-ytm-tv ytmusic-two-row-item-renderer {
@@ -1210,7 +1207,7 @@
       return;
     }
     const selector =
-      'ytmusic-two-row-item-renderer, ytmusic-responsive-list-item-renderer, ytmusic-chip-cloud-chip-renderer';
+      'ytmusic-two-row-item-renderer, ytmusic-responsive-list-item-renderer';
     const candidates = Array.from(document.querySelectorAll(selector)).filter((el) => {
       const r = el.getBoundingClientRect();
       return r.width > 40 && r.height > 24;

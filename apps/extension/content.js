@@ -2314,7 +2314,7 @@
     }
 
     const selector =
-      'yt-chip-cloud-chip-renderer, ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-playlist-renderer';
+      'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-playlist-renderer';
     const items = Array.from(document.querySelectorAll(selector))
       .map((el) => {
         const r = el.getBoundingClientRect();

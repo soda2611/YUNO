@@ -42,6 +42,8 @@ html.yuno-tv-browse {
 
 html.yuno-tv-browse #masthead-container yt-icon-button#guide-button,
 html.yuno-tv-browse #masthead-container #center,
+html.yuno-tv-browse #masthead-container #end,
+html.yuno-tv-browse #masthead-container #start > *:not(ytd-topbar-logo-renderer),
 html.yuno-tv-browse #voice-search-button,
 html.yuno-tv-browse #buttons,
 html.yuno-tv-browse #country-code,
@@ -50,22 +52,37 @@ html.yuno-tv-browse ytd-ad-slot-renderer,
 html.yuno-tv-browse ytd-promoted-sparkles-web-renderer,
 html.yuno-tv-browse ytd-banner-promo-renderer,
 html.yuno-tv-browse ytd-statement-banner-renderer,
+html.yuno-tv-browse ytd-primetime-promo-renderer,
+html.yuno-tv-browse ytd-clarification-renderer,
+html.yuno-tv-browse ytd-info-panel-container-renderer,
 html.yuno-tv-browse ytd-merch-shelf-renderer,
 html.yuno-tv-browse ytd-mini-guide-renderer,
 html.yuno-tv-browse tp-yt-app-drawer,
 html.yuno-tv-browse #guide,
 html.yuno-tv-browse ytd-guide-renderer,
+html.yuno-tv-browse ytd-feed-filter-chip-bar-renderer,
+html.yuno-tv-browse #chips-wrapper.ytd-feed-filter-chip-bar-renderer,
+html.yuno-tv-browse ytd-search yt-chip-cloud-renderer,
+html.yuno-tv-browse ytd-search-sub-menu-renderer,
+html.yuno-tv-browse ytd-did-you-mean-renderer,
+html.yuno-tv-browse ytd-horizontal-card-list-renderer,
 html.yuno-tv-browse ytd-rich-section-renderer,
 html.yuno-tv-browse ytd-rich-shelf-renderer[is-shorts],
 html.yuno-tv-browse ytd-reel-shelf-renderer,
+html.yuno-tv-browse grid-shelf-view-model,
 html.yuno-tv-browse ytd-rich-item-renderer #menu,
 html.yuno-tv-browse ytd-rich-item-renderer ytd-menu-renderer,
 html.yuno-tv-browse ytd-video-renderer ytd-menu-renderer,
 html.yuno-tv-browse ytd-grid-video-renderer ytd-menu-renderer,
 html.yuno-tv-browse .yt-lockup-metadata-view-model-wiz__menu-button,
 html.yuno-tv-browse yt-lockup-metadata-view-model button-view-model,
+html.yuno-tv-browse yt-lockup-view-model button-view-model,
 html.yuno-tv-browse ytd-rich-item-renderer button[aria-label*="Tác vụ" i],
 html.yuno-tv-browse ytd-rich-item-renderer button[aria-label*="Action menu" i],
+html.yuno-tv-browse ytd-thumbnail-overlay-toggle-button-renderer,
+html.yuno-tv-browse ytd-thumbnail-overlay-hover-text-renderer,
+html.yuno-tv-browse #hover-overlays,
+html.yuno-tv-browse #mouseover-overlay,
 html.yuno-tv-browse #left-arrow,
 html.yuno-tv-browse #right-arrow,
 html.yuno-tv-browse .gsst_b,
@@ -83,15 +100,15 @@ html.yuno-tv-browse ytd-page-manager#page-manager {
 html.yuno-tv-browse ytd-masthead {
   margin-left: 80px !important;
   width: calc(100% - 80px) !important;
-  background: rgba(9, 10, 13, 0.88) !important;
-  backdrop-filter: blur(14px) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  border-bottom: none !important;
 }
 
 html.yuno-tv-browse ytd-masthead #container {
   justify-content: flex-start !important;
   padding: 0 48px !important;
-  height: 68px !important;
+  height: 64px !important;
 }
 
 html.yuno-tv-browse ytd-topbar-logo-renderer {
