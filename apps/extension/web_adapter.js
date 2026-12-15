@@ -1149,6 +1149,12 @@
       </style>
       <nav class="rail ${expandedClass}" aria-label="YT Music TV Navigation">
         <div>
+          <div class="brand">
+            <div class="brand-mark">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#090a0d" stroke-width="2.5"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="#090a0d"/></svg>
+            </div>
+            <div class="brand-text">YT Music</div>
+          </div>
           <div class="items">
             ${YTM_NAV_ITEMS.map((item, idx) => `
               <button

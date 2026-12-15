@@ -83,6 +83,8 @@ html.yuno-tv-browse ytd-thumbnail-overlay-toggle-button-renderer,
 html.yuno-tv-browse ytd-thumbnail-overlay-hover-text-renderer,
 html.yuno-tv-browse #hover-overlays,
 html.yuno-tv-browse #mouseover-overlay,
+html.yuno-tv-browse #masthead-container,
+html.yuno-tv-browse ytd-masthead,
 html.yuno-tv-browse #frosted-glass,
 html.yuno-tv-browse ytd-app #frosted-glass,
 html.yuno-tv-browse #background.ytd-masthead,
@@ -93,36 +95,21 @@ html.yuno-tv-browse #footer {
   display: none !important;
 }
 
-/* Reserve 80px for Left TV Navigation Rail and 68px for top header so content never clips */
+/* Reserve 80px for Left TV Navigation Rail; branding lives at top-left of the Rail */
 html.yuno-tv-browse ytd-page-manager#page-manager {
   margin-left: 80px !important;
-  margin-top: 68px !important;
-  padding-top: 12px !important;
+  margin-top: 0 !important;
+  padding-top: 0 !important;
   width: calc(100% - 80px) !important;
   background: transparent !important;
 }
 
-html.yuno-tv-browse ytd-masthead,
-html.yuno-tv-browse #masthead-container {
-  margin-left: 80px !important;
-  width: calc(100% - 80px) !important;
-  height: 68px !important;
-  background: #090a0d !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
-}
-
-html.yuno-tv-browse ytd-masthead #container {
-  justify-content: flex-start !important;
-  align-items: center !important;
-  padding: 0 48px !important;
-  height: 68px !important;
-}
-
-html.yuno-tv-browse ytd-topbar-logo-renderer {
-  transform: scale(1.24) !important;
-  transform-origin: left center !important;
+html.yuno-tv-browse.yuno-tv-home-showcase ytd-browse[page-subtype="home"] ytd-rich-grid-renderer {
+  height: 1px !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 /* Home & Channel 3-column 10-foot grid */
@@ -256,7 +243,10 @@ html.yuno-tv-browse ytd-thumbnail {
 /* 10-foot readable typography on cards */
 html.yuno-tv-browse #video-title,
 html.yuno-tv-browse .yt-lockup-metadata-view-model-wiz__title,
-html.yuno-tv-browse yt-lockup-metadata-view-model h3 {
+html.yuno-tv-browse .yt-lockup-metadata-view-model__title,
+html.yuno-tv-browse yt-lockup-metadata-view-model h3,
+html.yuno-tv-browse yt-lockup-metadata-view-model h3 a,
+html.yuno-tv-browse yt-lockup-metadata-view-model h3 span {
   font-size: 20px !important;
   line-height: 1.32 !important;
   font-weight: 600 !important;
@@ -269,7 +259,8 @@ html.yuno-tv-browse yt-lockup-metadata-view-model h3 {
 
 html.yuno-tv-browse #metadata-line,
 html.yuno-tv-browse ytd-channel-name,
-html.yuno-tv-browse .yt-content-metadata-view-model-wiz__metadata-row {
+html.yuno-tv-browse .yt-content-metadata-view-model-wiz__metadata-row,
+html.yuno-tv-browse .yt-content-metadata-view-model__metadata-row {
   font-size: 15px !important;
   line-height: 1.4 !important;
   color: #a5aab4 !important;

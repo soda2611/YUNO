@@ -1938,23 +1938,24 @@
           display: flex;
           align-items: center;
           gap: 14px;
-          padding: 8px 12px 18px 12px;
+          padding: 6px 10px 22px 10px;
           white-space: nowrap;
         }
-        .brand-mark {
-          width: 32px;
-          height: 32px;
-          border-radius: 10px;
-          background: #ff334f;
+        .yt-logo-badge {
+          width: 36px;
+          height: 26px;
+          border-radius: 7px;
+          background: #ff0033;
           display: grid;
           place-items: center;
           flex-shrink: 0;
-          box-shadow: 0 6px 18px rgba(255, 51, 79, 0.35);
+          box-shadow: 0 6px 18px rgba(255, 0, 51, 0.35);
         }
         .brand-text {
-          font-size: 17px;
+          font-size: 19px;
           font-weight: 700;
-          letter-spacing: 0.04em;
+          letter-spacing: -0.02em;
+          color: #f5f6f8;
           opacity: 0;
           transition: opacity 150ms ease;
         }
@@ -2056,6 +2057,12 @@
       </style>
       <nav class="rail ${expandedClass}" aria-label="TV Navigation">
         <div>
+          <div class="brand">
+            <div class="yt-logo-badge">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><polygon points="8 5 19 12 8 19 8 5"/></svg>
+            </div>
+            <div class="brand-text">${document.querySelector('ytd-topbar-logo-renderer[is-premium]') ? 'Premium' : 'YouTube'}</div>
+          </div>
           <div class="items">
             ${YT_NAV_ITEMS.map((item, idx) => `
               <button
@@ -2079,22 +2086,80 @@
     });
   }
 
-  function extractHeroFromDom() {
-    if (window.location.pathname !== '/' || isWatchPage()) return null;
-    const firstCard = document.querySelector(
-      'ytd-browse[page-subtype="home"] ytd-rich-item-renderer',
+  let homeShowcaseModel = null; // { hero, shelves: [{ title, items }] }
+  let homeRowIdx = -1; // -1 = hero, >=0 = shelf index
+  let homeColIdx = 0;
+
+  function extractHomeFeedCards() {
+    if (window.location.pathname !== '/' || isWatchPage()) return [];
+    const nodes = Array.from(
+      document.querySelectorAll('ytd-browse[page-subtype="home"] ytd-rich-item-renderer'),
     );
-    if (!firstCard) return null;
-    const link = firstCard.querySelector('a#thumbnail, a#video-title-link, a.yt-simple-endpoint[href*="/watch"]');
-    const titleEl = firstCard.querySelector('#video-title, h3');
-    const channelEl = firstCard.querySelector('ytd-channel-name, #channel-name, .yt-content-metadata-view-model-wiz__metadata-row');
-    const imgEl = firstCard.querySelector('ytd-thumbnail img, img');
-    const href = link?.getAttribute('href');
-    const title = titleEl?.textContent?.trim();
-    if (!href || !title) return null;
-    const thumb = imgEl?.src || '';
-    const channel = channelEl?.textContent?.trim() || 'Featured on YouTube';
-    return { href, title, channel, thumb };
+    const seen = new Set();
+    const out = [];
+    for (const card of nodes) {
+      const link = card.querySelector(
+        'a#thumbnail, a#video-title-link, a.yt-lockup-metadata-view-model__title, a.yt-simple-endpoint[href*="/watch"]',
+      );
+      const href = link?.getAttribute('href');
+      if (!href || !href.includes('/watch') || seen.has(href)) continue;
+      const titleEl = card.querySelector(
+        '#video-title, .yt-lockup-metadata-view-model__title, .yt-lockup-metadata-view-model-wiz__title, h3 a, h3',
+      );
+      const title = titleEl?.textContent?.trim();
+      if (!title) continue;
+      const channelEl = card.querySelector(
+        'ytd-channel-name #text, #channel-name, .yt-content-metadata-view-model__metadata-row, .yt-content-metadata-view-model-wiz__metadata-row',
+      );
+      const imgEl = card.querySelector('ytd-thumbnail img, yt-image img, img');
+      const durEl = card.querySelector(
+        'ytd-thumbnail-overlay-time-status-renderer, badge-shape .badge-shape-wiz__text, .yt-badge-shape__text',
+      );
+      const thumb = imgEl?.getAttribute('src') || imgEl?.src || '';
+      if (!thumb || thumb.startsWith('data:image/gif')) continue;
+      seen.add(href);
+      out.push({
+        href,
+        title,
+        channel: channelEl?.textContent?.trim() || 'YouTube',
+        thumb,
+        duration: durEl?.textContent?.trim() || '',
+      });
+      if (out.length >= 36) break;
+    }
+    return out;
+  }
+
+  function buildCategorizedShelves(cards) {
+    if (cards.length < 3) return null;
+    const hero = cards[0];
+    const rest = cards.slice(1);
+    const used = new Set();
+
+    const recommended = rest.slice(0, 7);
+    recommended.forEach((c) => used.add(c.href));
+
+    const musicRegex = /(official|mv|m\/v|audio|music|live|acoustic|mix|remix|cover|nhạc|ca khúc|lyric|♪)/i;
+    const music = rest.filter((c) => !used.has(c.href) && musicRegex.test(`${c.title} ${c.channel}`)).slice(0, 8);
+    music.forEach((c) => used.add(c.href));
+
+    const entRegex = /(game|gaming|gameplay|minecraft|anime|trailer|review|funny|ep\.|tập|vs|context|highlight|film|movie|kamen|sentai|power rangers)/i;
+    const entertainment = rest.filter((c) => !used.has(c.href) && entRegex.test(`${c.title} ${c.channel}`)).slice(0, 8);
+    entertainment.forEach((c) => used.add(c.href));
+
+    const discover = rest.filter((c) => !used.has(c.href));
+
+    const shelves = [];
+    if (recommended.length > 0) shelves.push({ title: 'Recommended for You', items: recommended });
+    if (music.length >= 2) shelves.push({ title: 'Music & Performances', items: music });
+    if (entertainment.length >= 2) shelves.push({ title: 'Entertainment & Gaming', items: entertainment });
+    if (discover.length > 0) {
+      shelves.push({
+        title: shelves.length > 1 ? 'More to Watch' : 'Popular on YouTube',
+        items: discover.slice(0, 10),
+      });
+    }
+    return { hero, shelves };
   }
 
   function ensureHeroBanner() {
@@ -2106,20 +2171,28 @@
     const grid = primary?.querySelector('ytd-rich-grid-renderer');
     if (!primary || !grid) return;
 
-    const nextHero = extractHeroFromDom();
-    if (!nextHero) return;
+    const cards = extractHomeFeedCards();
+    const model = buildCategorizedShelves(cards);
+    if (!model) return;
+
+    const prevCount = homeShowcaseModel
+      ? homeShowcaseModel.shelves.reduce((a, s) => a + s.items.length, 0)
+      : 0;
+    const nextCount = model.shelves.reduce((a, s) => a + s.items.length, 0);
     const changed =
-      !heroData ||
-      heroData.href !== nextHero.href ||
-      heroData.title !== nextHero.title ||
-      heroData.thumb !== nextHero.thumb;
-    heroData = nextHero;
+      !homeShowcaseModel ||
+      homeShowcaseModel.hero.href !== model.hero.href ||
+      prevCount !== nextCount;
+
+    homeShowcaseModel = model;
+    heroData = model.hero;
+    document.documentElement.classList.add('yuno-tv-home-showcase');
 
     if (!heroHost || !primary.contains(heroHost)) {
       if (heroHost) heroHost.remove();
       heroHost = document.createElement('div');
       heroHost.id = 'yuno-tv-hero-host';
-      heroHost.style.cssText = 'display:block;padding:12px 56px 10px 48px;box-sizing:border-box;';
+      heroHost.style.cssText = 'display:block;padding:24px 48px 64px 44px;box-sizing:border-box;';
       heroShadow = heroHost.attachShadow({ mode: 'open' });
       primary.insertBefore(heroHost, grid);
       renderHeroBanner();
@@ -2131,6 +2204,10 @@
   function removeHeroBanner() {
     heroFocused = false;
     heroData = null;
+    homeShowcaseModel = null;
+    homeRowIdx = -1;
+    homeColIdx = 0;
+    document.documentElement.classList.remove('yuno-tv-home-showcase');
     if (heroHost) {
       heroHost.remove();
       heroHost = null;
@@ -2139,7 +2216,8 @@
   }
 
   function renderHeroBanner() {
-    if (!heroShadow || !heroData) return;
+    if (!heroShadow || !homeShowcaseModel) return;
+    const { hero, shelves } = homeShowcaseModel;
     const esc = (s) =>
       String(s || '')
         .replace(/&/g, '&amp;')
@@ -2149,24 +2227,30 @@
     heroShadow.innerHTML = `
       <style>
         :host { all: initial; }
+        .wrap {
+          font-family: 'Inter', 'Roboto', -apple-system, sans-serif;
+          color: #f5f6f8;
+          display: flex;
+          flex-direction: column;
+          gap: 36px;
+        }
         .hero {
           position: relative;
-          height: 360px;
+          height: 390px;
           border-radius: 24px;
           overflow: hidden;
           background: #111318;
-          border: 1px solid rgba(255, 255, 255, 0.08);
+          border: 2px solid rgba(255, 255, 255, 0.08);
           display: flex;
           align-items: flex-end;
-          font-family: 'Inter', 'Roboto', -apple-system, sans-serif;
-          color: #f5f6f8;
           box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+          cursor: pointer;
           transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
         }
         .hero.focused {
-          border: 3px solid #f5f6f8;
+          border-color: #f5f6f8;
           box-shadow: 0 0 0 7px rgba(255, 51, 79, 0.45), 0 24px 60px rgba(0, 0, 0, 0.85);
-          transform: scale(1.01);
+          transform: scale(1.008);
         }
         .bg {
           position: absolute;
@@ -2174,12 +2258,12 @@
           width: 100%;
           height: 100%;
           object-fit: cover;
-          opacity: 0.72;
+          opacity: 0.74;
         }
         .scrim {
           position: absolute;
           inset: 0;
-          background: linear-gradient(90deg, #090a0d 16%, rgba(9,10,13,0.78) 54%, rgba(9,10,13,0.22) 100%),
+          background: linear-gradient(90deg, #090a0d 16%, rgba(9,10,13,0.78) 54%, rgba(9,10,13,0.18) 100%),
                       linear-gradient(0deg, #090a0d 4%, transparent 50%);
         }
         .content {
@@ -2226,26 +2310,152 @@
           cursor: pointer;
           box-shadow: 0 10px 26px rgba(255, 51, 79, 0.4);
         }
+        .shelf {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+        .shelf-title {
+          font-size: 26px;
+          font-weight: 700;
+          letter-spacing: -0.02em;
+          color: #f5f6f8;
+          margin: 0;
+        }
+        .row {
+          display: flex;
+          gap: 24px;
+          overflow-x: auto;
+          padding: 10px 6px 14px 6px;
+          scrollbar-width: none;
+        }
+        .row::-webkit-scrollbar { display: none; }
+        .card {
+          flex: 0 0 340px;
+          background: #111318;
+          border: 2px solid rgba(255, 255, 255, 0.06);
+          border-radius: 18px;
+          padding: 12px;
+          box-sizing: border-box;
+          cursor: pointer;
+          transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease, background-color 160ms ease;
+        }
+        .card:hover {
+          background: #191d24;
+          transform: translateY(-2px);
+        }
+        .card.focused {
+          background: #191d24;
+          border-color: #f5f6f8;
+          box-shadow: 0 0 0 6px rgba(255, 51, 79, 0.45), 0 18px 40px rgba(0, 0, 0, 0.8);
+          transform: scale(1.03);
+        }
+        .thumb-wrap {
+          position: relative;
+          width: 100%;
+          aspect-ratio: 16 / 9;
+          border-radius: 12px;
+          overflow: hidden;
+          background: #191d24;
+          margin-bottom: 12px;
+        }
+        .thumb-wrap img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+        }
+        .dur {
+          position: absolute;
+          right: 8px;
+          bottom: 8px;
+          padding: 3px 8px;
+          border-radius: 6px;
+          background: rgba(9, 10, 13, 0.86);
+          color: #f5f6f8;
+          font-size: 13px;
+          font-weight: 600;
+        }
+        .card-title {
+          font-size: 18px;
+          font-weight: 600;
+          line-height: 1.32;
+          color: #f5f6f8;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+          min-height: 46px;
+        }
+        .card-meta {
+          margin-top: 6px;
+          font-size: 14px;
+          color: #a5aab4;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
       </style>
-      <div class="hero ${heroFocused ? 'focused' : ''}">
-        ${heroData.thumb ? `<img class="bg" src="${esc(heroData.thumb)}" alt="" />` : ''}
-        <div class="scrim"></div>
-        <div class="content">
-          <div class="eyebrow">Featured</div>
-          <h1 class="title">${esc(heroData.title)}</h1>
-          <div class="meta">${esc(heroData.channel)}</div>
-          <button type="button" class="play-btn">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-            Play Now
-          </button>
+      <div class="wrap">
+        <div class="hero ${heroFocused && homeRowIdx === -1 ? 'focused' : ''}">
+          ${hero.thumb ? `<img class="bg" src="${esc(hero.thumb)}" alt="" />` : ''}
+          <div class="scrim"></div>
+          <div class="content">
+            <div class="eyebrow">Featured</div>
+            <h1 class="title">${esc(hero.title)}</h1>
+            <div class="meta">${esc(hero.channel)}${hero.duration ? ` · ${esc(hero.duration)}` : ''}</div>
+            <button type="button" class="play-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              Play Now
+            </button>
+          </div>
         </div>
+        ${shelves.map((shelf, rIdx) => `
+          <section class="shelf" data-row="${rIdx}">
+            <h2 class="shelf-title">${esc(shelf.title)}</h2>
+            <div class="row">
+              ${shelf.items.map((item, cIdx) => `
+                <div
+                  class="card ${heroFocused && homeRowIdx === rIdx && homeColIdx === cIdx ? 'focused' : ''}"
+                  data-row="${rIdx}"
+                  data-col="${cIdx}"
+                  data-href="${esc(item.href)}"
+                >
+                  <div class="thumb-wrap">
+                    <img src="${esc(item.thumb)}" alt="" loading="lazy" />
+                    ${item.duration ? `<span class="dur">${esc(item.duration)}</span>` : ''}
+                  </div>
+                  <div class="card-title">${esc(item.title)}</div>
+                  <div class="card-meta">${esc(item.channel)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        `).join('')}
       </div>
     `;
-    const btn = heroShadow.querySelector('.play-btn');
-    if (btn) {
-      btn.addEventListener('click', () => {
-        if (heroData?.href) window.location.assign(heroData.href);
+
+    const heroEl = heroShadow.querySelector('.hero');
+    if (heroEl) {
+      heroEl.addEventListener('click', () => {
+        if (hero?.href) window.location.assign(hero.href);
       });
+    }
+    heroShadow.querySelectorAll('.card').forEach((cardEl) => {
+      cardEl.addEventListener('click', () => {
+        const href = cardEl.getAttribute('data-href');
+        if (href) window.location.assign(href);
+      });
+    });
+
+    if (heroFocused) {
+      const target =
+        homeRowIdx === -1
+          ? heroEl
+          : heroShadow.querySelector(`.card[data-row="${homeRowIdx}"][data-col="${homeColIdx}"]`);
+      if (target) {
+        target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+      }
     }
   }
 
@@ -2283,16 +2493,13 @@
       return;
     }
 
-    if (heroFocused) {
-      if (key === 'left') {
-        heroFocused = false;
+    if (homeShowcaseModel && window.location.pathname === '/' && !isWatchPage()) {
+      const shelves = homeShowcaseModel.shelves;
+      if (!heroFocused) {
+        heroFocused = true;
+        homeRowIdx = -1;
+        homeColIdx = 0;
         renderHeroBanner();
-        railFocused = true;
-        renderNavRail();
-        return;
-      }
-      if (key === 'enter') {
-        if (heroData?.href) window.location.assign(heroData.href);
         return;
       }
       if (key === 'back') {
@@ -2301,13 +2508,55 @@
         window.history.back();
         return;
       }
-      if (key === 'down') {
-        heroFocused = false;
-        renderHeroBanner();
-        // fall through to focus first grid item
-      } else {
+      if (key === 'enter') {
+        if (homeRowIdx === -1) {
+          if (homeShowcaseModel.hero?.href) window.location.assign(homeShowcaseModel.hero.href);
+        } else {
+          const item = shelves[homeRowIdx]?.items?.[homeColIdx];
+          if (item?.href) window.location.assign(item.href);
+        }
         return;
       }
+      if (key === 'left') {
+        if (homeRowIdx === -1 || homeColIdx === 0) {
+          heroFocused = false;
+          renderHeroBanner();
+          railFocused = true;
+          renderNavRail();
+        } else {
+          homeColIdx -= 1;
+          renderHeroBanner();
+        }
+        return;
+      }
+      if (key === 'right') {
+        if (homeRowIdx >= 0 && homeColIdx + 1 < shelves[homeRowIdx].items.length) {
+          homeColIdx += 1;
+          renderHeroBanner();
+        }
+        return;
+      }
+      if (key === 'down') {
+        if (homeRowIdx + 1 < shelves.length) {
+          homeRowIdx += 1;
+          homeColIdx = Math.min(homeColIdx, shelves[homeRowIdx].items.length - 1);
+          renderHeroBanner();
+        }
+        return;
+      }
+      if (key === 'up') {
+        if (homeRowIdx > 0) {
+          homeRowIdx -= 1;
+          homeColIdx = Math.min(homeColIdx, shelves[homeRowIdx].items.length - 1);
+          renderHeroBanner();
+        } else if (homeRowIdx === 0) {
+          homeRowIdx = -1;
+          homeColIdx = 0;
+          renderHeroBanner();
+        }
+        return;
+      }
+      return;
     }
 
     const selector =
