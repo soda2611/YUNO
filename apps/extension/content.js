@@ -2017,9 +2017,11 @@
     }
   }
 
-  let homeShowcaseModel = null; // { hero, shelves: [{ title, items }] }
+  let homeShowcaseModel = null; // { heroes: [], shelves: [{ title, items }] }
   let homeRowIdx = -1; // -1 = hero, >=0 = shelf index
   let homeColIdx = 0;
+  let heroSlideIdx = 0;
+  let heroCarouselTimer = null;
 
   function extractHomeFeedCards() {
     if (window.location.pathname !== '/' || isWatchPage()) return [];
@@ -2045,6 +2047,15 @@
       const channelEl = card.querySelector(
         'ytd-channel-name #text, #channel-name, a[href^="/@"], a[href^="/channel/"], .yt-content-metadata-view-model__metadata-row span, .yt-content-metadata-view-model-wiz__metadata-row span',
       );
+      const channelLinkEl = card.querySelector('a[href^="/@"], a[href^="/channel/"]');
+      const metaRows = Array.from(
+        card.querySelectorAll('#metadata-line span, .yt-content-metadata-view-model__metadata-row, .yt-content-metadata-view-model-wiz__metadata-row'),
+      )
+        .map((n) => n.textContent?.trim())
+        .filter(Boolean);
+      const channelName = channelEl?.textContent?.trim() || 'YouTube';
+      const viewsMeta =
+        metaRows.find((t) => t !== channelName && /\d/.test(t)) || '';
       const imgEl = card.querySelector('ytd-thumbnail img, yt-image img, img');
       const durEl = card.querySelector(
         'ytd-thumbnail-overlay-time-status-renderer, badge-shape .badge-shape-wiz__text, .yt-badge-shape__text',
@@ -2065,7 +2076,9 @@
       out.push({
         href,
         title,
-        channel: channelEl?.textContent?.trim() || 'YouTube',
+        channel: channelName,
+        channelHref: channelLinkEl?.getAttribute('href') || '',
+        viewsMeta,
         thumb,
         duration: durEl?.textContent?.trim() || '',
       });
@@ -2076,8 +2089,9 @@
 
   function buildCategorizedShelves(cards) {
     if (cards.length < 4) return null;
-    const hero = cards[0];
-    const rest = cards.slice(1);
+    const heroCount = cards.length >= 10 ? 4 : cards.length >= 6 ? 3 : 1;
+    const heroes = cards.slice(0, heroCount);
+    const rest = cards.slice(heroCount);
     const used = new Set();
 
     const recommended = rest.slice(0, 8);
@@ -2108,7 +2122,7 @@
         items: discover.slice(0, 12),
       });
     }
-    return { hero, shelves };
+    return { heroes, shelves };
   }
 
   function ensureHeroBanner() {
@@ -2136,12 +2150,23 @@
     const nextCount = model.shelves.reduce((a, s) => a + s.items.length, 0);
     const changed =
       !homeShowcaseModel ||
-      homeShowcaseModel.hero?.href !== model.hero?.href ||
+      homeShowcaseModel.heroes[0]?.href !== model.heroes[0]?.href ||
       prevCount !== nextCount;
 
     homeShowcaseModel = model;
-    heroData = model.hero || null;
+    if (heroSlideIdx >= model.heroes.length) heroSlideIdx = 0;
+    heroData = model.heroes[heroSlideIdx] || null;
     document.documentElement.classList.add('yuno-tv-home-showcase');
+
+    if (!heroCarouselTimer && model.heroes.length > 1) {
+      heroCarouselTimer = setInterval(() => {
+        if (!active || isWatchPage() || window.location.pathname !== '/') return;
+        if (!homeShowcaseModel || homeShowcaseModel.heroes.length <= 1) return;
+        if (heroFocused && homeRowIdx === -1) return;
+        heroSlideIdx = (heroSlideIdx + 1) % homeShowcaseModel.heroes.length;
+        updateHeroSlideOnly();
+      }, 7000);
+    }
 
     if (!heroHost || !container.contains(heroHost)) {
       if (heroHost) heroHost.remove();
@@ -2162,12 +2187,48 @@
     homeShowcaseModel = null;
     homeRowIdx = -1;
     homeColIdx = 0;
+    heroSlideIdx = 0;
+    if (heroCarouselTimer) {
+      clearInterval(heroCarouselTimer);
+      heroCarouselTimer = null;
+    }
     document.documentElement.classList.remove('yuno-tv-home-showcase');
     if (heroHost) {
       heroHost.remove();
       heroHost = null;
       heroShadow = null;
     }
+  }
+
+  function updateHeroSlideOnly() {
+    if (!heroShadow || !homeShowcaseModel) return;
+    const hero = homeShowcaseModel.heroes[heroSlideIdx];
+    if (!hero) return;
+    heroData = hero;
+    const bgEl = heroShadow.querySelector('.hero-bg');
+    const ambEl = heroShadow.querySelector('.ambient-bg');
+    const titleEl = heroShadow.querySelector('.hero-title');
+    const metaEl = heroShadow.querySelector('.hero-meta');
+    const cardEl = heroShadow.querySelector('.hero-card');
+    const chBtn = heroShadow.querySelector('.hero-channel-btn');
+    if (bgEl) bgEl.src = hero.thumb;
+    if (ambEl) ambEl.src = hero.thumb;
+    if (titleEl) titleEl.textContent = hero.title;
+    if (metaEl) {
+      metaEl.textContent = [hero.channel, hero.viewsMeta, hero.duration].filter(Boolean).join(' · ');
+    }
+    if (cardEl) cardEl.setAttribute('data-href', hero.href);
+    if (chBtn) {
+      if (hero.channelHref) {
+        chBtn.style.display = 'inline-flex';
+        chBtn.setAttribute('data-href', hero.channelHref);
+      } else {
+        chBtn.style.display = 'none';
+      }
+    }
+    heroShadow.querySelectorAll('.hero-thumb-pill').forEach((pill, idx) => {
+      pill.classList.toggle('active', idx === heroSlideIdx);
+    });
   }
 
   function updateHomeFocusOnly() {
@@ -2186,7 +2247,8 @@
 
   function renderHeroBanner() {
     if (!heroShadow || !homeShowcaseModel) return;
-    const { hero, shelves } = homeShowcaseModel;
+    const { heroes, shelves } = homeShowcaseModel;
+    const hero = heroes[heroSlideIdx] || heroes[0];
     const esc = (s) =>
       String(s || '')
         .replace(/&/g, '&amp;')
@@ -2197,11 +2259,27 @@
       <style>
         :host { all: initial; }
         .wrap {
+          position: relative;
           font-family: 'Inter', 'Roboto', -apple-system, sans-serif;
           color: #f5f6f8;
           display: flex;
           flex-direction: column;
           gap: 44px;
+        }
+        .ambient-bg {
+          position: fixed;
+          top: 0;
+          left: 0;
+          width: 100vw;
+          height: 76vh;
+          object-fit: cover;
+          filter: blur(90px) saturate(1.35);
+          opacity: 0.2;
+          pointer-events: none;
+          z-index: -1;
+          -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0) 100%);
+          mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0) 100%);
+          transition: opacity 400ms ease;
         }
         .hero-card {
           position: relative;
@@ -2214,6 +2292,7 @@
           border: 3px solid rgba(255, 255, 255, 0.08);
           display: flex;
           align-items: flex-end;
+          justify-content: space-between;
           box-sizing: border-box;
           cursor: pointer;
           transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
@@ -2238,12 +2317,12 @@
           position: absolute;
           inset: 0;
           background: linear-gradient(90deg, rgba(9, 10, 13, 0.92) 0%, rgba(9, 10, 13, 0.56) 48%, rgba(9, 10, 13, 0.14) 100%),
-                      linear-gradient(0deg, rgba(9, 10, 13, 0.9) 0%, transparent 58%);
+                      linear-gradient(0deg, rgba(9, 10, 13, 0.92) 0%, transparent 58%);
         }
         .hero-info {
           position: relative;
           z-index: 2;
-          max-width: 64%;
+          max-width: 60%;
           padding: 44px 52px;
           display: flex;
           flex-direction: column;
@@ -2271,12 +2350,16 @@
           font-size: 18px;
           color: #d4d4d8;
         }
-        .hero-play {
+        .hero-actions {
           margin-top: 10px;
+          display: flex;
+          align-items: center;
+          gap: 14px;
+        }
+        .hero-play {
           display: inline-flex;
           align-items: center;
           gap: 10px;
-          align-self: flex-start;
           height: 52px;
           padding: 0 30px;
           border-radius: 14px;
@@ -2287,6 +2370,51 @@
           font-weight: 700;
           cursor: pointer;
           box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+        }
+        .hero-channel-btn {
+          display: inline-flex;
+          align-items: center;
+          height: 52px;
+          padding: 0 22px;
+          border-radius: 14px;
+          border: 1px solid rgba(255, 255, 255, 0.22);
+          background: rgba(17, 19, 24, 0.65);
+          backdrop-filter: blur(12px);
+          color: #f5f6f8;
+          font-size: 16px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        .hero-thumbs {
+          position: relative;
+          z-index: 2;
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 0 44px 44px 0;
+        }
+        .hero-thumb-pill {
+          width: 78px;
+          height: 44px;
+          border-radius: 10px;
+          overflow: hidden;
+          border: 2px solid rgba(255, 255, 255, 0.2);
+          opacity: 0.6;
+          cursor: pointer;
+          padding: 0;
+          background: #111318;
+          transition: opacity 160ms ease, transform 160ms ease, border-color 160ms ease;
+        }
+        .hero-thumb-pill.active {
+          opacity: 1;
+          border-color: #ffffff;
+          transform: scale(1.08);
+        }
+        .hero-thumb-pill img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
         }
         .shelf {
           display: flex;
@@ -2378,6 +2506,7 @@
         }
       </style>
       <div class="wrap">
+        ${hero ? `<img class="ambient-bg" src="${esc(hero.thumb)}" alt="" />` : ''}
         ${hero ? `
           <div class="hero-card ${heroFocused && homeRowIdx === -1 ? 'focused' : ''}" data-href="${esc(hero.href)}">
             <img class="hero-bg" src="${esc(hero.thumb)}" alt="" />
@@ -2385,12 +2514,26 @@
             <div class="hero-info">
               <div class="hero-eyebrow">Nổi bật</div>
               <h2 class="hero-title">${esc(hero.title)}</h2>
-              <div class="hero-meta">${esc(hero.channel)}${hero.duration ? ` · ${esc(hero.duration)}` : ''}</div>
-              <button type="button" class="hero-play">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-                Phát ngay
-              </button>
+              <div class="hero-meta">${esc([hero.channel, hero.viewsMeta, hero.duration].filter(Boolean).join(' · '))}</div>
+              <div class="hero-actions">
+                <button type="button" class="hero-play">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                  Phát ngay
+                </button>
+                <button type="button" class="hero-channel-btn" style="display:${hero.channelHref ? 'inline-flex' : 'none'}" data-href="${esc(hero.channelHref)}">
+                  Xem kênh
+                </button>
+              </div>
             </div>
+            ${heroes.length > 1 ? `
+              <div class="hero-thumbs">
+                ${heroes.map((h, idx) => `
+                  <button type="button" class="hero-thumb-pill ${idx === heroSlideIdx ? 'active' : ''}" data-slide="${idx}">
+                    <img src="${esc(h.thumb)}" alt="" />
+                  </button>
+                `).join('')}
+              </div>
+            ` : ''}
           </div>
         ` : ''}
         ${shelves.map((shelf, rIdx) => `
@@ -2421,9 +2564,25 @@
     const heroEl = heroShadow.querySelector('.hero-card');
     if (heroEl) {
       heroEl.addEventListener('click', () => {
-        if (hero?.href) window.location.assign(hero.href);
+        const href = heroEl.getAttribute('data-href');
+        if (href) window.location.assign(href);
       });
     }
+    const chBtn = heroShadow.querySelector('.hero-channel-btn');
+    if (chBtn) {
+      chBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const chHref = chBtn.getAttribute('data-href');
+        if (chHref) window.location.assign(chHref);
+      });
+    }
+    heroShadow.querySelectorAll('.hero-thumb-pill').forEach((pill) => {
+      pill.addEventListener('click', (e) => {
+        e.stopPropagation();
+        heroSlideIdx = Number(pill.getAttribute('data-slide')) || 0;
+        updateHeroSlideOnly();
+      });
+    });
     heroShadow.querySelectorAll('.card').forEach((cardEl) => {
       cardEl.addEventListener('click', () => {
         const href = cardEl.getAttribute('data-href');
@@ -2492,7 +2651,8 @@
       }
       if (key === 'enter') {
         if (homeRowIdx === -1) {
-          if (homeShowcaseModel.hero?.href) window.location.assign(homeShowcaseModel.hero.href);
+          const activeHero = homeShowcaseModel.heroes[heroSlideIdx];
+          if (activeHero?.href) window.location.assign(activeHero.href);
         } else {
           const item = shelves[homeRowIdx]?.items?.[homeColIdx];
           if (item?.href) window.location.assign(item.href);
@@ -2500,14 +2660,20 @@
         return;
       }
       if (key === 'left') {
-        if (homeRowIdx >= 0 && homeColIdx > 0) {
+        if (homeRowIdx === -1 && homeShowcaseModel.heroes.length > 1) {
+          heroSlideIdx = (heroSlideIdx - 1 + homeShowcaseModel.heroes.length) % homeShowcaseModel.heroes.length;
+          updateHeroSlideOnly();
+        } else if (homeRowIdx >= 0 && homeColIdx > 0) {
           homeColIdx -= 1;
           updateHomeFocusOnly();
         }
         return;
       }
       if (key === 'right') {
-        if (homeRowIdx >= 0 && homeColIdx + 1 < shelves[homeRowIdx].items.length) {
+        if (homeRowIdx === -1 && homeShowcaseModel.heroes.length > 1) {
+          heroSlideIdx = (heroSlideIdx + 1) % homeShowcaseModel.heroes.length;
+          updateHeroSlideOnly();
+        } else if (homeRowIdx >= 0 && homeColIdx + 1 < shelves[homeRowIdx].items.length) {
           homeColIdx += 1;
           updateHomeFocusOnly();
         }
