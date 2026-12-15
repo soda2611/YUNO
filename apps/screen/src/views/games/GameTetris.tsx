@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Blocks, RotateCcw, Trophy } from 'lucide-react';
 import type { NativeGameProps } from './types';
 
-const COLS = 10;
+const COLS = 14;
 const ROWS = 20;
 
 const SHAPES: Array<{ matrix: number[][]; color: string }> = [
@@ -266,7 +266,7 @@ export function GameTetris({ lastDpad, lastGameInput, onBack }: NativeGameProps)
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center bg-[#0A0A0C] px-8 py-6 text-white">
-      <div className="mb-4 flex w-full max-w-xl items-center justify-between">
+      <div className="mb-4 flex w-full max-w-4xl items-center justify-between">
         <button
           type="button"
           onClick={onBack}
@@ -292,9 +292,9 @@ export function GameTetris({ lastDpad, lastGameInput, onBack }: NativeGameProps)
         </div>
       </div>
 
-      <div className="flex items-start gap-6">
+      <div className="flex items-stretch gap-8">
         <div
-          className="relative grid h-[min(76vh,680px)] aspect-[1/2] overflow-hidden rounded-3xl border border-white/15 bg-[#111116] p-2 shadow-2xl"
+          className="relative grid h-[min(80vh,740px)] aspect-[14/20] overflow-hidden rounded-3xl border border-white/15 bg-[#111116] p-2.5 shadow-2xl"
           style={{
             gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))`,
             gridTemplateRows: `repeat(${ROWS}, minmax(0, 1fr))`,
@@ -329,27 +329,49 @@ export function GameTetris({ lastDpad, lastGameInput, onBack }: NativeGameProps)
           )}
         </div>
 
-        <div className="hidden w-36 flex-col gap-4 rounded-3xl border border-white/10 bg-[#141418] p-4 sm:flex">
-          <div className="text-[11px] font-semibold uppercase tracking-widest text-zinc-400">
-            Next
+        <div className="hidden w-56 flex-col justify-between rounded-3xl border border-white/10 bg-[#141418] p-5 sm:flex">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-widest text-zinc-400">
+              Next Piece
+            </div>
+            <div className="mt-3 grid grid-cols-4 gap-1.5 rounded-2xl bg-[#0D0D12] p-4">
+              {Array.from({ length: 16 }).map((_, idx) => {
+                const r = Math.floor(idx / 4);
+                const c = idx % 4;
+                const filled = nextPiece.matrix[r]?.[c] === 1;
+                return (
+                  <div
+                    key={idx}
+                    className={`aspect-square rounded-[4px] ${
+                      filled ? nextPiece.color : 'bg-transparent'
+                    }`}
+                  />
+                );
+              })}
+            </div>
           </div>
-          <div className="grid grid-cols-4 gap-1 py-2">
-            {Array.from({ length: 16 }).map((_, idx) => {
-              const r = Math.floor(idx / 4);
-              const c = idx % 4;
-              const filled = nextPiece.matrix[r]?.[c] === 1;
-              return (
-                <div
-                  key={idx}
-                  className={`aspect-square rounded-[3px] ${
-                    filled ? nextPiece.color : 'bg-transparent'
-                  }`}
-                />
-              );
-            })}
-          </div>
-          <div className="border-t border-white/10 pt-3 font-mono text-xs text-zinc-400">
-            Lines <div className="mt-0.5 text-lg font-bold text-white">{lines}</div>
+
+          <div className="space-y-4 border-t border-white/10 pt-4 font-mono">
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-zinc-400">Score</div>
+              <div className="mt-0.5 text-2xl font-bold text-white">{score}</div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <div className="text-[11px] uppercase tracking-wider text-zinc-400">Lines</div>
+                <div className="mt-0.5 text-lg font-bold text-white">{lines}</div>
+              </div>
+              <div>
+                <div className="text-[11px] uppercase tracking-wider text-zinc-400">Level</div>
+                <div className="mt-0.5 text-lg font-bold text-sky-400">
+                  {1 + Math.floor(lines / 5)}
+                </div>
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-zinc-400">Best</div>
+              <div className="mt-0.5 text-lg font-bold text-amber-400">{best}</div>
+            </div>
           </div>
         </div>
       </div>
