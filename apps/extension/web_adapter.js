@@ -69,7 +69,7 @@
       html.yuno-ytm-tv *::-webkit-scrollbar {
         display: none !important;
       }
-      html.yuno-ytm-tv.yuno-ytm-playing ytmusic-app {
+      html.yuno-ytm-tv ytmusic-app {
         opacity: 0 !important;
         pointer-events: none !important;
       }
@@ -79,7 +79,7 @@
   }
 
   function removeTvCss() {
-    document.documentElement.classList.remove('yuno-ytm-tv', 'yuno-ytm-playing');
+    document.documentElement.classList.remove('yuno-ytm-tv');
     if (styleEl) {
       styleEl.remove();
       styleEl = null;
@@ -422,13 +422,6 @@
     const title = domTrack.title || sessionTrack?.title || '';
     const artist = domTrack.title ? domTrack.artist : sessionTrack?.channelTitle || '';
     const art = domTrack.thumbnailUrl || sessionTrack?.thumbnailUrl || '';
-    const hasTrack = Boolean(title || getVideoIdFromUrl());
-    document.documentElement.classList.toggle('yuno-ytm-playing', hasTrack);
-    const hostEl = document.getElementById('yuno-ytm-tv-host');
-    if (hostEl) {
-      hostEl.style.display = hasTrack ? 'block' : 'none';
-    }
-    if (!hasTrack) return;
 
     const pairedCount = latestSession?.connectedDevices?.length ?? null;
     if (pairedCount === 0 && latestSession?.pairing?.code) {

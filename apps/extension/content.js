@@ -326,7 +326,29 @@
   }
 
   function renderIdleCanvas() {
-    removeIdleCanvas();
+    if (!active || isWatchPage()) return;
+    const refs = ensureIdleCanvas();
+    refs.idleClock.textContent = formatClock();
+    if (latestSession?.deviceName) {
+      refs.deviceName.textContent = latestSession.deviceName;
+    }
+    const code = latestSession?.pairing?.code;
+    if (code) {
+      refs.idleCode.textContent = `${code.slice(0, 3)} ${code.slice(3)}`;
+    }
+    if (latestQrSvg && latestQrSvg !== lastIdleQrSvg) {
+      lastIdleQrSvg = latestQrSvg;
+      refs.qrBox.innerHTML = latestQrSvg;
+    }
+    const paired = latestSession?.connectedDevices?.length ?? 0;
+    const online =
+      latestSession?.connectedDevices?.filter((d) => d.connected).length ?? 0;
+    refs.idleStatus.textContent =
+      online > 0
+        ? 'Connected — pick a video on your phone'
+        : paired > 0
+          ? 'Ready — pick a video on your phone'
+          : 'Ready — scan QR with your phone';
   }
 
   function removeHud() {
@@ -1840,7 +1862,8 @@
         'yuno-cursor-hidden',
       );
       removeHud();
-      removeIdleCanvas();
+      document.documentElement.classList.add('yuno-tv-idle');
+      renderIdleCanvas();
       if (!domObserver) {
         domObserver = new MutationObserver(() => {
           if (!active) return;
