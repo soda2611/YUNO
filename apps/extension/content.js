@@ -2091,7 +2091,7 @@
   }
 
   let homeShowcaseModel = null; // { hero, shelves: [{ title, items }] }
-  let homeRowIdx = -1; // -1 = hero, >=0 = shelf index
+  let homeRowIdx = 0; // shelf index
   let homeColIdx = 0;
 
   function extractHomeFeedCards() {
@@ -2138,34 +2138,37 @@
 
   function buildCategorizedShelves(cards) {
     if (cards.length < 3) return null;
-    const hero = cards[0];
-    const rest = cards.slice(1);
     const used = new Set();
 
-    const recommended = rest.slice(0, 7);
+    const recommended = cards.slice(0, 8);
     recommended.forEach((c) => used.add(c.href));
 
     const musicRegex = /(official|mv|m\/v|audio|music|live|acoustic|mix|remix|cover|nhạc|ca khúc|lyric|♪)/i;
-    const music = rest.filter((c) => !used.has(c.href) && musicRegex.test(`${c.title} ${c.channel}`)).slice(0, 8);
+    const music = cards.filter((c) => !used.has(c.href) && musicRegex.test(`${c.title} ${c.channel}`)).slice(0, 10);
     music.forEach((c) => used.add(c.href));
 
     const entRegex = /(game|gaming|gameplay|minecraft|anime|trailer|review|funny|ep\.|tập|vs|context|highlight|film|movie|kamen|sentai|power rangers)/i;
-    const entertainment = rest.filter((c) => !used.has(c.href) && entRegex.test(`${c.title} ${c.channel}`)).slice(0, 8);
+    const entertainment = cards.filter((c) => !used.has(c.href) && entRegex.test(`${c.title} ${c.channel}`)).slice(0, 10);
     entertainment.forEach((c) => used.add(c.href));
 
-    const discover = rest.filter((c) => !used.has(c.href));
+    const techRegex = /(windows|mac|iphone|ios|android|pc|cpu|gpu|code|ai|tech|setup|laptop|review|công nghệ|máy tính|lập trình)/i;
+    const tech = cards.filter((c) => !used.has(c.href) && techRegex.test(`${c.title} ${c.channel}`)).slice(0, 10);
+    tech.forEach((c) => used.add(c.href));
+
+    const discover = cards.filter((c) => !used.has(c.href));
 
     const shelves = [];
-    if (recommended.length > 0) shelves.push({ title: 'Recommended for You', items: recommended });
-    if (music.length >= 2) shelves.push({ title: 'Music & Performances', items: music });
-    if (entertainment.length >= 2) shelves.push({ title: 'Entertainment & Gaming', items: entertainment });
+    if (recommended.length > 0) shelves.push({ title: 'Đề xuất cho bạn', items: recommended });
+    if (music.length >= 2) shelves.push({ title: 'Âm nhạc & MV', items: music });
+    if (entertainment.length >= 2) shelves.push({ title: 'Giải trí & Trò chơi', items: entertainment });
+    if (tech.length >= 2) shelves.push({ title: 'Công nghệ & Kiến thức', items: tech });
     if (discover.length > 0) {
       shelves.push({
-        title: shelves.length > 1 ? 'More to Watch' : 'Popular on YouTube',
-        items: discover.slice(0, 10),
+        title: shelves.length > 1 ? 'Khám phá thêm' : 'Phổ biến trên YouTube',
+        items: discover.slice(0, 12),
       });
     }
-    return { hero, shelves };
+    return { shelves };
   }
 
   function ensureHeroBanner() {
@@ -2179,9 +2182,9 @@
     const browse =
       document.querySelector('ytd-browse[page-subtype="home"]:not([hidden])') ||
       document.querySelector('ytd-browse:not([hidden])');
-    const primary = browse?.querySelector('#primary');
-    const grid = primary?.querySelector('ytd-rich-grid-renderer');
-    if (!primary || !grid) return;
+    const grid = browse?.querySelector('ytd-rich-grid-renderer');
+    const container = grid?.parentElement;
+    if (!container || !grid) return;
 
     const cards = extractHomeFeedCards();
     const model = buildCategorizedShelves(cards);
@@ -2193,20 +2196,20 @@
     const nextCount = model.shelves.reduce((a, s) => a + s.items.length, 0);
     const changed =
       !homeShowcaseModel ||
-      homeShowcaseModel.hero.href !== model.hero.href ||
+      homeShowcaseModel.shelves[0]?.items[0]?.href !== model.shelves[0]?.items[0]?.href ||
       prevCount !== nextCount;
 
     homeShowcaseModel = model;
-    heroData = model.hero;
+    heroData = model.shelves[0]?.items[0] || null;
     document.documentElement.classList.add('yuno-tv-home-showcase');
 
-    if (!heroHost || !primary.contains(heroHost)) {
+    if (!heroHost || !container.contains(heroHost)) {
       if (heroHost) heroHost.remove();
       heroHost = document.createElement('div');
       heroHost.id = 'yuno-tv-hero-host';
-      heroHost.style.cssText = 'display:block;padding:24px 48px 64px 44px;box-sizing:border-box;';
+      heroHost.style.cssText = 'display:block;padding:28px 56px 72px 48px;box-sizing:border-box;';
       heroShadow = heroHost.attachShadow({ mode: 'open' });
-      primary.insertBefore(heroHost, grid);
+      container.insertBefore(heroHost, grid);
       renderHeroBanner();
     } else if (changed) {
       renderHeroBanner();
@@ -2217,7 +2220,7 @@
     heroFocused = false;
     heroData = null;
     homeShowcaseModel = null;
-    homeRowIdx = -1;
+    homeRowIdx = 0;
     homeColIdx = 0;
     document.documentElement.classList.remove('yuno-tv-home-showcase');
     if (heroHost) {
@@ -2229,7 +2232,7 @@
 
   function renderHeroBanner() {
     if (!heroShadow || !homeShowcaseModel) return;
-    const { hero, shelves } = homeShowcaseModel;
+    const { shelves } = homeShowcaseModel;
     const esc = (s) =>
       String(s || '')
         .replace(/&/g, '&amp;')
@@ -2244,88 +2247,12 @@
           color: #f5f6f8;
           display: flex;
           flex-direction: column;
-          gap: 36px;
-        }
-        .hero {
-          position: relative;
-          height: 390px;
-          border-radius: 24px;
-          overflow: hidden;
-          background: #111318;
-          border: 2px solid rgba(255, 255, 255, 0.08);
-          display: flex;
-          align-items: flex-end;
-          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-          cursor: pointer;
-          transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
-        }
-        .hero.focused {
-          border-color: #f5f6f8;
-          box-shadow: 0 0 0 7px rgba(255, 51, 79, 0.45), 0 24px 60px rgba(0, 0, 0, 0.85);
-          transform: scale(1.008);
-        }
-        .bg {
-          position: absolute;
-          inset: 0;
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          opacity: 0.74;
-        }
-        .scrim {
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(90deg, #090a0d 16%, rgba(9,10,13,0.78) 54%, rgba(9,10,13,0.18) 100%),
-                      linear-gradient(0deg, #090a0d 4%, transparent 50%);
-        }
-        .content {
-          position: relative;
-          z-index: 2;
-          max-width: 68%;
-          padding: 36px 44px;
-        }
-        .eyebrow {
-          font-size: 13px;
-          font-weight: 700;
-          letter-spacing: 0.16em;
-          text-transform: uppercase;
-          color: #ff334f;
-          margin-bottom: 10px;
-        }
-        .title {
-          font-size: 40px;
-          font-weight: 700;
-          line-height: 1.15;
-          margin: 0 0 12px 0;
-          display: -webkit-box;
-          -webkit-line-clamp: 2;
-          -webkit-box-orient: vertical;
-          overflow: hidden;
-        }
-        .meta {
-          font-size: 17px;
-          color: #a5aab4;
-          margin-bottom: 22px;
-        }
-        .play-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 10px;
-          height: 48px;
-          padding: 0 26px;
-          border-radius: 14px;
-          border: none;
-          background: #ff334f;
-          color: #ffffff;
-          font-size: 17px;
-          font-weight: 600;
-          cursor: pointer;
-          box-shadow: 0 10px 26px rgba(255, 51, 79, 0.4);
+          gap: 34px;
         }
         .shelf {
           display: flex;
           flex-direction: column;
-          gap: 16px;
+          gap: 14px;
         }
         .shelf-title {
           font-size: 26px;
@@ -2336,14 +2263,14 @@
         }
         .row {
           display: flex;
-          gap: 24px;
+          gap: 22px;
           overflow-x: auto;
-          padding: 10px 6px 14px 6px;
+          padding: 8px 6px 14px 6px;
           scrollbar-width: none;
         }
         .row::-webkit-scrollbar { display: none; }
         .card {
-          flex: 0 0 340px;
+          flex: 0 0 330px;
           background: #111318;
           border: 2px solid rgba(255, 255, 255, 0.06);
           border-radius: 18px;
@@ -2409,19 +2336,6 @@
         }
       </style>
       <div class="wrap">
-        <div class="hero ${heroFocused && homeRowIdx === -1 ? 'focused' : ''}">
-          ${hero.thumb ? `<img class="bg" src="${esc(hero.thumb)}" alt="" />` : ''}
-          <div class="scrim"></div>
-          <div class="content">
-            <div class="eyebrow">Featured</div>
-            <h1 class="title">${esc(hero.title)}</h1>
-            <div class="meta">${esc(hero.channel)}${hero.duration ? ` · ${esc(hero.duration)}` : ''}</div>
-            <button type="button" class="play-btn">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-              Play Now
-            </button>
-          </div>
-        </div>
         ${shelves.map((shelf, rIdx) => `
           <section class="shelf" data-row="${rIdx}">
             <h2 class="shelf-title">${esc(shelf.title)}</h2>
@@ -2447,12 +2361,6 @@
       </div>
     `;
 
-    const heroEl = heroShadow.querySelector('.hero');
-    if (heroEl) {
-      heroEl.addEventListener('click', () => {
-        if (hero?.href) window.location.assign(hero.href);
-      });
-    }
     heroShadow.querySelectorAll('.card').forEach((cardEl) => {
       cardEl.addEventListener('click', () => {
         const href = cardEl.getAttribute('data-href');
@@ -2461,10 +2369,9 @@
     });
 
     if (heroFocused) {
-      const target =
-        homeRowIdx === -1
-          ? heroEl
-          : heroShadow.querySelector(`.card[data-row="${homeRowIdx}"][data-col="${homeColIdx}"]`);
+      const target = heroShadow.querySelector(
+        `.card[data-row="${homeRowIdx}"][data-col="${homeColIdx}"]`,
+      );
       if (target) {
         target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
       }
@@ -2508,8 +2415,13 @@
     if (homeShowcaseModel && window.location.pathname === '/' && !isWatchPage()) {
       const shelves = homeShowcaseModel.shelves;
       if (!heroFocused) {
+        if (key === 'left') {
+          railFocused = true;
+          renderNavRail();
+          return;
+        }
         heroFocused = true;
-        homeRowIdx = -1;
+        homeRowIdx = 0;
         homeColIdx = 0;
         renderHeroBanner();
         return;
@@ -2521,16 +2433,12 @@
         return;
       }
       if (key === 'enter') {
-        if (homeRowIdx === -1) {
-          if (homeShowcaseModel.hero?.href) window.location.assign(homeShowcaseModel.hero.href);
-        } else {
-          const item = shelves[homeRowIdx]?.items?.[homeColIdx];
-          if (item?.href) window.location.assign(item.href);
-        }
+        const item = shelves[homeRowIdx]?.items?.[homeColIdx];
+        if (item?.href) window.location.assign(item.href);
         return;
       }
       if (key === 'left') {
-        if (homeRowIdx === -1 || homeColIdx === 0) {
+        if (homeColIdx === 0) {
           heroFocused = false;
           renderHeroBanner();
           railFocused = true;
@@ -2542,7 +2450,7 @@
         return;
       }
       if (key === 'right') {
-        if (homeRowIdx >= 0 && homeColIdx + 1 < shelves[homeRowIdx].items.length) {
+        if (homeColIdx + 1 < shelves[homeRowIdx].items.length) {
           homeColIdx += 1;
           renderHeroBanner();
         }
@@ -2560,10 +2468,6 @@
         if (homeRowIdx > 0) {
           homeRowIdx -= 1;
           homeColIdx = Math.min(homeColIdx, shelves[homeRowIdx].items.length - 1);
-          renderHeroBanner();
-        } else if (homeRowIdx === 0) {
-          homeRowIdx = -1;
-          homeColIdx = 0;
           renderHeroBanner();
         }
         return;

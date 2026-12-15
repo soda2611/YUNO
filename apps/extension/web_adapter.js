@@ -71,31 +71,55 @@
       html.yuno-ytm-tv *::-webkit-scrollbar {
         display: none !important;
       }
-      html.yuno-ytm-tv:not(.yuno-ytm-playing) ytmusic-app {
+      html.yuno-ytm-tv:not(.yuno-ytm-playing) ytmusic-app,
+      html.yuno-ytm-tv:not(.yuno-ytm-playing) ytmusic-app-layout {
         margin-left: 80px !important;
         width: calc(100% - 80px) !important;
+        padding-top: 0 !important;
         --ytmusic-nav-bar-height: 0px !important;
       }
       html.yuno-ytm-tv ytmusic-nav-bar,
+      html.yuno-ytm-tv #nav-bar-background,
+      html.yuno-ytm-tv ytmusic-app-layout > #header,
+      html.yuno-ytm-tv ytmusic-fullbleed-thumbnail-renderer,
       html.yuno-ytm-tv ytmusic-guide-renderer,
       html.yuno-ytm-tv #mini-guide-background,
       html.yuno-ytm-tv ytmusic-chip-cloud-renderer,
       html.yuno-ytm-tv ytmusic-background-promo-renderer,
       html.yuno-ytm-tv ytmusic-menu-renderer,
       html.yuno-ytm-tv ytmusic-carousel-shelf-basic-header-renderer #more-content-button,
+      html.yuno-ytm-tv ytmusic-carousel #left-arrow-button,
+      html.yuno-ytm-tv ytmusic-carousel #right-arrow-button,
+      html.yuno-ytm-tv .previous-items-button,
+      html.yuno-ytm-tv .next-items-button,
       html.yuno-ytm-tv ytmusic-mealbar-promo-renderer {
         display: none !important;
+      }
+      html.yuno-ytm-tv ytmusic-browse-response,
+      html.yuno-ytm-tv ytmusic-search-page,
+      html.yuno-ytm-tv ytmusic-immersive-carousel-shelf-renderer,
+      html.yuno-ytm-tv ytmusic-carousel-shelf-renderer {
+        background: transparent !important;
       }
       html.yuno-ytm-tv ytmusic-browse-response,
       html.yuno-ytm-tv ytmusic-search-page {
         padding: 28px 56px 72px 48px !important;
         box-sizing: border-box !important;
       }
+      html.yuno-ytm-tv ytmusic-carousel-shelf-basic-header-renderer .title,
+      html.yuno-ytm-tv ytmusic-shelf-renderer .title {
+        font-size: 26px !important;
+        font-weight: 700 !important;
+        color: #f5f6f8 !important;
+        letter-spacing: -0.02em !important;
+      }
       html.yuno-ytm-tv ytmusic-two-row-item-renderer {
         background: #111318 !important;
         border: 1px solid rgba(255, 255, 255, 0.06) !important;
         border-radius: 18px !important;
         padding: 12px !important;
+        box-sizing: border-box !important;
+        overflow: hidden !important;
         transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease !important;
       }
       html.yuno-ytm-tv ytmusic-two-row-item-renderer ytmusic-thumbnail-renderer {
