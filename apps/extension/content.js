@@ -2018,7 +2018,7 @@
   }
 
   let homeShowcaseModel = null; // { hero, shelves: [{ title, items }] }
-  let homeRowIdx = 0; // shelf index
+  let homeRowIdx = -1; // -1 = hero, >=0 = shelf index
   let homeColIdx = 0;
 
   function extractHomeFeedCards() {
@@ -2075,25 +2075,27 @@
   }
 
   function buildCategorizedShelves(cards) {
-    if (cards.length < 3) return null;
+    if (cards.length < 4) return null;
+    const hero = cards[0];
+    const rest = cards.slice(1);
     const used = new Set();
 
-    const recommended = cards.slice(0, 8);
+    const recommended = rest.slice(0, 8);
     recommended.forEach((c) => used.add(c.href));
 
     const musicRegex = /(official|mv|m\/v|audio|music|live|acoustic|mix|remix|cover|nhạc|ca khúc|lyric|♪)/i;
-    const music = cards.filter((c) => !used.has(c.href) && musicRegex.test(`${c.title} ${c.channel}`)).slice(0, 10);
+    const music = rest.filter((c) => !used.has(c.href) && musicRegex.test(`${c.title} ${c.channel}`)).slice(0, 10);
     music.forEach((c) => used.add(c.href));
 
     const entRegex = /(game|gaming|gameplay|minecraft|anime|trailer|review|funny|ep\.|tập|vs|context|highlight|film|movie|kamen|sentai|power rangers)/i;
-    const entertainment = cards.filter((c) => !used.has(c.href) && entRegex.test(`${c.title} ${c.channel}`)).slice(0, 10);
+    const entertainment = rest.filter((c) => !used.has(c.href) && entRegex.test(`${c.title} ${c.channel}`)).slice(0, 10);
     entertainment.forEach((c) => used.add(c.href));
 
     const techRegex = /(windows|mac|iphone|ios|android|pc|cpu|gpu|code|ai|tech|setup|laptop|review|công nghệ|máy tính|lập trình)/i;
-    const tech = cards.filter((c) => !used.has(c.href) && techRegex.test(`${c.title} ${c.channel}`)).slice(0, 10);
+    const tech = rest.filter((c) => !used.has(c.href) && techRegex.test(`${c.title} ${c.channel}`)).slice(0, 10);
     tech.forEach((c) => used.add(c.href));
 
-    const discover = cards.filter((c) => !used.has(c.href));
+    const discover = rest.filter((c) => !used.has(c.href));
 
     const shelves = [];
     if (recommended.length > 0) shelves.push({ title: 'Đề xuất cho bạn', items: recommended });
@@ -2106,7 +2108,7 @@
         items: discover.slice(0, 12),
       });
     }
-    return { shelves };
+    return { hero, shelves };
   }
 
   function ensureHeroBanner() {
@@ -2134,11 +2136,11 @@
     const nextCount = model.shelves.reduce((a, s) => a + s.items.length, 0);
     const changed =
       !homeShowcaseModel ||
-      homeShowcaseModel.shelves[0]?.items[0]?.href !== model.shelves[0]?.items[0]?.href ||
+      homeShowcaseModel.hero?.href !== model.hero?.href ||
       prevCount !== nextCount;
 
     homeShowcaseModel = model;
-    heroData = model.shelves[0]?.items[0] || null;
+    heroData = model.hero || null;
     document.documentElement.classList.add('yuno-tv-home-showcase');
 
     if (!heroHost || !container.contains(heroHost)) {
@@ -2158,7 +2160,7 @@
     heroFocused = false;
     heroData = null;
     homeShowcaseModel = null;
-    homeRowIdx = 0;
+    homeRowIdx = -1;
     homeColIdx = 0;
     document.documentElement.classList.remove('yuno-tv-home-showcase');
     if (heroHost) {
@@ -2170,11 +2172,12 @@
 
   function updateHomeFocusOnly() {
     if (!heroShadow) return;
-    heroShadow.querySelectorAll('.card.focused').forEach((el) => el.classList.remove('focused'));
+    heroShadow.querySelectorAll('.card.focused, .hero-card.focused').forEach((el) => el.classList.remove('focused'));
     if (!heroFocused) return;
-    const target = heroShadow.querySelector(
-      `.card[data-row="${homeRowIdx}"][data-col="${homeColIdx}"]`,
-    );
+    const target =
+      homeRowIdx === -1
+        ? heroShadow.querySelector('.hero-card')
+        : heroShadow.querySelector(`.card[data-row="${homeRowIdx}"][data-col="${homeColIdx}"]`);
     if (target) {
       target.classList.add('focused');
       target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
@@ -2183,7 +2186,7 @@
 
   function renderHeroBanner() {
     if (!heroShadow || !homeShowcaseModel) return;
-    const { shelves } = homeShowcaseModel;
+    const { hero, shelves } = homeShowcaseModel;
     const esc = (s) =>
       String(s || '')
         .replace(/&/g, '&amp;')
@@ -2199,6 +2202,89 @@
           display: flex;
           flex-direction: column;
           gap: 44px;
+        }
+        .hero-card {
+          display: flex;
+          align-items: center;
+          gap: 32px;
+          background: #111318;
+          border: 3px solid rgba(255, 255, 255, 0.06);
+          border-radius: 22px;
+          padding: 20px;
+          box-sizing: border-box;
+          cursor: pointer;
+          transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease, background-color 160ms ease;
+        }
+        .hero-card:hover {
+          background: #191d24;
+          transform: translateY(-2px);
+        }
+        .hero-card.focused {
+          background: #191d24;
+          border-color: #ff334f;
+          box-shadow: 0 22px 48px rgba(0, 0, 0, 0.85);
+          transform: scale(1.015);
+        }
+        .hero-thumb-wrap {
+          position: relative;
+          flex: 0 0 520px;
+          width: 520px;
+          height: 292px;
+          border-radius: 16px;
+          overflow: hidden;
+          background: #191d24;
+        }
+        .hero-thumb-wrap img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+        }
+        .hero-info {
+          flex: 1;
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          gap: 12px;
+        }
+        .hero-eyebrow {
+          font-size: 13px;
+          font-weight: 700;
+          letter-spacing: 0.16em;
+          text-transform: uppercase;
+          color: #ff334f;
+        }
+        .hero-title {
+          font-size: 30px;
+          font-weight: 700;
+          line-height: 1.25;
+          color: #f5f6f8;
+          margin: 0;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+        .hero-meta {
+          font-size: 17px;
+          color: #a5aab4;
+        }
+        .hero-play {
+          margin-top: 8px;
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          align-self: flex-start;
+          height: 46px;
+          padding: 0 24px;
+          border-radius: 14px;
+          border: none;
+          background: #ff334f;
+          color: #ffffff;
+          font-size: 16px;
+          font-weight: 600;
+          cursor: pointer;
         }
         .shelf {
           display: flex;
@@ -2290,6 +2376,23 @@
         }
       </style>
       <div class="wrap">
+        ${hero ? `
+          <div class="hero-card ${heroFocused && homeRowIdx === -1 ? 'focused' : ''}" data-href="${esc(hero.href)}">
+            <div class="hero-thumb-wrap">
+              <img src="${esc(hero.thumb)}" alt="" />
+              ${hero.duration ? `<span class="dur">${esc(hero.duration)}</span>` : ''}
+            </div>
+            <div class="hero-info">
+              <div class="hero-eyebrow">Nổi bật</div>
+              <h2 class="hero-title">${esc(hero.title)}</h2>
+              <div class="hero-meta">${esc(hero.channel)}</div>
+              <button type="button" class="hero-play">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                Phát ngay
+              </button>
+            </div>
+          </div>
+        ` : ''}
         ${shelves.map((shelf, rIdx) => `
           <section class="shelf" data-row="${rIdx}">
             <h2 class="shelf-title">${esc(shelf.title)}</h2>
@@ -2315,6 +2418,12 @@
       </div>
     `;
 
+    const heroEl = heroShadow.querySelector('.hero-card');
+    if (heroEl) {
+      heroEl.addEventListener('click', () => {
+        if (hero?.href) window.location.assign(hero.href);
+      });
+    }
     heroShadow.querySelectorAll('.card').forEach((cardEl) => {
       cardEl.addEventListener('click', () => {
         const href = cardEl.getAttribute('data-href');
@@ -2370,7 +2479,7 @@
       const shelves = homeShowcaseModel.shelves;
       if (!heroFocused) {
         heroFocused = true;
-        homeRowIdx = 0;
+        homeRowIdx = -1;
         homeColIdx = 0;
         updateHomeFocusOnly();
         return;
@@ -2382,19 +2491,23 @@
         return;
       }
       if (key === 'enter') {
-        const item = shelves[homeRowIdx]?.items?.[homeColIdx];
-        if (item?.href) window.location.assign(item.href);
+        if (homeRowIdx === -1) {
+          if (homeShowcaseModel.hero?.href) window.location.assign(homeShowcaseModel.hero.href);
+        } else {
+          const item = shelves[homeRowIdx]?.items?.[homeColIdx];
+          if (item?.href) window.location.assign(item.href);
+        }
         return;
       }
       if (key === 'left') {
-        if (homeColIdx > 0) {
+        if (homeRowIdx >= 0 && homeColIdx > 0) {
           homeColIdx -= 1;
           updateHomeFocusOnly();
         }
         return;
       }
       if (key === 'right') {
-        if (homeColIdx + 1 < shelves[homeRowIdx].items.length) {
+        if (homeRowIdx >= 0 && homeColIdx + 1 < shelves[homeRowIdx].items.length) {
           homeColIdx += 1;
           updateHomeFocusOnly();
         }
@@ -2412,6 +2525,10 @@
         if (homeRowIdx > 0) {
           homeRowIdx -= 1;
           homeColIdx = Math.min(homeColIdx, shelves[homeRowIdx].items.length - 1);
+          updateHomeFocusOnly();
+        } else if (homeRowIdx === 0) {
+          homeRowIdx = -1;
+          homeColIdx = 0;
           updateHomeFocusOnly();
         }
         return;
