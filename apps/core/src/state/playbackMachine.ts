@@ -943,7 +943,10 @@ export class PlaybackEngine {
         }
         this.state.activeApp = appId;
         if (appId === 'games') {
-          this.state.gamepadProfile = 'dpad';
+          this.state.gamepadProfile =
+            url === 'tetris' || url === 'flappy' || url === 'dino'
+              ? 'arcade'
+              : 'dpad';
         } else if (appId === 'web' && url) {
           this.state.gamepadProfile = inferGamepadProfileForUrl(url);
         }

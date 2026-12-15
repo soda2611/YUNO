@@ -397,11 +397,17 @@ export function TvRemoteView({
               <button
                 key={game.id}
                 type="button"
-                onClick={() =>
-                  onLaunchWebGame
-                    ? onLaunchWebGame(game.url, game.profile)
-                    : onOpenApp('web', game.url)
-                }
+                onClick={() => {
+                  if (game.nativeGameId) {
+                    onOpenApp('games', game.nativeGameId);
+                    return;
+                  }
+                  if (onLaunchWebGame) {
+                    onLaunchWebGame(game.url, game.profile);
+                  } else {
+                    onOpenApp('web', game.url);
+                  }
+                }}
                 className={`yuno-press flex shrink-0 flex-col justify-between rounded-2xl border bg-gradient-to-br px-3.5 py-2.5 text-left ${game.accent}`}
               >
                 <span className="text-xs font-semibold text-white">{game.title}</span>
@@ -462,11 +468,17 @@ export function TvRemoteView({
                 <button
                   key={game.id}
                   type="button"
-                  onClick={() =>
-                    onLaunchWebGame
-                      ? onLaunchWebGame(game.url, game.profile)
-                      : onOpenApp('web', game.url)
-                  }
+                  onClick={() => {
+                    if (game.nativeGameId) {
+                      onOpenApp('games', game.nativeGameId);
+                      return;
+                    }
+                    if (onLaunchWebGame) {
+                      onLaunchWebGame(game.url, game.profile);
+                    } else {
+                      onOpenApp('web', game.url);
+                    }
+                  }}
                   className={`yuno-press flex flex-col justify-between rounded-2xl border bg-gradient-to-br p-3.5 text-left ${game.accent}`}
                 >
                   <div className="text-sm font-semibold text-white">{game.title}</div>

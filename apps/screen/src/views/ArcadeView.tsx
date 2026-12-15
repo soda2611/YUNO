@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { WEB_GAMES, type GamepadProfile } from '@yuno/protocol';
-import { ArrowLeft, Gamepad2, Globe, RotateCcw, Trophy } from 'lucide-react';
+import { ArrowLeft, Gamepad2, Globe, RotateCcw, Sparkles, Trophy } from 'lucide-react';
+import { Game2048 } from './games/Game2048';
+import { GameDino } from './games/GameDino';
+import { GameFlappy } from './games/GameFlappy';
+import { GameTetris } from './games/GameTetris';
+import type { GameInputPacket } from './games/types';
 
 interface ArcadeViewProps {
   lastDpad?: { key: 'up' | 'down' | 'left' | 'right' | 'enter' | 'back'; seq: number } | null;
+  lastGameInput?: GameInputPacket | null;
+  initialGame?: string | null;
   onExit: () => void;
+  onSelectProfile?: (profile: GamepadProfile) => void;
   onLaunchWebGame?: (url: string, profile: GamepadProfile) => void;
 }
 
@@ -21,9 +29,35 @@ function randomFood(snake: Point[]): Point {
   return { x: 0, y: 0 };
 }
 
-export function ArcadeView({ lastDpad, onExit, onLaunchWebGame }: ArcadeViewProps) {
-  const [mode, setMode] = useState<'hub' | 'snake'>('hub');
+type ArcadeMode = 'hub' | 'snake' | '2048' | 'tetris' | 'flappy' | 'dino';
+
+function resolveInitialMode(initialGame?: string | null): ArcadeMode {
+  if (
+    initialGame === 'snake' ||
+    initialGame === '2048' ||
+    initialGame === 'tetris' ||
+    initialGame === 'flappy' ||
+    initialGame === 'dino'
+  ) {
+    return initialGame;
+  }
+  return 'hub';
+}
+
+export function ArcadeView({
+  lastDpad,
+  lastGameInput,
+  initialGame,
+  onExit,
+  onSelectProfile,
+  onLaunchWebGame,
+}: ArcadeViewProps) {
+  const [mode, setMode] = useState<ArcadeMode>(() => resolveInitialMode(initialGame));
   const [hubFocus, setHubFocus] = useState(0);
+
+  useEffect(() => {
+    setMode(resolveInitialMode(initialGame));
+  }, [initialGame]);
   const [snake, setSnake] = useState<Point[]>([
     { x: 10, y: 10 },
     { x: 9, y: 10 },
@@ -64,20 +98,67 @@ export function ArcadeView({ lastDpad, onExit, onLaunchWebGame }: ArcadeViewProp
     (idx: number) => {
       if (idx === 0) {
         resetGame();
+        onSelectProfile?.('dpad');
         setMode('snake');
         return;
       }
       const game = WEB_GAMES[idx - 1];
-      if (game) {
-        onLaunchWebGame?.(game.url, game.profile);
+      if (!game) return;
+      if (game.nativeGameId) {
+        onSelectProfile?.(game.profile);
+        setMode(game.nativeGameId);
+        return;
       }
+      onLaunchWebGame?.(game.url, game.profile);
     },
-    [onLaunchWebGame, resetGame],
+    [onLaunchWebGame, onSelectProfile, resetGame],
   );
+
+  const returnToHub = useCallback(() => {
+    onSelectProfile?.('dpad');
+    setMode('hub');
+  }, [onSelectProfile]);
 
   const applyDirection = useCallback(
     (key: 'up' | 'down' | 'left' | 'right' | 'enter' | 'back') => {
-      if (mode === 'hub') {
+      if (mode === '2048') {
+    return (
+      <Game2048
+        lastDpad={lastDpad}
+        lastGameInput={lastGameInput}
+        onBack={returnToHub}
+      />
+    );
+  }
+  if (mode === 'tetris') {
+    return (
+      <GameTetris
+        lastDpad={lastDpad}
+        lastGameInput={lastGameInput}
+        onBack={returnToHub}
+      />
+    );
+  }
+  if (mode === 'flappy') {
+    return (
+      <GameFlappy
+        lastDpad={lastDpad}
+        lastGameInput={lastGameInput}
+        onBack={returnToHub}
+      />
+    );
+  }
+  if (mode === 'dino') {
+    return (
+      <GameDino
+        lastDpad={lastDpad}
+        lastGameInput={lastGameInput}
+        onBack={returnToHub}
+      />
+    );
+  }
+
+  if (mode === 'hub') {
         if (key === 'back') {
           onExit();
           return;
@@ -118,12 +199,14 @@ export function ArcadeView({ lastDpad, onExit, onLaunchWebGame }: ArcadeViewProp
   applyDirectionRef.current = applyDirection;
 
   useEffect(() => {
+    if (mode !== 'hub' && mode !== 'snake') return;
     if (!lastDpad || lastDpad.seq === lastHandledSeqRef.current) return;
     lastHandledSeqRef.current = lastDpad.seq;
     applyDirectionRef.current(lastDpad.key);
-  }, [lastDpad]);
+  }, [lastDpad, mode]);
 
   useEffect(() => {
+    if (mode !== 'hub' && mode !== 'snake') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') {
         e.preventDefault();
@@ -147,7 +230,7 @@ export function ArcadeView({ lastDpad, onExit, onLaunchWebGame }: ArcadeViewProp
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [applyDirection]);
+  }, [applyDirection, mode]);
 
   useEffect(() => {
     if (mode !== 'snake' || gameOver) return;
@@ -187,6 +270,43 @@ export function ArcadeView({ lastDpad, onExit, onLaunchWebGame }: ArcadeViewProp
     }, 150);
     return () => window.clearInterval(timer);
   }, [food, gameOver, highScore, mode]);
+
+  if (mode === '2048') {
+    return (
+      <Game2048
+        lastDpad={lastDpad}
+        lastGameInput={lastGameInput}
+        onBack={returnToHub}
+      />
+    );
+  }
+  if (mode === 'tetris') {
+    return (
+      <GameTetris
+        lastDpad={lastDpad}
+        lastGameInput={lastGameInput}
+        onBack={returnToHub}
+      />
+    );
+  }
+  if (mode === 'flappy') {
+    return (
+      <GameFlappy
+        lastDpad={lastDpad}
+        lastGameInput={lastGameInput}
+        onBack={returnToHub}
+      />
+    );
+  }
+  if (mode === 'dino') {
+    return (
+      <GameDino
+        lastDpad={lastDpad}
+        lastGameInput={lastGameInput}
+        onBack={returnToHub}
+      />
+    );
+  }
 
   if (mode === 'hub') {
     return (
@@ -241,6 +361,7 @@ export function ArcadeView({ lastDpad, onExit, onLaunchWebGame }: ArcadeViewProp
           {WEB_GAMES.map((game, i) => {
             const idx = i + 1;
             const focused = hubFocus === idx;
+            const isNative = Boolean(game.nativeGameId);
             return (
               <button
                 key={game.id}
@@ -254,10 +375,14 @@ export function ArcadeView({ lastDpad, onExit, onLaunchWebGame }: ArcadeViewProp
               >
                 <div className="flex w-full items-center justify-between">
                   <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-black/45">
-                    <Globe className="h-5 w-5 text-white" />
+                    {isNative ? (
+                      <Sparkles className="h-5 w-5 text-white" />
+                    ) : (
+                      <Globe className="h-5 w-5 text-zinc-200" />
+                    )}
                   </div>
                   <span className="rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-200">
-                    {game.profile}
+                    {isNative ? `Native · ${game.profile}` : `Web · ${game.profile}`}
                   </span>
                 </div>
                 <div className="mt-5">

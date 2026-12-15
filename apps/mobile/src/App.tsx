@@ -354,7 +354,9 @@ export function App() {
           session={yuno.session}
           recentTracks={yuno.library.history.slice(0, 4)}
           onOpenApp={(appId, url) => {
-            setActiveGameId(appId === 'games' ? 'snake' : null);
+            setActiveGameId(
+              appId === 'games' ? (url || 'snake') : null,
+            );
             yuno.sendCommand('cmd.open_app', { appId, ...(url ? { url } : {}) });
           }}
           onLaunchWebGame={(url, profile) => {

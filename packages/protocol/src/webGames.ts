@@ -5,6 +5,7 @@ export interface WebGameItem {
   title: string;
   subtitle: string;
   url: string;
+  nativeGameId?: 'snake' | '2048' | 'tetris' | 'flappy' | 'dino';
   profile: GamepadProfile;
   accent: string;
 }
@@ -15,6 +16,7 @@ export const WEB_GAMES: WebGameItem[] = [
     title: '2048',
     subtitle: 'Slide & merge number tiles',
     url: 'https://play2048.co/',
+    nativeGameId: '2048',
     profile: 'dpad',
     accent: 'from-amber-500/25 to-amber-500/5 border-amber-500/35',
   },
@@ -23,22 +25,25 @@ export const WEB_GAMES: WebGameItem[] = [
     title: 'Tetris',
     subtitle: 'Classic falling block puzzle',
     url: 'https://chvin.github.io/react-tetris/',
+    nativeGameId: 'tetris',
     profile: 'arcade',
     accent: 'from-sky-500/25 to-sky-500/5 border-sky-500/35',
   },
   {
     id: 'flappy',
-    title: 'Flappy Bird',
+    title: 'Flappy Neon',
     subtitle: 'Tap to fly through pipes',
     url: 'https://flappybird.io/',
+    nativeGameId: 'flappy',
     profile: 'arcade',
     accent: 'from-violet-500/25 to-violet-500/5 border-violet-500/35',
   },
   {
     id: 'dino',
-    title: 'Dino Run',
+    title: 'Cyber Dino',
     subtitle: 'Jump & duck endless runner',
     url: 'https://chromedino.com/',
+    nativeGameId: 'dino',
     profile: 'arcade',
     accent: 'from-emerald-500/25 to-emerald-500/5 border-emerald-500/35',
   },

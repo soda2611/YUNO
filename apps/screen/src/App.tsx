@@ -10,6 +10,7 @@ import {
   saveCachedScreenSession,
 } from './store/localStorage';
 import { ArcadeView } from './views/ArcadeView';
+import type { GameInputPacket } from './views/games/types';
 import { IdleView } from './views/IdleView';
 import { OverlayHud } from './views/OverlayHud';
 import { ScreenWsClient } from './ws/screenClient';
@@ -22,6 +23,7 @@ export function App() {
   const volumeRef = useRef<number>(80);
   const sessionRef = useRef<SessionState | null>(null);
   const dpadSeqRef = useRef<number>(0);
+  const gameInputSeqRef = useRef<number>(0);
 
   const [session, setSession] = useState<SessionState | null>(
     () => loadCachedScreenSession()?.state ?? null,
@@ -34,10 +36,14 @@ export function App() {
   const [arcadeOpen, setArcadeOpen] = useState<boolean>(
     () => new URLSearchParams(window.location.search).get('app') === 'games',
   );
+  const [arcadeGame, setArcadeGame] = useState<string | null>(
+    () => new URLSearchParams(window.location.search).get('game'),
+  );
   const [lastDpad, setLastDpad] = useState<{
     key: 'up' | 'down' | 'left' | 'right' | 'enter' | 'back';
     seq: number;
   } | null>(null);
+  const [lastGameInput, setLastGameInput] = useState<GameInputPacket | null>(null);
 
   const triggerOverlay = (payload: OverlayPayload) => {
     if (hideTimerRef.current !== null) {
@@ -120,8 +126,10 @@ export function App() {
         case 'screen.open_app': {
           const p = msg.payload as { appId: string; url?: string };
           if (p.appId === 'games') {
+            setArcadeGame(p.url ?? null);
             setArcadeOpen(true);
           } else if (p.appId === 'home') {
+            setArcadeGame(null);
             setArcadeOpen(false);
           } else if (!isExtensionManaged) {
             if (p.appId === 'youtube') {
@@ -140,6 +148,12 @@ export function App() {
           };
           dpadSeqRef.current += 1;
           setLastDpad({ key: p.key, seq: dpadSeqRef.current });
+          break;
+        }
+        case 'screen.game_input': {
+          const p = msg.payload as Omit<GameInputPacket, 'seq'>;
+          gameInputSeqRef.current += 1;
+          setLastGameInput({ ...p, seq: gameInputSeqRef.current });
           break;
         }
         case 'screen.stop':
@@ -411,11 +425,18 @@ export function App() {
           <div className="yuno-view-enter h-full w-full">
             <ArcadeView
               lastDpad={lastDpad}
+              lastGameInput={lastGameInput}
+              initialGame={arcadeGame}
               onExit={() => {
+                setArcadeGame(null);
                 setArcadeOpen(false);
                 sendScreenCommand('cmd.open_app', { appId: 'home' });
               }}
+              onSelectProfile={(profile) => {
+                sendScreenCommand('cmd.set_gamepad_profile', { profile });
+              }}
               onLaunchWebGame={(url, profile) => {
+                setArcadeGame(null);
                 setArcadeOpen(false);
                 sendScreenCommand('cmd.set_gamepad_profile', { profile });
                 sendScreenCommand('cmd.open_app', { appId: 'web', url });

@@ -547,7 +547,11 @@ async function navigateToTvApp(appId, customUrl) {
   } else if (appId === 'ytmusic') {
     await ensureTvTab(YTMUSIC_URL, true);
   } else if (appId === 'games') {
-    await ensureTvTab(GAMES_OS_URL, true);
+    const gameUrl =
+      typeof customUrl === 'string' && customUrl.trim()
+        ? `${GAMES_OS_URL}&game=${encodeURIComponent(customUrl.trim())}`
+        : GAMES_OS_URL;
+    await ensureTvTab(gameUrl, true);
   } else if (appId === 'web' && typeof customUrl === 'string' && /^https?:\/\//i.test(customUrl)) {
     await ensureTvTab(customUrl, true);
   } else {
