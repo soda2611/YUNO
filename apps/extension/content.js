@@ -2225,7 +2225,6 @@
     const titleEl = heroShadow.querySelector('.hero-title');
     const metaEl = heroShadow.querySelector('.hero-meta');
     const cardEl = heroShadow.querySelector('.hero-card');
-    const chBtn = heroShadow.querySelector('.hero-channel-btn');
     if (bgEl) {
       bgEl.dataset.fallback = hero.thumb || '';
       bgEl.src = getHeroHighResThumb(hero);
@@ -2236,14 +2235,6 @@
       metaEl.textContent = [hero.channel, hero.viewsMeta, hero.duration].filter(Boolean).join(' · ');
     }
     if (cardEl) cardEl.setAttribute('data-href', hero.href);
-    if (chBtn) {
-      if (hero.channelHref) {
-        chBtn.style.display = 'inline-flex';
-        chBtn.setAttribute('data-href', hero.channelHref);
-      } else {
-        chBtn.style.display = 'none';
-      }
-    }
     heroShadow.querySelectorAll('.hero-thumb-pill').forEach((pill, idx) => {
       pill.classList.toggle('active', idx === heroSlideIdx);
     });
@@ -2389,20 +2380,6 @@
           cursor: pointer;
           box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
         }
-        .hero-channel-btn {
-          display: inline-flex;
-          align-items: center;
-          height: 52px;
-          padding: 0 22px;
-          border-radius: 14px;
-          border: 1px solid rgba(255, 255, 255, 0.22);
-          background: rgba(17, 19, 24, 0.65);
-          backdrop-filter: blur(12px);
-          color: #f5f6f8;
-          font-size: 16px;
-          font-weight: 600;
-          cursor: pointer;
-        }
         .hero-thumbs {
           position: relative;
           z-index: 2;
@@ -2538,9 +2515,6 @@
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
                   Phát ngay
                 </button>
-                <button type="button" class="hero-channel-btn" style="display:${hero.channelHref ? 'inline-flex' : 'none'}" data-href="${esc(hero.channelHref)}">
-                  Xem kênh
-                </button>
               </div>
             </div>
             ${heroes.length > 1 ? `
@@ -2599,14 +2573,6 @@
       heroEl.addEventListener('click', () => {
         const href = heroEl.getAttribute('data-href');
         if (href) window.location.assign(href);
-      });
-    }
-    const chBtn = heroShadow.querySelector('.hero-channel-btn');
-    if (chBtn) {
-      chBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const chHref = chBtn.getAttribute('data-href');
-        if (chHref) window.location.assign(chHref);
       });
     }
     heroShadow.querySelectorAll('.hero-thumb-pill').forEach((pill) => {
