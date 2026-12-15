@@ -39,6 +39,7 @@ interface TvRemoteViewProps {
   onPause: () => void;
   onSetVolume: (vol: number) => void;
   onSetMute: (muted: boolean) => void;
+  onExpandPlayer?: () => void;
 }
 
 export function TvRemoteView({
@@ -53,6 +54,7 @@ export function TvRemoteView({
   onPause,
   onSetVolume,
   onSetMute,
+  onExpandPlayer,
 }: TvRemoteViewProps) {
   const [webInputOpen, setWebInputOpen] = useState(false);
   const [customUrl, setCustomUrl] = useState('');
@@ -288,15 +290,22 @@ export function TvRemoteView({
 
           {/* Row 2: Compact Now Playing (when YTB/YTM active) or Play / Pause */}
           {showMiniNowPlaying && currentTrack ? (
-            <button
-              type="button"
-              onClick={isPlaying ? onPause : onPlay}
-              className={`yuno-press flex w-full flex-1 max-h-[72px] min-h-[56px] items-center gap-3 rounded-2xl border px-3 text-left transition ${
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => onExpandPlayer?.()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onExpandPlayer?.();
+                }
+              }}
+              className={`yuno-press flex w-full flex-1 max-h-[72px] min-h-[56px] cursor-pointer items-center gap-3 rounded-2xl border px-3 text-left transition ${
                 activeApp === 'ytmusic'
                   ? 'border-[#A78BFA]/35 bg-[#1B1926] hover:bg-[#232033]'
                   : 'border-[#FF334F]/35 bg-[#201A1E] hover:bg-[#292026]'
               }`}
-              aria-label={isPlaying ? 'Pause' : 'Play'}
+              aria-label="Open media controller"
             >
               {currentTrack.thumbnailUrl && (
                 <img
@@ -315,22 +324,29 @@ export function TvRemoteView({
                   {currentTrack.channelTitle || (activeApp === 'ytmusic' ? 'YouTube Music' : 'YouTube')}
                 </div>
               </div>
-              <div
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (isPlaying) onPause();
+                  else onPlay();
+                }}
+                className={`yuno-press flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                   isPlaying
                     ? activeApp === 'ytmusic'
                       ? 'bg-[#A78BFA]/20 text-[#A78BFA]'
                       : 'bg-[#FF334F]/20 text-[#FF334F]'
                     : 'bg-white/10 text-white'
                 }`}
+                aria-label={isPlaying ? 'Pause' : 'Play'}
               >
                 {isPlaying ? (
                   <Pause className="h-4 w-4 fill-current" />
                 ) : (
                   <Play className="h-4 w-4 fill-current" />
                 )}
-              </div>
-            </button>
+              </button>
+            </div>
           ) : (
             <button
               type="button"

@@ -3,7 +3,6 @@ import { inferWebGameFromUrl, type GamepadProfile } from '@yuno/protocol';
 import { Home, Search, Tv, X } from 'lucide-react';
 import { AdaptiveGamepad } from './components/AdaptiveGamepad';
 import { ChannelSheet } from './components/ChannelSheet';
-import { MiniPlayerBar } from './components/MiniPlayerBar';
 import {
   measureMorphRect,
   PlayerMorphOverlay,
@@ -418,22 +417,8 @@ export function App() {
             onPause={() => yuno.sendCommand('cmd.pause', {})}
             onSetVolume={(volume) => yuno.sendCommand('cmd.set_volume', { volume })}
             onSetMute={(muted) => yuno.sendCommand('cmd.set_mute', { muted })}
+            onExpandPlayer={handleExpandPlayer}
           />
-          {yuno.session?.playback.currentItem && (
-            <div className="mx-auto w-full max-w-lg shrink-0 pb-2 pt-1">
-              <MiniPlayerBar
-                session={yuno.session}
-                livePositionSec={yuno.livePositionSec}
-                barRef={miniBarRef}
-                artRef={miniArtRef}
-                hideArtwork={Boolean(morphState)}
-                onExpand={handleExpandPlayer}
-                onPlay={() => yuno.sendCommand('cmd.play', {})}
-                onPause={() => yuno.sendCommand('cmd.pause', {})}
-                onNext={() => yuno.sendCommand('cmd.next', {})}
-              />
-            </div>
-          )}
         </div>
       )}
 
