@@ -31,44 +31,14 @@ interface AdaptiveGamepadProps {
   onExitHome: () => void;
 }
 
-const GAME_ACTION_META: Record<
-  string,
-  {
-    title: string;
-    primaryLabel?: string;
-    primarySub?: string;
-    secondaryLabel?: string;
-    secondarySub?: string;
-    secondaryKey?: [string, string];
-  }
-> = {
-  flappy: {
-    title: 'Flappy Bird',
-    primaryLabel: 'FLAP',
-    primarySub: 'Space',
-    secondaryLabel: 'RESTART',
-    secondarySub: 'Tap',
-  },
-  dino: {
-    title: 'Dino Run',
-    primaryLabel: 'JUMP',
-    primarySub: 'Space',
-    secondaryLabel: 'DUCK',
-    secondarySub: 'Down',
-    secondaryKey: ['ArrowDown', 'ArrowDown'],
-  },
-  tetris: {
-    title: 'Tetris',
-    primaryLabel: 'DROP',
-    primarySub: 'Space',
-    secondaryLabel: 'ROTATE',
-    secondarySub: 'Up',
-    secondaryKey: ['ArrowUp', 'ArrowUp'],
-  },
-  '2048': { title: '2048' },
-  pacman: { title: 'Pac-Man' },
-  agar: { title: 'Agar.io' },
-  snake: { title: 'Arcade' },
+const GAME_TITLES: Record<string, string> = {
+  flappy: 'Flappy Bird',
+  dino: 'Dino Run',
+  tetris: 'Tetris',
+  '2048': '2048',
+  pacman: 'Pac-Man',
+  agar: 'Agar.io',
+  snake: 'Arcade',
 };
 
 const PROFILES: Array<{ id: GamepadProfile; label: string }> = [
@@ -97,7 +67,7 @@ export function AdaptiveGamepad({
   onDpad,
   onExitHome,
 }: AdaptiveGamepadProps) {
-  const gameMeta = gameId ? GAME_ACTION_META[gameId] : undefined;
+  const gameTitle = gameId ? GAME_TITLES[gameId] : undefined;
   const [pressedKeys, setPressedKeys] = useState<Record<string, boolean>>({});
   const lastTouchRef = useRef<{ x: number; y: number } | null>(null);
   const movedRef = useRef(false);
@@ -176,9 +146,9 @@ export function AdaptiveGamepad({
           <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto no-scrollbar">
             <div className="flex shrink-0 items-center gap-1.5 pr-1 text-xs font-semibold text-white">
               <Gamepad2 className="h-4 w-4 text-emerald-400" />
-              {gameMeta?.title && (
+              {gameTitle && (
                 <span className="text-[11px] font-semibold text-zinc-200">
-                  {gameMeta.title}
+                  {gameTitle}
                 </span>
               )}
             </div>
@@ -505,29 +475,19 @@ export function AdaptiveGamepad({
               <div className="flex h-full max-h-[210px] shrink-0 items-center gap-3 pr-1">
                 <button
                   type="button"
-                  {...(gameId === 'flappy'
-                    ? {
-                        onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
-                          e.preventDefault();
-                          vibrateTap();
-                          onGameInput({ kind: 'smart_action' });
-                        },
-                      }
-                    : holdProps(
-                        gameMeta?.secondaryKey?.[0] ?? (profile === 'arcade' ? 'x' : 'z'),
-                        gameMeta?.secondaryKey?.[1] ?? (profile === 'arcade' ? 'KeyX' : 'KeyZ'),
-                      ))}
+                  {...holdProps(
+                    profile === 'arcade' ? 'x' : 'z',
+                    profile === 'arcade' ? 'KeyX' : 'KeyZ',
+                  )}
                   className={`mt-6 flex h-[min(86px,22vw)] w-[min(86px,22vw)] flex-col items-center justify-center rounded-full border text-xs font-bold transition ${
-                    pressedKeys.KeyX || pressedKeys.KeyZ || pressedKeys.ArrowUp || pressedKeys.ArrowDown
+                    pressedKeys.KeyX || pressedKeys.KeyZ
                       ? 'border-emerald-400 bg-emerald-500 text-white'
                       : 'border-white/15 bg-[#18181E] text-zinc-100'
                   }`}
                 >
-                  <span>
-                    {gameMeta?.secondaryLabel ?? (profile === 'arcade' ? 'SPECIAL' : 'ACTION')}
-                  </span>
+                  <span>{profile === 'arcade' ? 'SPECIAL' : 'ACTION'}</span>
                   <span className="mt-0.5 text-[10px] font-normal text-zinc-400">
-                    {gameMeta?.secondarySub ?? (profile === 'arcade' ? 'X' : 'Z')}
+                    {profile === 'arcade' ? 'X' : 'Z'}
                   </span>
                 </button>
 
@@ -540,10 +500,8 @@ export function AdaptiveGamepad({
                       : 'border-[#FF0033]/45 bg-[#FF0033]/20 text-white'
                   }`}
                 >
-                  <span>{gameMeta?.primaryLabel ?? (profile === 'arcade' ? 'FIRE' : 'JUMP')}</span>
-                  <span className="mt-0.5 text-[10px] font-normal text-zinc-300">
-                    {gameMeta?.primarySub ?? 'Space'}
-                  </span>
+                  <span>{profile === 'arcade' ? 'FIRE' : 'JUMP'}</span>
+                  <span className="mt-0.5 text-[10px] font-normal text-zinc-300">Space</span>
                 </button>
               </div>
             )}

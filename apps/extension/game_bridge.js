@@ -101,8 +101,32 @@
       match: 'agar.io',
       title: 'Agar.io',
       css: `
-        [class*="ad" i], [id*="ad" i], ins.adsbygoogle, iframe[src*="doubleclick" i], .agario-promo {
+        [class*="ad" i], [id*="ad" i], ins.adsbygoogle, iframe[src*="doubleclick" i],
+        .agario-promo, .agario-side-container, .agario-party-panel, .tosBox,
+        #leftPanel, #rightPanel, #mainui-ads, #mainui-promo, #mainui-offers,
+        #adsBottom, #gplusLogin, #fbLogin, .btn-login, .social-login,
+        [class*="privacy" i], [class*="cookie" i], footer, #footer {
           display: none !important;
+        }
+        #mainPanel, .agario-panel {
+          background: rgba(20, 20, 24, 0.94) !important;
+          color: #fff !important;
+          border: 1px solid rgba(255,255,255,0.12) !important;
+          border-radius: 20px !important;
+          box-shadow: 0 24px 64px rgba(0,0,0,0.75) !important;
+        }
+        #mainPanel h2, #mainPanel label, #mainPanel span { color: #fff !important; }
+        #nick {
+          background: #0A0A0C !important;
+          color: #fff !important;
+          border: 1px solid rgba(255,255,255,0.18) !important;
+          border-radius: 12px !important;
+        }
+        #play {
+          background: #FF0033 !important;
+          border-color: #FF0033 !important;
+          border-radius: 12px !important;
+          font-weight: 700 !important;
         }
       `,
     },
@@ -190,6 +214,7 @@
   }
 
   function showCursorAt(x, y) {
+    if (window.top !== window) return;
     const el = ensureCursor();
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
@@ -370,6 +395,9 @@
         // ignore
       }
       target.dispatchEvent(new MouseEvent('mousemove', moveOpts));
+      if (target !== window) {
+        window.dispatchEvent(new MouseEvent('mousemove', moveOpts));
+      }
       return;
     }
 
@@ -417,6 +445,10 @@
     if (msg.type === 'screen.game_input') {
       handleGameInput(msg.payload);
     } else if (msg.type === 'screen.dpad' && msg.payload?.key) {
+      if (msg.payload.key === 'enter' && matchedGame) {
+        performSmartAction();
+        return;
+      }
       const map = {
         up: ['ArrowUp', 'ArrowUp'],
         down: ['ArrowDown', 'ArrowDown'],
