@@ -2048,12 +2048,6 @@
       </style>
       <nav class="rail ${expandedClass}" aria-label="TV Navigation">
         <div>
-          <div class="brand">
-            <div class="brand-mark">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><polygon points="8 5 19 12 8 19 8 5"/></svg>
-            </div>
-            <div class="brand-text">YUNO TV</div>
-          </div>
           <div class="items">
             ${YT_NAV_ITEMS.map((item, idx) => `
               ${item.divider ? '<div class="divider"></div>' : ''}
