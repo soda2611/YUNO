@@ -143,12 +143,13 @@
       match: 'paper-io-2',
       title: 'Paper.io 2',
       css: `
-        [class*="ad" i], [id*="ad" i], ins.adsbygoogle, iframe[src*="doubleclick" i],
+        ins.adsbygoogle, iframe[src*="doubleclick" i],
+        [id^="ad-" i], [class^="ad-" i], [class*="advertisement" i],
         [class*="social" i], [class*="promo" i], [class*="share" i],
-        [class*="sidebar" i], [class*="header" i], [class*="navbar" i],
-        [class*="footer" i], [class*="comment" i], [class*="related" i],
-        [class*="game-info" i], [class*="bottom-bar" i], [class*="consent" i],
-        [class*="gdpr" i], header, nav, aside, footer, #footer {
+        [class*="sidebar" i], [class*="navbar" i],
+        [class*="comment" i], [class*="related" i],
+        [class*="game-info" i], [class*="bottom-bar" i],
+        [class*="gdpr" i], aside, footer, #footer {
           display: none !important;
         }
         html, body {
@@ -229,7 +230,29 @@
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', injectCuratedTvSkin, { once: true });
     } else {
-      injectCuratedTvSkin();
+      function autoSkipCrazyGamesOfflinePrompt() {
+    if (!window.location.href.includes('paper-io-2')) return;
+    let attempts = 0;
+    const timer = setInterval(() => {
+      attempts += 1;
+      const btns = Array.from(document.querySelectorAll('button, a, [role="button"]'));
+      for (const btn of btns) {
+        const txt = btn.textContent?.trim() || '';
+        if (/play offline|chơi ngoại tuyến|offline|continue anyway/i.test(txt)) {
+          const r = btn.getBoundingClientRect();
+          if (r.width > 20 && r.height > 15) {
+            btn.click();
+            clearInterval(timer);
+            return;
+          }
+        }
+      }
+      if (attempts >= 30) clearInterval(timer);
+    }, 500);
+  }
+
+  injectCuratedTvSkin();
+  autoSkipCrazyGamesOfflinePrompt();
     }
     setTimeout(() => {
       const acceptBtn = Array.from(
