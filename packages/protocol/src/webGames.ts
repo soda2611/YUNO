@@ -70,7 +70,7 @@ export const WEB_GAMES: WebGameItem[] = [
     id: 'paper-io-2',
     title: 'Paper.io 2',
     subtitle: 'Capture territory arena',
-    url: 'https://www.crazygames.com/game/paper-io-2',
+    url: 'https://games.crazygames.com/en_US/paper-io-2/index.html',
     profile: 'dpad',
     accent: 'from-cyan-500/25 to-cyan-500/5 border-cyan-500/35',
   },
