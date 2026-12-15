@@ -1887,7 +1887,7 @@
     if (navRailHost && document.documentElement.contains(navRailHost)) return;
     navRailHost = document.createElement('div');
     navRailHost.id = 'yuno-tv-nav-host';
-    navRailHost.style.cssText = 'position:fixed;top:20px;left:48px;z-index:2147482900;pointer-events:auto;';
+    navRailHost.style.cssText = 'position:fixed;top:0;left:0;right:0;height:68px;background:#090a0d;z-index:2147482900;display:flex;align-items:center;padding:0 48px;box-sizing:border-box;pointer-events:auto;';
     navRailShadow = navRailHost.attachShadow({ mode: 'open' });
     document.documentElement.appendChild(navRailHost);
     renderNavRail();
@@ -1969,14 +1969,24 @@
       const title = (titleEl?.textContent || titleEl?.getAttribute('title') || '').trim();
       if (!title) continue;
       const channelEl = card.querySelector(
-        'ytd-channel-name #text, #channel-name, .yt-content-metadata-view-model__metadata-row, .yt-content-metadata-view-model-wiz__metadata-row',
+        'ytd-channel-name #text, #channel-name, a[href^="/@"], a[href^="/channel/"], .yt-content-metadata-view-model__metadata-row span, .yt-content-metadata-view-model-wiz__metadata-row span',
       );
       const imgEl = card.querySelector('ytd-thumbnail img, yt-image img, img');
       const durEl = card.querySelector(
         'ytd-thumbnail-overlay-time-status-renderer, badge-shape .badge-shape-wiz__text, .yt-badge-shape__text',
       );
       const rawThumb = imgEl?.getAttribute('src') || imgEl?.src || '';
-      const thumb = rawThumb.startsWith('data:image/gif') ? '' : rawThumb;
+      let thumb = rawThumb.startsWith('data:') ? '' : rawThumb;
+      if (!thumb) {
+        try {
+          const u = new URL(href, window.location.origin);
+          const vid = u.searchParams.get('v');
+          if (vid) thumb = `https://i.ytimg.com/vi/${encodeURIComponent(vid)}/hqdefault.jpg`;
+        } catch {
+          // ignore
+        }
+      }
+      if (!thumb) continue;
       seen.add(href);
       out.push({
         href,
@@ -2061,7 +2071,7 @@
       if (heroHost) heroHost.remove();
       heroHost = document.createElement('div');
       heroHost.id = 'yuno-tv-hero-host';
-      heroHost.style.cssText = 'display:block;padding:28px 56px 72px 48px;box-sizing:border-box;';
+      heroHost.style.cssText = 'display:block;padding:12px 56px 72px 48px;box-sizing:border-box;';
       heroShadow = heroHost.attachShadow({ mode: 'open' });
       container.insertBefore(heroHost, grid);
       renderHeroBanner();
@@ -2117,6 +2127,7 @@
         }
         .row {
           display: flex;
+          align-items: flex-start;
           gap: 22px;
           overflow-x: auto;
           padding: 8px 6px 14px 6px;
@@ -2125,6 +2136,9 @@
         .row::-webkit-scrollbar { display: none; }
         .card {
           flex: 0 0 330px;
+          width: 330px;
+          min-width: 330px;
+          max-width: 330px;
           background: #111318;
           border: 2px solid rgba(255, 255, 255, 0.06);
           border-radius: 18px;
@@ -2146,7 +2160,7 @@
         .thumb-wrap {
           position: relative;
           width: 100%;
-          aspect-ratio: 16 / 9;
+          height: 172px;
           border-radius: 12px;
           overflow: hidden;
           background: #191d24;

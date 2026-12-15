@@ -95,11 +95,11 @@ html.yuno-tv-browse #footer {
   display: none !important;
 }
 
-/* Top-left official logo floats cleanly above content with no sidebar */
+/* Top-left official logo bar floats cleanly above content with no sidebar */
 html.yuno-tv-browse ytd-page-manager#page-manager {
   margin-left: 0 !important;
   margin-top: 0 !important;
-  padding-top: 64px !important;
+  padding-top: 76px !important;
   width: 100% !important;
   background: transparent !important;
 }
