@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { WEB_GAMES, type GamepadProfile } from '@yuno/protocol';
-import { ArrowLeft, Gamepad2, Globe, RotateCcw, Sparkles, Trophy } from 'lucide-react';
+import {
+  ArrowLeft,
+  Blocks,
+  Feather,
+  Footprints,
+  Gamepad2,
+  Globe,
+  Grid2x2,
+  RotateCcw,
+  Trophy,
+} from 'lucide-react';
 import { Game2048 } from './games/Game2048';
 import { GameDino } from './games/GameDino';
 import { GameFlappy } from './games/GameFlappy';
@@ -27,6 +37,28 @@ function randomFood(snake: Point[]): Point {
     if (!occupied.has(`${x},${y}`)) return { x, y };
   }
   return { x: 0, y: 0 };
+}
+
+function renderGameIcon(gameId: string, url: string, isNative: boolean) {
+  if (gameId === '2048') return <Grid2x2 className="h-6 w-6 text-amber-400" />;
+  if (gameId === 'tetris') return <Blocks className="h-6 w-6 text-sky-400" />;
+  if (gameId === 'flappy') return <Feather className="h-6 w-6 text-violet-400" />;
+  if (gameId === 'dino') return <Footprints className="h-6 w-6 text-emerald-400" />;
+  if (!isNative) {
+    try {
+      const host = new URL(url).hostname;
+      return (
+        <img
+          src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`}
+          alt={gameId}
+          className="h-7 w-7 rounded-lg object-contain"
+        />
+      );
+    } catch {
+      // fall through
+    }
+  }
+  return <Globe className="h-6 w-6 text-zinc-200" />;
 }
 
 type ArcadeMode = 'hub' | 'snake' | '2048' | 'tetris' | 'flappy' | 'dino';
@@ -347,13 +379,13 @@ export function ArcadeView({
                 <Gamepad2 className="h-6 w-6 text-[#FF0033]" />
               </div>
               <span className="rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-200">
-                Built-in · D-Pad
+                D-Pad
               </span>
             </div>
             <div className="mt-5">
               <div className="text-lg font-semibold text-white">Neon Snake</div>
               <div className="mt-0.5 text-xs text-zinc-300">
-                Play instantly on TV with phone D-Pad
+                Classic neon snake with phone D-Pad
               </div>
             </div>
           </button>
@@ -375,14 +407,10 @@ export function ArcadeView({
               >
                 <div className="flex w-full items-center justify-between">
                   <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-black/45">
-                    {isNative ? (
-                      <Sparkles className="h-5 w-5 text-white" />
-                    ) : (
-                      <Globe className="h-5 w-5 text-zinc-200" />
-                    )}
+                    {renderGameIcon(game.id, game.url, isNative)}
                   </div>
                   <span className="rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-200">
-                    {isNative ? `Native · ${game.profile}` : `Web · ${game.profile}`}
+                    {isNative ? game.profile : `Web · ${game.profile}`}
                   </span>
                 </div>
                 <div className="mt-5">

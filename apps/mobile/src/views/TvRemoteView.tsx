@@ -393,29 +393,50 @@ export function TvRemoteView({
             <span className="text-[10px] text-zinc-500">Auto Gamepad</span>
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-            {WEB_GAMES.map((game) => (
-              <button
-                key={game.id}
-                type="button"
-                onClick={() => {
-                  if (game.nativeGameId) {
-                    onOpenApp('games', game.nativeGameId);
-                    return;
-                  }
-                  if (onLaunchWebGame) {
-                    onLaunchWebGame(game.url, game.profile);
-                  } else {
-                    onOpenApp('web', game.url);
-                  }
-                }}
-                className={`yuno-press flex shrink-0 flex-col justify-between rounded-2xl border bg-gradient-to-br px-3.5 py-2.5 text-left ${game.accent}`}
-              >
-                <span className="text-xs font-semibold text-white">{game.title}</span>
-                <span className="mt-0.5 text-[10px] uppercase tracking-wider text-zinc-300">
-                  {game.profile}
-                </span>
-              </button>
-            ))}
+            {WEB_GAMES.map((game) => {
+              let faviconUrl = '';
+              if (!game.nativeGameId) {
+                try {
+                  faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(
+                    new URL(game.url).hostname,
+                  )}&sz=64`;
+                } catch {
+                  // ignore
+                }
+              }
+              return (
+                <button
+                  key={game.id}
+                  type="button"
+                  onClick={() => {
+                    if (game.nativeGameId) {
+                      onOpenApp('games', game.nativeGameId);
+                      return;
+                    }
+                    if (onLaunchWebGame) {
+                      onLaunchWebGame(game.url, game.profile);
+                    } else {
+                      onOpenApp('web', game.url);
+                    }
+                  }}
+                  className={`yuno-press flex shrink-0 items-center gap-2.5 rounded-2xl border bg-gradient-to-br px-3.5 py-2.5 text-left ${game.accent}`}
+                >
+                  {faviconUrl && (
+                    <img
+                      src={faviconUrl}
+                      alt=""
+                      className="h-5 w-5 shrink-0 rounded-md object-contain"
+                    />
+                  )}
+                  <div className="flex flex-col">
+                    <span className="text-xs font-semibold text-white">{game.title}</span>
+                    <span className="mt-0.5 text-[10px] uppercase tracking-wider text-zinc-300">
+                      {game.nativeGameId ? game.profile : `Web · ${game.profile}`}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -464,29 +485,50 @@ export function TvRemoteView({
               Web Games
             </div>
             <div className="grid grid-cols-3 gap-3 lg:grid-cols-6">
-              {WEB_GAMES.map((game) => (
-                <button
-                  key={game.id}
-                  type="button"
-                  onClick={() => {
-                    if (game.nativeGameId) {
-                      onOpenApp('games', game.nativeGameId);
-                      return;
-                    }
-                    if (onLaunchWebGame) {
-                      onLaunchWebGame(game.url, game.profile);
-                    } else {
-                      onOpenApp('web', game.url);
-                    }
-                  }}
-                  className={`yuno-press flex flex-col justify-between rounded-2xl border bg-gradient-to-br p-3.5 text-left ${game.accent}`}
-                >
-                  <div className="text-sm font-semibold text-white">{game.title}</div>
-                  <div className="mt-1 text-[10px] uppercase tracking-wider text-zinc-300">
-                    {game.profile}
-                  </div>
-                </button>
-              ))}
+              {WEB_GAMES.map((game) => {
+                let faviconUrl = '';
+                if (!game.nativeGameId) {
+                  try {
+                    faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(
+                      new URL(game.url).hostname,
+                    )}&sz=64`;
+                  } catch {
+                    // ignore
+                  }
+                }
+                return (
+                  <button
+                    key={game.id}
+                    type="button"
+                    onClick={() => {
+                      if (game.nativeGameId) {
+                        onOpenApp('games', game.nativeGameId);
+                        return;
+                      }
+                      if (onLaunchWebGame) {
+                        onLaunchWebGame(game.url, game.profile);
+                      } else {
+                        onOpenApp('web', game.url);
+                      }
+                    }}
+                    className={`yuno-press flex flex-col justify-between rounded-2xl border bg-gradient-to-br p-3.5 text-left ${game.accent}`}
+                  >
+                    <div className="flex items-center gap-2">
+                      {faviconUrl && (
+                        <img
+                          src={faviconUrl}
+                          alt=""
+                          className="h-5 w-5 shrink-0 rounded-md object-contain"
+                        />
+                      )}
+                      <div className="text-sm font-semibold text-white">{game.title}</div>
+                    </div>
+                    <div className="mt-1.5 text-[10px] uppercase tracking-wider text-zinc-300">
+                      {game.nativeGameId ? game.profile : `Web · ${game.profile}`}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
