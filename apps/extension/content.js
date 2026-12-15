@@ -1799,6 +1799,7 @@
 
     if (isWatchPage()) {
       removeIdleCanvas();
+      document.documentElement.classList.remove('yuno-tv-browse', 'yuno-tv-idle');
       document.documentElement.classList.add('yuno-tv-active');
       currentVideoId = pendingLoad?.videoId || getVideoIdFromUrl();
       ensureHud();
@@ -1860,10 +1861,11 @@
         'yuno-tv-active',
         'yuno-ad-playing',
         'yuno-cursor-hidden',
+        'yuno-tv-idle',
       );
       removeHud();
-      document.documentElement.classList.add('yuno-tv-idle');
-      renderIdleCanvas();
+      removeIdleCanvas();
+      document.documentElement.classList.add('yuno-tv-browse');
       if (!domObserver) {
         domObserver = new MutationObserver(() => {
           if (!active) return;
@@ -1891,6 +1893,7 @@
     pausedByNoController = false;
     document.documentElement.classList.remove(
       'yuno-tv-active',
+      'yuno-tv-browse',
       'yuno-tv-idle',
       'yuno-ad-playing',
       'yuno-cursor-hidden',

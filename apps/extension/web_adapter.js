@@ -60,7 +60,6 @@
       html.yuno-ytm-tv,
       html.yuno-ytm-tv body {
         background: #070709 !important;
-        overflow: hidden !important;
         margin: 0 !important;
         padding: 0 !important;
         scrollbar-width: none !important;
@@ -69,9 +68,16 @@
       html.yuno-ytm-tv *::-webkit-scrollbar {
         display: none !important;
       }
-      html.yuno-ytm-tv ytmusic-app {
+      html.yuno-ytm-tv.yuno-ytm-playing ytmusic-app {
         opacity: 0 !important;
         pointer-events: none !important;
+      }
+      .yuno-tv-yt-focus {
+        outline: 3px solid #ff0033 !important;
+        outline-offset: 4px !important;
+        border-radius: 14px !important;
+        transform: scale(1.02) !important;
+        transition: transform 150ms ease !important;
       }
     `;
     document.documentElement.appendChild(styleEl);
@@ -413,6 +419,13 @@
 
   function renderOverlay() {
     if (!active) return;
+    const isWatchingYtm = Boolean(getVideoIdFromUrl());
+    document.documentElement.classList.toggle('yuno-ytm-playing', isWatchingYtm);
+    if (!isWatchingYtm) {
+      if (refs?.host) refs.host.style.display = 'none';
+      return;
+    }
+    if (refs?.host) refs.host.style.display = 'block';
     const r = ensureOverlay();
     r.clockText.textContent = formatClock();
 
@@ -896,6 +909,68 @@
         break;
       case 'screen.dpad': {
         const key = msg.payload?.key;
+        const isWatchingYtm = Boolean(getVideoIdFromUrl());
+        if (!isWatchingYtm) {
+          const selector =
+            'ytmusic-two-row-item-renderer, ytmusic-responsive-list-item-renderer, ytmusic-chip-cloud-chip-renderer';
+          const candidates = Array.from(document.querySelectorAll(selector)).filter((el) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 40 && r.height > 24;
+          });
+          let cur = document.querySelector('.yuno-tv-yt-focus');
+          if (key === 'back') {
+            if (cur) cur.classList.remove('yuno-tv-yt-focus');
+            window.history.back();
+            break;
+          }
+          if (key === 'enter') {
+            if (cur) {
+              const link = cur.querySelector('a, button, [role="button"]') || cur;
+              link.click();
+            }
+            break;
+          }
+          if (!cur || !candidates.includes(cur)) {
+            if (candidates[0]) {
+              candidates[0].classList.add('yuno-tv-yt-focus');
+              candidates[0].scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+            }
+            break;
+          }
+          const curRect = cur.getBoundingClientRect();
+          const curCx = curRect.left + curRect.width / 2;
+          const curCy = curRect.top + curRect.height / 2;
+          let best = null;
+          let bestScore = Infinity;
+          for (const el of candidates) {
+            if (el === cur) continue;
+            const r = el.getBoundingClientRect();
+            const dx = r.left + r.width / 2 - curCx;
+            const dy = r.top + r.height / 2 - curCy;
+            if (key === 'up' && dy >= -10) continue;
+            if (key === 'down' && dy <= 10) continue;
+            if (key === 'left' && (dx >= -10 || Math.abs(dy) > curRect.height * 0.75)) continue;
+            if (key === 'right' && (dx <= 10 || Math.abs(dy) > curRect.height * 0.75)) continue;
+            const score =
+              key === 'up' || key === 'down'
+                ? Math.abs(dy) * 2 + Math.abs(dx)
+                : Math.abs(dx) * 2 + Math.abs(dy);
+            if (score < bestScore) {
+              bestScore = score;
+              best = el;
+            }
+          }
+          if (best) {
+            cur.classList.remove('yuno-tv-yt-focus');
+            best.classList.add('yuno-tv-yt-focus');
+            best.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+          } else if (key === 'down') {
+            window.scrollBy({ top: 320, behavior: 'smooth' });
+          } else if (key === 'up') {
+            window.scrollBy({ top: -320, behavior: 'smooth' });
+          }
+          break;
+        }
         if (key === 'back') {
           window.history.back();
         } else if (key === 'enter' && video) {

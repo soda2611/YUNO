@@ -1,24 +1,51 @@
 /* YUNO TV Mode — active only on the designated YUNO TV tab */
-html.yuno-tv-idle,
-html.yuno-tv-idle body {
+html.yuno-tv-browse,
+html.yuno-tv-browse body,
+html.yuno-tv-browse ytd-app {
   background: #0a0a0c !important;
-  overflow: hidden !important;
-  margin: 0 !important;
-  padding: 0 !important;
   scrollbar-width: none !important;
   -ms-overflow-style: none !important;
 }
 
-html.yuno-tv-idle::-webkit-scrollbar,
-html.yuno-tv-idle body::-webkit-scrollbar,
+html.yuno-tv-browse::-webkit-scrollbar,
+html.yuno-tv-browse body::-webkit-scrollbar,
+html.yuno-tv-browse *::-webkit-scrollbar,
 html.yuno-tv-active::-webkit-scrollbar,
 html.yuno-tv-active body::-webkit-scrollbar,
 html.yuno-tv-active *::-webkit-scrollbar {
   display: none !important;
 }
 
-html.yuno-tv-idle ytd-app {
+/* Clean TV Browse Skin on YouTube */
+html.yuno-tv-browse #masthead-container yt-icon-button#guide-button,
+html.yuno-tv-browse #voice-search-button,
+html.yuno-tv-browse #buttons ytd-button-renderer,
+html.yuno-tv-browse #buttons ytd-topbar-menu-button-renderer,
+html.yuno-tv-browse #masthead-ad,
+html.yuno-tv-browse ytd-ad-slot-renderer,
+html.yuno-tv-browse ytd-banner-promo-renderer,
+html.yuno-tv-browse ytd-statement-banner-renderer,
+html.yuno-tv-browse ytd-mini-guide-renderer,
+html.yuno-tv-browse #footer {
   display: none !important;
+}
+
+html.yuno-tv-browse ytd-masthead {
+  background: rgba(10, 10, 12, 0.92) !important;
+  backdrop-filter: blur(12px) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+html.yuno-tv-browse ytd-rich-item-renderer,
+html.yuno-tv-browse ytd-video-renderer,
+html.yuno-tv-browse ytd-grid-video-renderer {
+  border-radius: 16px !important;
+  transition: transform 160ms ease, box-shadow 160ms ease !important;
+}
+
+html.yuno-tv-browse ytd-thumbnail {
+  border-radius: 14px !important;
+  overflow: hidden !important;
 }
 
 html.yuno-tv-active,
