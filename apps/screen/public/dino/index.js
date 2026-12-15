@@ -1092,14 +1092,14 @@
             var textSourceHeight = dimensions.TEXT_HEIGHT;
 
             var textTargetX = Math.round(centerX - (dimensions.TEXT_WIDTH / 2));
-            var textTargetY = Math.round((this.canvasDimensions.HEIGHT - 25) / 3);
+            var textTargetY = Math.max(14, Math.round((this.canvasDimensions.HEIGHT - 25) / 3) - 18);
             var textTargetWidth = dimensions.TEXT_WIDTH;
             var textTargetHeight = dimensions.TEXT_HEIGHT;
 
             var restartSourceWidth = dimensions.RESTART_WIDTH;
             var restartSourceHeight = dimensions.RESTART_HEIGHT;
             var restartTargetX = centerX - (dimensions.RESTART_WIDTH / 2);
-            var restartTargetY = this.canvasDimensions.HEIGHT / 2;
+            var restartTargetY = Math.max(40, this.canvasDimensions.HEIGHT / 2 - 14);
 
             if (IS_HIDPI) {
                 textSourceY *= 2;
