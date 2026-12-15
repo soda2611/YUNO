@@ -2204,48 +2204,49 @@
           gap: 44px;
         }
         .hero-card {
-          display: flex;
-          align-items: center;
-          gap: 32px;
+          position: relative;
+          width: 100%;
+          aspect-ratio: 16 / 9;
+          max-height: 68vh;
+          border-radius: 24px;
+          overflow: hidden;
           background: #111318;
-          border: 3px solid rgba(255, 255, 255, 0.06);
-          border-radius: 22px;
-          padding: 20px;
+          border: 3px solid rgba(255, 255, 255, 0.08);
+          display: flex;
+          align-items: flex-end;
           box-sizing: border-box;
           cursor: pointer;
-          transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease, background-color 160ms ease;
+          transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
         }
         .hero-card:hover {
-          background: #191d24;
           transform: translateY(-2px);
         }
         .hero-card.focused {
-          background: #191d24;
           border-color: #ff334f;
-          box-shadow: 0 22px 48px rgba(0, 0, 0, 0.85);
-          transform: scale(1.015);
+          box-shadow: 0 24px 56px rgba(0, 0, 0, 0.85);
+          transform: scale(1.01);
         }
-        .hero-thumb-wrap {
-          position: relative;
-          flex: 0 0 520px;
-          width: 520px;
-          height: 292px;
-          border-radius: 16px;
-          overflow: hidden;
-          background: #191d24;
-        }
-        .hero-thumb-wrap img {
+        .hero-bg {
+          position: absolute;
+          inset: 0;
           width: 100%;
           height: 100%;
           object-fit: cover;
           display: block;
         }
+        .hero-scrim {
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(90deg, rgba(9, 10, 13, 0.92) 0%, rgba(9, 10, 13, 0.56) 48%, rgba(9, 10, 13, 0.14) 100%),
+                      linear-gradient(0deg, rgba(9, 10, 13, 0.9) 0%, transparent 58%);
+        }
         .hero-info {
-          flex: 1;
-          min-width: 0;
+          position: relative;
+          z-index: 2;
+          max-width: 64%;
+          padding: 44px 52px;
           display: flex;
           flex-direction: column;
-          justify-content: center;
           gap: 12px;
         }
         .hero-eyebrow {
@@ -2256,9 +2257,9 @@
           color: #ff334f;
         }
         .hero-title {
-          font-size: 30px;
+          font-size: 42px;
           font-weight: 700;
-          line-height: 1.25;
+          line-height: 1.16;
           color: #f5f6f8;
           margin: 0;
           display: -webkit-box;
@@ -2267,24 +2268,25 @@
           overflow: hidden;
         }
         .hero-meta {
-          font-size: 17px;
-          color: #a5aab4;
+          font-size: 18px;
+          color: #d4d4d8;
         }
         .hero-play {
-          margin-top: 8px;
+          margin-top: 10px;
           display: inline-flex;
           align-items: center;
           gap: 10px;
           align-self: flex-start;
-          height: 46px;
-          padding: 0 24px;
+          height: 52px;
+          padding: 0 30px;
           border-radius: 14px;
           border: none;
-          background: #ff334f;
-          color: #ffffff;
-          font-size: 16px;
-          font-weight: 600;
+          background: #ffffff;
+          color: #090a0d;
+          font-size: 17px;
+          font-weight: 700;
           cursor: pointer;
+          box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
         }
         .shelf {
           display: flex;
@@ -2378,14 +2380,12 @@
       <div class="wrap">
         ${hero ? `
           <div class="hero-card ${heroFocused && homeRowIdx === -1 ? 'focused' : ''}" data-href="${esc(hero.href)}">
-            <div class="hero-thumb-wrap">
-              <img src="${esc(hero.thumb)}" alt="" />
-              ${hero.duration ? `<span class="dur">${esc(hero.duration)}</span>` : ''}
-            </div>
+            <img class="hero-bg" src="${esc(hero.thumb)}" alt="" />
+            <div class="hero-scrim"></div>
             <div class="hero-info">
               <div class="hero-eyebrow">Nổi bật</div>
               <h2 class="hero-title">${esc(hero.title)}</h2>
-              <div class="hero-meta">${esc(hero.channel)}</div>
+              <div class="hero-meta">${esc(hero.channel)}${hero.duration ? ` · ${esc(hero.duration)}` : ''}</div>
               <button type="button" class="hero-play">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
                 Phát ngay
