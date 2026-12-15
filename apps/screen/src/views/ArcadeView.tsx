@@ -458,7 +458,7 @@ export function ArcadeView({
       </div>
 
       <div
-        className="relative grid aspect-square w-full max-w-[460px] overflow-hidden rounded-3xl border border-white/15 bg-[#111116] p-2 shadow-2xl"
+        className="relative grid aspect-square h-[min(74vh,74vw)] overflow-hidden rounded-3xl border border-white/15 bg-[#111116] p-2 shadow-2xl"
         style={{
           gridTemplateColumns: `repeat(${GRID_SIZE}, minmax(0, 1fr))`,
           gridTemplateRows: `repeat(${GRID_SIZE}, minmax(0, 1fr))`,

@@ -204,8 +204,8 @@ export function GameFlappy({ lastDpad, lastGameInput, onBack }: NativeGameProps)
   }, []);
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center bg-[#0A0A0C] px-8 py-6 text-white">
-      <div className="mb-4 flex w-full max-w-[720px] items-center justify-between">
+    <div className="flex h-full w-full flex-col bg-[#0A0A0C] px-8 py-6 text-white lg:px-14 lg:py-8">
+      <div className="mb-4 flex w-full shrink-0 items-center justify-between">
         <button
           type="button"
           onClick={onBack}
@@ -215,12 +215,12 @@ export function GameFlappy({ lastDpad, lastGameInput, onBack }: NativeGameProps)
           <span>Arcade</span>
         </button>
 
-        <div className="flex items-center gap-2 text-lg font-semibold">
+        <div className="flex items-center gap-2 text-xl font-semibold">
           <Feather className="h-5 w-5 text-[#FF0033]" />
           <span>Flappy Neon</span>
         </div>
 
-        <div className="flex items-center gap-3 font-mono text-sm">
+        <div className="flex items-center gap-4 font-mono text-sm">
           <span className="text-zinc-400">
             Score <strong className="text-white">{score}</strong>
           </span>
@@ -231,14 +231,15 @@ export function GameFlappy({ lastDpad, lastGameInput, onBack }: NativeGameProps)
         </div>
       </div>
 
-      <div className="relative w-full max-w-[720px] overflow-hidden rounded-3xl border border-white/15 bg-[#0B0B10] shadow-2xl">
-        <canvas
-          ref={canvasRef}
-          width={W}
-          height={H}
-          onClick={flap}
-          className="block aspect-[720/420] w-full cursor-pointer"
-        />
+      <div className="flex min-h-0 flex-1 items-center justify-center">
+        <div className="relative h-full max-h-full w-auto max-w-full aspect-[720/420] overflow-hidden rounded-3xl border border-white/15 bg-[#0B0B10] shadow-2xl">
+          <canvas
+            ref={canvasRef}
+            width={W}
+            height={H}
+            onClick={flap}
+            className="block h-full w-full cursor-pointer"
+          />
 
         {status === 'ready' && (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/35">
@@ -264,9 +265,10 @@ export function GameFlappy({ lastDpad, lastGameInput, onBack }: NativeGameProps)
             </button>
           </div>
         )}
+        </div>
       </div>
 
-      <p className="mt-4 text-xs text-zinc-400">
+      <p className="mt-3 shrink-0 text-center text-xs text-zinc-400">
         Space / Jump / Up: Flap · Back: Exit
       </p>
     </div>

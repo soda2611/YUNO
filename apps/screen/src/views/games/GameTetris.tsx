@@ -294,7 +294,7 @@ export function GameTetris({ lastDpad, lastGameInput, onBack }: NativeGameProps)
 
       <div className="flex items-start gap-6">
         <div
-          className="relative grid h-[min(68vh,540px)] aspect-[1/2] overflow-hidden rounded-3xl border border-white/15 bg-[#111116] p-2 shadow-2xl"
+          className="relative grid h-[min(76vh,680px)] aspect-[1/2] overflow-hidden rounded-3xl border border-white/15 bg-[#111116] p-2 shadow-2xl"
           style={{
             gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))`,
             gridTemplateRows: `repeat(${ROWS}, minmax(0, 1fr))`,

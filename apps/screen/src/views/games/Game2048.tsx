@@ -215,7 +215,7 @@ export function Game2048({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center bg-[#0A0A0C] px-8 py-6 text-white">
-      <div className="mb-5 flex w-full max-w-[460px] items-center justify-between">
+      <div className="mb-4 flex w-full max-w-2xl items-center justify-between">
         <button
           type="button"
           onClick={onBack}
@@ -225,7 +225,7 @@ export function Game2048({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
           <span>Arcade</span>
         </button>
 
-        <div className="flex items-center gap-2 text-lg font-semibold">
+        <div className="flex items-center gap-2 text-xl font-semibold">
           <Grid2x2 className="h-5 w-5 text-amber-400" />
           <span>2048</span>
         </div>
@@ -241,7 +241,7 @@ export function Game2048({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
         </div>
       </div>
 
-      <div className="relative grid aspect-square w-full max-w-[460px] grid-cols-4 gap-3 rounded-3xl border border-white/15 bg-[#111116] p-3.5 shadow-2xl">
+      <div className="relative grid aspect-square h-[min(74vh,74vw)] grid-cols-4 gap-3.5 rounded-3xl border border-white/15 bg-[#111116] p-4 shadow-2xl">
         {board.flat().map((val, idx) => (
           <div
             key={idx}

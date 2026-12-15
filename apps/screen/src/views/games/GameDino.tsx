@@ -88,8 +88,8 @@ export function GameDino({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
   }, [onBack, sendDinoKey]);
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center bg-[#0A0A0C] px-8 py-6 text-white">
-      <div className="mb-4 flex w-full max-w-[920px] items-center justify-between">
+    <div className="flex h-full w-full flex-col bg-[#0A0A0C] px-8 py-6 text-white lg:px-14 lg:py-8">
+      <div className="mb-4 flex w-full shrink-0 items-center justify-between">
         <button
           type="button"
           onClick={onBack}
@@ -99,7 +99,7 @@ export function GameDino({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
           <span>Arcade</span>
         </button>
 
-        <div className="flex items-center gap-2 text-lg font-semibold">
+        <div className="flex items-center gap-2 text-xl font-semibold">
           <Footprints className="h-5 w-5 text-emerald-400" />
           <span>Chrome T-Rex Runner</span>
         </div>
@@ -107,16 +107,16 @@ export function GameDino({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
         <div className="w-24" />
       </div>
 
-      <div className="w-full max-w-[920px] overflow-hidden rounded-3xl border border-white/15 bg-[#141418] shadow-2xl">
+      <div className="min-h-0 flex-1 w-full overflow-hidden rounded-3xl border border-white/15 bg-[#141418] shadow-2xl">
         <iframe
           ref={iframeRef}
           src="/screen/dino/index.html"
           title="Chrome T-Rex Runner"
-          className="block h-[300px] w-full border-0 bg-[#141418]"
+          className="block h-full w-full border-0 bg-[#141418]"
         />
       </div>
 
-      <p className="mt-4 text-xs text-zinc-400">
+      <p className="mt-3 shrink-0 text-center text-xs text-zinc-400">
         Space / Jump / Up: Jump · Down: Duck · Back: Exit
       </p>
     </div>
