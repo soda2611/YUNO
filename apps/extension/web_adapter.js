@@ -58,8 +58,9 @@
     styleEl.id = 'yuno-ytm-tv-css';
     styleEl.textContent = `
       html.yuno-ytm-tv,
-      html.yuno-ytm-tv body {
-        background: #070709 !important;
+      html.yuno-ytm-tv body,
+      html.yuno-ytm-tv ytmusic-app {
+        background: radial-gradient(circle at 12% 8%, rgba(255, 0, 51, 0.1) 0%, #0a0a0c 48%) fixed !important;
         margin: 0 !important;
         padding: 0 !important;
         scrollbar-width: none !important;
@@ -67,6 +68,21 @@
       html.yuno-ytm-tv::-webkit-scrollbar,
       html.yuno-ytm-tv *::-webkit-scrollbar {
         display: none !important;
+      }
+      html.yuno-ytm-tv ytmusic-nav-bar {
+        background: rgba(10, 10, 12, 0.88) !important;
+        backdrop-filter: blur(16px) !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+      }
+      html.yuno-ytm-tv ytmusic-guide-renderer,
+      html.yuno-ytm-tv #right-content,
+      html.yuno-ytm-tv ytmusic-mealbar-promo-renderer {
+        display: none !important;
+      }
+      html.yuno-ytm-tv ytmusic-two-row-item-renderer,
+      html.yuno-ytm-tv ytmusic-responsive-list-item-renderer {
+        border-radius: 16px !important;
+        transition: transform 160ms ease, box-shadow 160ms ease !important;
       }
       html.yuno-ytm-tv.yuno-ytm-playing ytmusic-app {
         opacity: 0 !important;
