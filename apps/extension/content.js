@@ -1757,7 +1757,7 @@
         if (isWatchPage()) {
           renderHud();
         } else {
-          renderIdleCanvas();
+          removeIdleCanvas();
         }
       },
     );
@@ -1775,7 +1775,7 @@
       if (isWatchPage()) {
         renderHud();
       } else {
-        renderIdleCanvas();
+        removeIdleCanvas();
       }
     });
   }
@@ -1957,7 +1957,7 @@
           syncYouTubeAutoplayPreference();
           renderHud();
         } else {
-          renderIdleCanvas();
+          removeIdleCanvas();
         }
         break;
       case 'screen.load':
@@ -2243,7 +2243,7 @@
         if (isWatchPage()) {
           renderHud();
         } else {
-          renderIdleCanvas();
+          removeIdleCanvas();
         }
       }
     } else if (message.type === 'yuno.deactivate') {
