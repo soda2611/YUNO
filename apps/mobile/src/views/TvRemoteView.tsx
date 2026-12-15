@@ -85,6 +85,9 @@ export function TvRemoteView({
   };
 
   const playback = session?.playback;
+  const currentTrack = playback?.currentItem?.track;
+  const isMediaApp = activeApp === 'youtube' || activeApp === 'ytmusic';
+  const showMiniNowPlaying = isMediaApp && Boolean(currentTrack);
   const hasPlayable = Boolean(
     playback?.currentItem || (session?.queue?.length ?? 0) > 0,
   );
@@ -283,26 +286,72 @@ export function TvRemoteView({
             </button>
           </div>
 
-          {/* Row 2: Play / Pause */}
-          <button
-            type="button"
-            disabled={!hasPlayable}
-            onClick={isPlaying ? onPause : onPlay}
-            className="yuno-press flex w-full flex-1 max-h-[72px] min-h-[56px] items-center justify-center gap-2.5 rounded-2xl border border-white/10 bg-[#202027] text-base font-medium text-white hover:bg-[#282832] disabled:cursor-not-allowed disabled:opacity-40"
-            aria-label={isPlaying ? 'Pause' : 'Play'}
-          >
-            {isPlaying ? (
-              <>
-                <Pause className="h-5 w-5 fill-current text-[#FF0033]" />
-                <span>Pause</span>
-              </>
-            ) : (
-              <>
-                <Play className="h-5 w-5 fill-current" />
-                <span>Play</span>
-              </>
-            )}
-          </button>
+          {/* Row 2: Compact Now Playing (when YTB/YTM active) or Play / Pause */}
+          {showMiniNowPlaying && currentTrack ? (
+            <button
+              type="button"
+              onClick={isPlaying ? onPause : onPlay}
+              className={`yuno-press flex w-full flex-1 max-h-[72px] min-h-[56px] items-center gap-3 rounded-2xl border px-3 text-left transition ${
+                activeApp === 'ytmusic'
+                  ? 'border-[#A78BFA]/35 bg-[#1B1926] hover:bg-[#232033]'
+                  : 'border-[#FF334F]/35 bg-[#201A1E] hover:bg-[#292026]'
+              }`}
+              aria-label={isPlaying ? 'Pause' : 'Play'}
+            >
+              {currentTrack.thumbnailUrl && (
+                <img
+                  src={currentTrack.thumbnailUrl}
+                  alt=""
+                  className={`h-10 shrink-0 rounded-lg object-cover ${
+                    activeApp === 'ytmusic' ? 'w-10' : 'w-16'
+                  }`}
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-xs font-semibold text-white">
+                  {currentTrack.title}
+                </div>
+                <div className="mt-0.5 truncate text-[11px] text-zinc-400">
+                  {currentTrack.channelTitle || (activeApp === 'ytmusic' ? 'YouTube Music' : 'YouTube')}
+                </div>
+              </div>
+              <div
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                  isPlaying
+                    ? activeApp === 'ytmusic'
+                      ? 'bg-[#A78BFA]/20 text-[#A78BFA]'
+                      : 'bg-[#FF334F]/20 text-[#FF334F]'
+                    : 'bg-white/10 text-white'
+                }`}
+              >
+                {isPlaying ? (
+                  <Pause className="h-4 w-4 fill-current" />
+                ) : (
+                  <Play className="h-4 w-4 fill-current" />
+                )}
+              </div>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={!hasPlayable}
+              onClick={isPlaying ? onPause : onPlay}
+              className="yuno-press flex w-full flex-1 max-h-[72px] min-h-[56px] items-center justify-center gap-2.5 rounded-2xl border border-white/10 bg-[#202027] text-base font-medium text-white hover:bg-[#282832] disabled:cursor-not-allowed disabled:opacity-40"
+              aria-label={isPlaying ? 'Pause' : 'Play'}
+            >
+              {isPlaying ? (
+                <>
+                  <Pause className="h-5 w-5 fill-current text-[#FF0033]" />
+                  <span>Pause</span>
+                </>
+              ) : (
+                <>
+                  <Play className="h-5 w-5 fill-current" />
+                  <span>Play</span>
+                </>
+              )}
+            </button>
+          )}
 
           {/* Row 3: Volume Bar */}
           <div className="flex w-full flex-1 max-h-[72px] min-h-[56px] items-center overflow-hidden rounded-2xl border border-white/10 bg-[#202027]">
