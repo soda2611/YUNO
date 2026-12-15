@@ -54,6 +54,23 @@
     if (ev.origin !== window.location.origin) return;
     if (ev.data?.channel === 'yuno-screen-to-ext-hello') {
       pullExtensionState();
+    } else if (ev.data?.channel === 'yuno-screen-to-ext-rotate') {
+      chrome.runtime.sendMessage(
+        { type: 'yuno.refresh_pairing', rotate: Boolean(ev.data.rotate) },
+        (resp) => {
+          if (chrome.runtime.lastError || !resp?.state) return;
+          window.postMessage(
+            {
+              channel: 'yuno-ext-to-screen',
+              msg: {
+                type: 'screen.state_sync',
+                payload: { state: resp.state },
+              },
+            },
+            window.location.origin,
+          );
+        },
+      );
     } else if (ev.data?.channel === 'yuno-screen-to-ext' && ev.data?.type) {
       chrome.runtime.sendMessage({
         type: 'yuno.player_event',

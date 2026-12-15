@@ -209,15 +209,35 @@ export function IdleView({
     [],
   );
 
-  const totalItems = apps.length + recentTracks.length;
+  const hasQrAction = Boolean(pairing);
+  const qrActionIdx = apps.length + recentTracks.length;
+  const totalItems = apps.length + recentTracks.length + (hasQrAction ? 1 : 0);
   const focusIndexRef = useRef(focusIndex);
   focusIndexRef.current = focusIndex;
   const lastHandledSeqRef = useRef<number>(lastDpad?.seq ?? 0);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const videoRefs = useRef<Array<HTMLVideoElement | null>>([]);
 
+  const onlinePhones =
+    session?.connectedDevices.filter((d) => d.connected).length ?? 0;
+  const showSideQr = onlinePhones === 0;
+
   const activateFocused = useCallback(
     (idx: number) => {
+      if (qrOpen) {
+        void handleRotate();
+        return;
+      }
+      if (hasQrAction && idx === qrActionIdx) {
+        const isDesktopSideVisible =
+          showSideQr && typeof window !== 'undefined' && window.innerWidth >= 1024;
+        if (isDesktopSideVisible) {
+          void handleRotate();
+        } else {
+          setQrOpen(true);
+        }
+        return;
+      }
       if (idx < apps.length) {
         onOpenApp?.(apps[idx].id);
       } else {
@@ -225,7 +245,7 @@ export function IdleView({
         if (track) onPlayTrack?.(track);
       }
     },
-    [apps, recentTracks, onOpenApp, onPlayTrack],
+    [apps, hasQrAction, onOpenApp, onPlayTrack, qrActionIdx, qrOpen, recentTracks, showSideQr],
   );
   const activateFocusedRef = useRef(activateFocused);
   activateFocusedRef.current = activateFocused;
@@ -246,6 +266,7 @@ export function IdleView({
         // Build exact logical grid rows:
         // Row 0: Apps (grid-cols-3)
         // Row 1+: Continue Watching (grid-cols-2 on < lg, grid-cols-4 on lg+)
+        // Extra row: QR / Refresh code button
         const rows: number[][] = [];
         if (apps.length > 0) {
           rows.push(apps.map((_, i) => i));
@@ -258,6 +279,9 @@ export function IdleView({
             row.push(apps.length + j);
           }
           rows.push(row);
+        }
+        if (hasQrAction) {
+          rows.push([qrActionIdx]);
         }
 
         let curRow = 0;
@@ -279,7 +303,7 @@ export function IdleView({
         return targetRow[Math.min(curCol, targetRow.length - 1)] ?? safePrev;
       });
     },
-    [totalItems, apps.length, recentTracks.length],
+    [totalItems, apps.length, recentTracks.length, hasQrAction, qrActionIdx],
   );
   const moveFocusRef = useRef(moveFocus);
   moveFocusRef.current = moveFocus;
@@ -332,14 +356,9 @@ export function IdleView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [moveFocus, focusIndex, activateFocused]);
 
-  const onlinePhones =
-    session?.connectedDevices.filter((d) => d.connected).length ?? 0;
-
   const formattedCode = pairing?.code
     ? `${pairing.code.slice(0, 3)} ${pairing.code.slice(3)}`
     : '--- ---';
-
-  const showSideQr = onlinePhones === 0;
 
   const focusedTrack =
     focusIndex >= apps.length ? recentTracks[focusIndex - apps.length] : null;
@@ -438,8 +457,18 @@ export function IdleView({
           {pairing && !showSideQr && (
             <button
               type="button"
-              onClick={() => setQrOpen(true)}
-              className="flex items-center gap-2 rounded-full border border-white/15 bg-black/45 px-4 py-2 text-xs font-medium text-zinc-100 backdrop-blur-xl transition hover:border-white/35 hover:bg-black/65"
+              ref={(el) => {
+                itemRefs.current[qrActionIdx] = el;
+              }}
+              onClick={() => {
+                setFocusIndex(qrActionIdx);
+                setQrOpen(true);
+              }}
+              className={`flex items-center gap-2 rounded-full border bg-black/45 px-4 py-2 text-xs font-medium text-zinc-100 backdrop-blur-xl transition ${
+                focusIndex === qrActionIdx
+                  ? 'scale-[1.04] border-white ring-2 ring-white bg-black/75'
+                  : 'border-white/15 hover:border-white/35 hover:bg-black/65'
+              }`}
             >
               <QrCode className="h-3.5 w-3.5 text-[#FF0033]" />
               <span className="font-mono tracking-wider">{formattedCode}</span>
@@ -449,7 +478,11 @@ export function IdleView({
             <button
               type="button"
               onClick={() => setQrOpen(true)}
-              className="flex items-center gap-2 rounded-full border border-white/15 bg-black/45 px-4 py-2 text-xs font-medium text-zinc-100 backdrop-blur-xl transition hover:border-white/35 hover:bg-black/65 lg:hidden"
+              className={`flex items-center gap-2 rounded-full border bg-black/45 px-4 py-2 text-xs font-medium text-zinc-100 backdrop-blur-xl transition lg:hidden ${
+                focusIndex === qrActionIdx
+                  ? 'scale-[1.04] border-white ring-2 ring-white bg-black/75'
+                  : 'border-white/15 hover:border-white/35 hover:bg-black/65'
+              }`}
             >
               <QrCode className="h-3.5 w-3.5 text-[#FF0033]" />
               <span className="font-mono tracking-wider">{formattedCode}</span>
@@ -583,9 +616,19 @@ export function IdleView({
             </div>
             <button
               type="button"
-              onClick={() => void handleRotate()}
+              ref={(el) => {
+                itemRefs.current[qrActionIdx] = el;
+              }}
+              onClick={() => {
+                setFocusIndex(qrActionIdx);
+                void handleRotate();
+              }}
               disabled={rotating}
-              className="mt-3 rounded-full border border-white/10 bg-[#1B1B21] px-4 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-[#FF0033]/60 hover:text-white disabled:opacity-50"
+              className={`mt-3 rounded-full border bg-[#1B1B21] px-4 py-1.5 text-xs font-medium transition disabled:opacity-50 ${
+                focusIndex === qrActionIdx
+                  ? 'scale-[1.05] border-white text-white ring-2 ring-white'
+                  : 'border-white/10 text-zinc-300 hover:border-[#FF0033]/60 hover:text-white'
+              }`}
             >
               {rotating ? 'Refreshing…' : 'Refresh code'}
             </button>
@@ -635,7 +678,7 @@ export function IdleView({
               type="button"
               onClick={() => void handleRotate()}
               disabled={rotating}
-              className="mt-4 rounded-full border border-white/15 bg-[#1E1E24] px-5 py-2 text-xs font-medium text-zinc-200 transition hover:border-[#FF0033]/60 hover:text-white disabled:opacity-50"
+              className="mt-4 rounded-full border border-white/60 bg-[#1E1E24] px-5 py-2 text-xs font-medium text-white ring-2 ring-white/80 transition hover:border-[#FF0033]/60 disabled:opacity-50"
             >
               {rotating ? 'Refreshing…' : 'Refresh code'}
             </button>

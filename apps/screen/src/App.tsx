@@ -448,12 +448,26 @@ export function App() {
             onPlayTrack={handlePlayTrack}
             onFetchQrSvg={() => wsRef.current?.fetchQrSvg() ?? Promise.resolve('')}
             onRotateCode={async () => {
-              const next = await wsRef.current?.rotatePairingCode();
-              if (next) setSession(next);
+              if (wsRef.current) {
+                const next = await wsRef.current.rotatePairingCode();
+                if (next) setSession(next);
+              } else {
+                window.postMessage(
+                  { channel: 'yuno-screen-to-ext-rotate', rotate: true },
+                  window.location.origin,
+                );
+              }
             }}
             onRefreshPairing={async () => {
-              const next = await wsRef.current?.refreshState();
-              if (next) setSession(next);
+              if (wsRef.current) {
+                const next = await wsRef.current.refreshState();
+                if (next) setSession(next);
+              } else {
+                window.postMessage(
+                  { channel: 'yuno-screen-to-ext-rotate', rotate: false },
+                  window.location.origin,
+                );
+              }
             }}
           />
         )}
