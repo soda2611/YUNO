@@ -2168,6 +2168,19 @@
     }
   }
 
+  function updateHomeFocusOnly() {
+    if (!heroShadow) return;
+    heroShadow.querySelectorAll('.card.focused').forEach((el) => el.classList.remove('focused'));
+    if (!heroFocused) return;
+    const target = heroShadow.querySelector(
+      `.card[data-row="${homeRowIdx}"][data-col="${homeColIdx}"]`,
+    );
+    if (target) {
+      target.classList.add('focused');
+      target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+    }
+  }
+
   function renderHeroBanner() {
     if (!heroShadow || !homeShowcaseModel) return;
     const { shelves } = homeShowcaseModel;
@@ -2358,12 +2371,12 @@
         heroFocused = true;
         homeRowIdx = 0;
         homeColIdx = 0;
-        renderHeroBanner();
+        updateHomeFocusOnly();
         return;
       }
       if (key === 'back') {
         heroFocused = false;
-        renderHeroBanner();
+        updateHomeFocusOnly();
         window.history.back();
         return;
       }
@@ -2375,14 +2388,14 @@
       if (key === 'left') {
         if (homeColIdx > 0) {
           homeColIdx -= 1;
-          renderHeroBanner();
+          updateHomeFocusOnly();
         }
         return;
       }
       if (key === 'right') {
         if (homeColIdx + 1 < shelves[homeRowIdx].items.length) {
           homeColIdx += 1;
-          renderHeroBanner();
+          updateHomeFocusOnly();
         }
         return;
       }
@@ -2390,7 +2403,7 @@
         if (homeRowIdx + 1 < shelves.length) {
           homeRowIdx += 1;
           homeColIdx = Math.min(homeColIdx, shelves[homeRowIdx].items.length - 1);
-          renderHeroBanner();
+          updateHomeFocusOnly();
         }
         return;
       }
@@ -2398,7 +2411,7 @@
         if (homeRowIdx > 0) {
           homeRowIdx -= 1;
           homeColIdx = Math.min(homeColIdx, shelves[homeRowIdx].items.length - 1);
-          renderHeroBanner();
+          updateHomeFocusOnly();
         }
         return;
       }
