@@ -2728,7 +2728,7 @@
       ),
     )
       .map((el) => el.textContent?.trim())
-      .filter((t) => t && t !== '·');
+      .filter((t) => t && !/^[•·\s]+$/.test(t));
     const meta = Array.from(new Set(metaParts)).slice(0, 3).join(' · ');
 
     const avatar =
@@ -2757,7 +2757,9 @@
     const seen = new Set();
     const parseItems = (container) => {
       const cards = Array.from(
-        container.querySelectorAll('ytd-rich-item-renderer, ytd-grid-video-renderer, ytd-video-renderer'),
+        container.querySelectorAll(
+          'ytd-rich-item-renderer, ytd-grid-video-renderer, ytd-video-renderer, ytd-compact-video-renderer, yt-lockup-view-model, ytd-channel-video-player-renderer',
+        ),
       );
       const out = [];
       for (const card of cards) {
@@ -2767,9 +2769,9 @@
         const href = link?.getAttribute('href');
         if (!href || !href.includes('/watch') || seen.has(href)) continue;
         const titleEl = card.querySelector(
-          '#video-title, .yt-lockup-metadata-view-model__title, .yt-lockup-metadata-view-model-wiz__title, h3 a, h3',
+          '#video-title, .yt-lockup-metadata-view-model__title, .yt-lockup-metadata-view-model-wiz__title, h3 a, h3, a[href*="/watch"][title]',
         );
-        const title = titleEl?.textContent?.trim();
+        const title = (titleEl?.textContent || titleEl?.getAttribute('title') || '').trim();
         if (!title) continue;
         const imgEl = card.querySelector('ytd-thumbnail img, yt-image img, img');
         const durEl = card.querySelector(
@@ -2792,7 +2794,9 @@
       return out;
     };
 
-    const shelfEls = Array.from(browse.querySelectorAll('ytd-shelf-renderer, ytd-rich-section-renderer'));
+    const shelfEls = Array.from(
+      browse.querySelectorAll('ytd-shelf-renderer, ytd-rich-section-renderer, ytd-item-section-renderer'),
+    );
     for (const s of shelfEls) {
       const sTitle = s.querySelector('#title, h2')?.textContent?.trim() || 'Video';
       const items = parseItems(s);
@@ -3075,12 +3079,17 @@
       prevCount !== nextCount;
     chModel = model;
     document.documentElement.classList.add('yuno-tv-channel-showcase');
+    if (model.shelves.length === 0) {
+      setTimeout(() => {
+        if (active && isChannelPage()) ensureChannelShowcase();
+      }, 900);
+    }
 
     if (!chHost || !pageMgr.contains(chHost)) {
       if (chHost) chHost.remove();
       chHost = document.createElement('div');
       chHost.id = 'yuno-tv-channel-host';
-      chHost.style.cssText = 'display:block;padding:12px 56px 72px 48px;box-sizing:border-box;';
+      chHost.style.cssText = 'display:block;width:100%;padding:12px 56px 72px 48px;box-sizing:border-box;';
       chShadow = chHost.attachShadow({ mode: 'open' });
       pageMgr.prepend(chHost);
       renderChannelShowcase();
