@@ -1079,11 +1079,15 @@
     }
   }
 
-  function syncYtmTopbarScrollState() {
+  function syncYtmTopbarScrollState(scrolledOverride) {
     if (!ytmNavShadow) return;
     const bar = ytmNavShadow.querySelector('.topbar');
     if (bar) {
-      bar.classList.toggle('scrolled', window.scrollY > 16);
+      const scrolled =
+        typeof scrolledOverride === 'boolean'
+          ? scrolledOverride
+          : window.scrollY > 16 || (ytmHomeHost ? ytmHomeHost.scrollTop > 16 : false);
+      bar.classList.toggle('scrolled', scrolled);
     }
   }
 
@@ -1187,11 +1191,15 @@
 
   function extractYtmHomeShowcase() {
     if (!active || getVideoIdFromUrl() || window.location.pathname !== '/') return null;
-    const browse = document.querySelector('ytmusic-browse-response:not([hidden])');
+    const browse =
+      document.querySelector('ytmusic-browse-response:not([hidden])') ||
+      document.querySelector('ytmusic-browse-response');
     if (!browse) return null;
 
     const shelfNodes = Array.from(
-      browse.querySelectorAll('ytmusic-carousel-shelf-renderer, ytmusic-shelf-renderer'),
+      browse.querySelectorAll(
+        'ytmusic-carousel-shelf-renderer, ytmusic-immersive-carousel-shelf-renderer, ytmusic-shelf-renderer',
+      ),
     );
     const shelves = [];
     const linkMap = new Map();
@@ -1199,7 +1207,7 @@
 
     for (const shelfEl of shelfNodes) {
       const titleEl = shelfEl.querySelector(
-        'ytmusic-carousel-shelf-basic-header-renderer .title, #header .title, h2.title',
+        'ytmusic-carousel-shelf-basic-header-renderer .title, #header .title, h2.title, yt-formatted-string.title',
       );
       const shelfTitle = titleEl?.textContent?.trim();
       if (!shelfTitle) continue;
@@ -1209,9 +1217,9 @@
       );
       const items = [];
       for (const card of cardNodes) {
-        const link = card.querySelector('a.yt-simple-endpoint[href], a[href]');
-        const href = link?.getAttribute('href');
-        if (!href) continue;
+        const link =
+          card.querySelector('a.yt-simple-endpoint[href], .title a[href], a[href]') || card;
+        const href = link?.getAttribute?.('href') || '';
         const cardTitleEl = card.querySelector('.title a, .title yt-formatted-string, .title');
         const cardTitle = cardTitleEl?.textContent?.trim();
         if (!cardTitle) continue;
@@ -1219,7 +1227,17 @@
         const subtitle = subEl?.textContent?.replace(/\s+/g, ' ').trim() || 'YouTube Music';
         const imgEl = card.querySelector('img');
         const rawThumb = imgEl?.getAttribute('src') || imgEl?.src || '';
-        if (!rawThumb || rawThumb.startsWith('data:')) continue;
+        let thumb = rawThumb.startsWith('data:') ? '' : rawThumb;
+        if (!thumb && href) {
+          try {
+            const u = new URL(href, window.location.origin);
+            const vid = u.searchParams.get('v');
+            if (vid) thumb = `https://i.ytimg.com/vi/${encodeURIComponent(vid)}/hqdefault.jpg`;
+          } catch {
+            // ignore
+          }
+        }
+        if (!thumb) continue;
         const isVideo =
           href.includes('/watch?') ||
           (imgEl?.naturalWidth > 0 && imgEl?.naturalHeight > 0 && imgEl.naturalWidth > imgEl.naturalHeight * 1.2);
@@ -1230,7 +1248,7 @@
           href,
           title: cardTitle,
           subtitle,
-          thumb: rawThumb,
+          thumb,
           isVideo,
         });
       }
@@ -1656,13 +1674,17 @@
       }, 7000);
     }
 
-    if (!ytmHomeHost || !browse.contains(ytmHomeHost)) {
+    if (!ytmHomeHost || !document.documentElement.contains(ytmHomeHost)) {
       if (ytmHomeHost) ytmHomeHost.remove();
       ytmHomeHost = document.createElement('div');
       ytmHomeHost.id = 'yuno-ytm-home-host';
-      ytmHomeHost.style.cssText = 'display:block;padding:12px 56px 72px 48px;box-sizing:border-box;';
+      ytmHomeHost.style.cssText =
+        'position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;background:#090a0d;z-index:2147482000;padding:76px 56px 72px 48px;box-sizing:border-box;scrollbar-width:none;';
+      ytmHomeHost.addEventListener('scroll', () => syncYtmTopbarScrollState(ytmHomeHost.scrollTop > 16), {
+        passive: true,
+      });
       ytmHomeShadow = ytmHomeHost.attachShadow({ mode: 'open' });
-      browse.insertBefore(ytmHomeHost, secList);
+      document.documentElement.appendChild(ytmHomeHost);
       renderYtmHomeShowcase();
     } else if (changed) {
       renderYtmHomeShowcase();
