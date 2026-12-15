@@ -127,10 +127,15 @@
         overflow: hidden !important;
       }
       html.yuno-ytm-tv ytmusic-two-row-item-renderer .title,
+      html.yuno-ytm-tv ytmusic-two-row-item-renderer .title a,
       html.yuno-ytm-tv ytmusic-responsive-list-item-renderer .title {
         font-size: 18px !important;
         font-weight: 600 !important;
         color: #f5f6f8 !important;
+        display: block !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
       }
       html.yuno-ytm-tv ytmusic-two-row-item-renderer .subtitle,
       html.yuno-ytm-tv ytmusic-responsive-list-item-renderer .secondary-flex-columns {

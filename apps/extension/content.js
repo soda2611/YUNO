@@ -2172,13 +2172,11 @@
         .card-title {
           font-size: 18px;
           font-weight: 600;
-          line-height: 1.32;
+          line-height: 1.35;
           color: #f5f6f8;
-          display: -webkit-box;
-          -webkit-line-clamp: 2;
-          -webkit-box-orient: vertical;
+          white-space: nowrap;
           overflow: hidden;
-          min-height: 46px;
+          text-overflow: ellipsis;
         }
         .card-meta {
           margin-top: 6px;

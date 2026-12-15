@@ -240,22 +240,26 @@ html.yuno-tv-browse ytd-thumbnail {
   overflow: hidden !important;
 }
 
-/* 10-foot readable typography on cards */
+/* 10-foot readable typography on cards — single line with ellipsis */
 html.yuno-tv-browse #video-title,
 html.yuno-tv-browse .yt-lockup-metadata-view-model-wiz__title,
 html.yuno-tv-browse .yt-lockup-metadata-view-model__title,
 html.yuno-tv-browse yt-lockup-metadata-view-model h3,
-html.yuno-tv-browse yt-lockup-metadata-view-model h3 *,
+html.yuno-tv-browse yt-lockup-metadata-view-model h3 a,
+html.yuno-tv-browse yt-lockup-metadata-view-model h3 span,
 html.yuno-tv-browse ytd-rich-item-renderer h3,
-html.yuno-tv-browse ytd-rich-item-renderer h3 * {
-  font-size: 20px !important;
-  line-height: 1.32 !important;
+html.yuno-tv-browse ytd-rich-item-renderer h3 a,
+html.yuno-tv-browse ytd-rich-item-renderer h3 span {
+  font-size: 19px !important;
+  line-height: 1.35 !important;
   font-weight: 600 !important;
   color: #f5f6f8 !important;
-  display: -webkit-box !important;
-  -webkit-line-clamp: 2 !important;
-  -webkit-box-orient: vertical !important;
+  display: block !important;
+  white-space: nowrap !important;
   overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  -webkit-line-clamp: unset !important;
+  max-height: none !important;
 }
 
 html.yuno-tv-browse #metadata-line,
