@@ -139,12 +139,29 @@
         }
       `,
     },
+    {
+      match: 'paper-io-2',
+      title: 'Paper.io 2',
+      css: `
+        [class*="ad" i], [id*="ad" i], ins.adsbygoogle, iframe[src*="doubleclick" i],
+        [class*="social" i], [class*="promo" i], [class*="share" i], footer, #footer {
+          display: none !important;
+        }
+        html, body, canvas {
+          margin: 0 !important;
+          padding: 0 !important;
+          width: 100vw !important;
+          height: 100vh !important;
+          overflow: hidden !important;
+        }
+      `,
+    },
   ];
 
-  const matchedGame = CURATED_GAMES.find((g) => window.location.hostname.includes(g.match));
+  const matchedGame = CURATED_GAMES.find((g) => window.location.href.includes(g.match));
 
   function injectCuratedTvSkin() {
-    if (!matchedGame || window.top !== window) return;
+    if (!matchedGame) return;
     if (!document.getElementById('yuno-game-tv-css')) {
       const style = document.createElement('style');
       style.id = 'yuno-game-tv-css';
@@ -409,6 +426,13 @@
         ) {
           const canvas = document.querySelector('canvas');
           if (canvas) clickElementClean(canvas);
+        }
+        if (
+          window.location.href.includes('paper-io-2') &&
+          (payload.code === 'Space' || payload.key === ' ' || payload.key === 'Enter')
+        ) {
+          performSmartAction();
+          return;
         }
         setTimeout(() => dispatchKey('keyup', payload.key, payload.code), 60);
       }
