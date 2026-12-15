@@ -1887,7 +1887,7 @@
     if (navRailHost && document.documentElement.contains(navRailHost)) return;
     navRailHost = document.createElement('div');
     navRailHost.id = 'yuno-tv-nav-host';
-    navRailHost.style.cssText = 'position:fixed;top:0;left:0;right:0;height:68px;background:#090a0d;z-index:2147482900;display:flex;align-items:center;padding:0 48px;box-sizing:border-box;pointer-events:auto;';
+    navRailHost.style.cssText = 'position:fixed;top:20px;left:48px;z-index:2147482900;pointer-events:auto;';
     navRailShadow = navRailHost.attachShadow({ mode: 'open' });
     document.documentElement.appendChild(navRailHost);
     renderNavRail();
@@ -2135,14 +2135,14 @@
         }
         .row::-webkit-scrollbar { display: none; }
         .card {
-          flex: 0 0 330px;
-          width: 330px;
-          min-width: 330px;
-          max-width: 330px;
+          flex: 0 0 400px;
+          width: 400px;
+          min-width: 400px;
+          max-width: 400px;
           background: #111318;
           border: 2px solid rgba(255, 255, 255, 0.06);
-          border-radius: 18px;
-          padding: 12px;
+          border-radius: 20px;
+          padding: 14px;
           box-sizing: border-box;
           cursor: pointer;
           transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease, background-color 160ms ease;
@@ -2160,8 +2160,8 @@
         .thumb-wrap {
           position: relative;
           width: 100%;
-          height: 172px;
-          border-radius: 12px;
+          height: 210px;
+          border-radius: 14px;
           overflow: hidden;
           background: #191d24;
           margin-bottom: 12px;
@@ -2184,7 +2184,7 @@
           font-weight: 600;
         }
         .card-title {
-          font-size: 18px;
+          font-size: 20px;
           font-weight: 600;
           line-height: 1.35;
           color: #f5f6f8;
@@ -2194,7 +2194,7 @@
         }
         .card-meta {
           margin-top: 6px;
-          font-size: 14px;
+          font-size: 15px;
           color: #a5aab4;
           white-space: nowrap;
           overflow: hidden;

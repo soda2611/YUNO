@@ -1026,7 +1026,7 @@
     if (ytmNavHost && document.documentElement.contains(ytmNavHost)) return;
     ytmNavHost = document.createElement('div');
     ytmNavHost.id = 'yuno-ytm-nav-host';
-    ytmNavHost.style.cssText = 'position:fixed;top:0;left:0;right:0;height:68px;background:#090a0d;z-index:2147482900;display:flex;align-items:center;padding:0 48px;box-sizing:border-box;pointer-events:auto;';
+    ytmNavHost.style.cssText = 'position:fixed;top:20px;left:48px;z-index:2147482900;pointer-events:auto;';
     ytmNavShadow = ytmNavHost.attachShadow({ mode: 'open' });
     document.documentElement.appendChild(ytmNavHost);
   }
