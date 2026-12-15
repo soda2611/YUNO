@@ -1937,31 +1937,26 @@
         .brand {
           display: flex;
           align-items: center;
-          gap: 14px;
-          padding: 6px 10px 22px 10px;
+          padding: 8px 12px 22px 12px;
           white-space: nowrap;
         }
-        .yt-logo-badge {
-          width: 36px;
-          height: 26px;
-          border-radius: 7px;
-          background: #ff0033;
-          display: grid;
-          place-items: center;
-          flex-shrink: 0;
-          box-shadow: 0 6px 18px rgba(255, 0, 51, 0.35);
+        .brand-logo-wrap {
+          height: 24px;
+          width: 34px;
+          overflow: hidden;
+          display: flex;
+          align-items: center;
+          transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1);
         }
-        .brand-text {
-          font-size: 19px;
-          font-weight: 700;
-          letter-spacing: -0.02em;
-          color: #f5f6f8;
-          opacity: 0;
-          transition: opacity 150ms ease;
+        .rail:hover .brand-logo-wrap,
+        .rail.expanded .brand-logo-wrap {
+          width: 140px;
         }
-        .rail:hover .brand-text,
-        .rail.expanded .brand-text {
-          opacity: 1;
+        .brand-logo-wrap svg {
+          height: 24px !important;
+          width: auto !important;
+          display: block !important;
+          flex-shrink: 0 !important;
         }
         .items {
           display: flex;
@@ -2058,10 +2053,7 @@
       <nav class="rail ${expandedClass}" aria-label="TV Navigation">
         <div>
           <div class="brand">
-            <div class="yt-logo-badge">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><polygon points="8 5 19 12 8 19 8 5"/></svg>
-            </div>
-            <div class="brand-text">${document.querySelector('ytd-topbar-logo-renderer[is-premium]') ? 'Premium' : 'YouTube'}</div>
+            <div class="brand-logo-wrap" id="yuno-yt-official-logo"></div>
           </div>
           <div class="items">
             ${YT_NAV_ITEMS.map((item, idx) => `
@@ -2078,6 +2070,15 @@
         </div>
       </nav>
     `;
+    const logoSlot = navRailShadow.getElementById('yuno-yt-official-logo');
+    const sourceSvg = document.querySelector(
+      'ytd-topbar-logo-renderer #logo-icon svg, #masthead-container yt-icon#logo-icon svg, a#logo svg',
+    );
+    if (logoSlot && sourceSvg) {
+      const cloned = sourceSvg.cloneNode(true);
+      cloned.removeAttribute('id');
+      logoSlot.replaceChildren(cloned);
+    }
     navRailShadow.querySelectorAll('.item').forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-idx'));
@@ -2166,6 +2167,9 @@
     if (!active || isWatchPage() || window.location.pathname !== '/') {
       removeHeroBanner();
       return;
+    }
+    if (navRailShadow && !navRailShadow.querySelector('#yuno-yt-official-logo svg')) {
+      renderNavRail();
     }
     const primary = document.querySelector('ytd-browse[page-subtype="home"] #primary');
     const grid = primary?.querySelector('ytd-rich-grid-renderer');

@@ -1049,26 +1049,24 @@
           padding: 8px 12px 18px 12px;
           white-space: nowrap;
         }
-        .brand-mark {
-          width: 32px;
-          height: 32px;
-          border-radius: 10px;
-          background: #a78bfa;
-          display: grid;
-          place-items: center;
-          flex-shrink: 0;
-          box-shadow: 0 6px 18px rgba(167, 139, 250, 0.35);
+        .brand-logo-wrap {
+          height: 24px;
+          width: 26px;
+          overflow: hidden;
+          display: flex;
+          align-items: center;
+          transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1);
         }
-        .brand-text {
-          font-size: 17px;
-          font-weight: 700;
-          letter-spacing: 0.04em;
-          opacity: 0;
-          transition: opacity 150ms ease;
+        .rail:hover .brand-logo-wrap,
+        .rail.expanded .brand-logo-wrap {
+          width: 140px;
         }
-        .rail:hover .brand-text,
-        .rail.expanded .brand-text {
-          opacity: 1;
+        .brand-logo-wrap img,
+        .brand-logo-wrap svg {
+          height: 24px !important;
+          width: auto !important;
+          display: block !important;
+          flex-shrink: 0 !important;
         }
         .items {
           display: flex;
@@ -1150,10 +1148,7 @@
       <nav class="rail ${expandedClass}" aria-label="YT Music TV Navigation">
         <div>
           <div class="brand">
-            <div class="brand-mark">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#090a0d" stroke-width="2.5"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="#090a0d"/></svg>
-            </div>
-            <div class="brand-text">YT Music</div>
+            <div class="brand-logo-wrap" id="yuno-ytm-official-logo"></div>
           </div>
           <div class="items">
             ${YTM_NAV_ITEMS.map((item, idx) => `
@@ -1170,6 +1165,15 @@
         </div>
       </nav>
     `;
+    const logoSlot = ytmNavShadow.getElementById('yuno-ytm-official-logo');
+    const sourceLogo = document.querySelector(
+      'ytmusic-nav-bar img.ytmusic-logo, ytmusic-nav-bar a.ytmusic-logo img, ytmusic-nav-bar #left-content img, ytmusic-nav-bar a.ytmusic-logo svg',
+    );
+    if (logoSlot && sourceLogo) {
+      const cloned = sourceLogo.cloneNode(true);
+      cloned.removeAttribute('id');
+      logoSlot.replaceChildren(cloned);
+    }
     ytmNavShadow.querySelectorAll('.item').forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-idx'));
