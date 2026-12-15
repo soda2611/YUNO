@@ -105,11 +105,14 @@ html.yuno-tv-browse ytd-page-manager#page-manager {
 }
 
 html.yuno-tv-browse.yuno-tv-home-showcase ytd-browse:not([hidden]) ytd-rich-grid-renderer {
-  height: 1px !important;
-  min-height: 0 !important;
-  overflow: hidden !important;
+  min-height: 40px !important;
+  height: auto !important;
   opacity: 0 !important;
   pointer-events: none !important;
+}
+
+html.yuno-tv-browse.yuno-tv-home-showcase ytd-browse:not([hidden]) ytd-rich-grid-renderer ytd-rich-item-renderer {
+  display: none !important;
 }
 
 /* Home & Channel 3-column 10-foot grid */

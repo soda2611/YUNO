@@ -2082,7 +2082,7 @@
         thumb,
         duration: durEl?.textContent?.trim() || '',
       });
-      if (out.length >= 36) break;
+      if (out.length >= 120) break;
     }
     return out;
   }
@@ -2113,13 +2113,16 @@
 
     const shelves = [];
     if (recommended.length > 0) shelves.push({ title: 'Đề xuất cho bạn', items: recommended });
-    if (music.length >= 2) shelves.push({ title: 'Âm nhạc & MV', items: music });
-    if (entertainment.length >= 2) shelves.push({ title: 'Giải trí & Trò chơi', items: entertainment });
-    if (tech.length >= 2) shelves.push({ title: 'Công nghệ & Kiến thức', items: tech });
-    if (discover.length > 0) {
+    if (music.length >= 4) shelves.push({ title: 'Âm nhạc & MV', items: music });
+    if (entertainment.length >= 4) shelves.push({ title: 'Giải trí & Trò chơi', items: entertainment });
+    if (tech.length >= 4) shelves.push({ title: 'Công nghệ & Kiến thức', items: tech });
+
+    const shownHrefs = new Set(shelves.flatMap((s) => s.items.map((i) => i.href)));
+    const remaining = rest.filter((c) => !shownHrefs.has(c.href));
+    if (remaining.length > 0) {
       shelves.push({
         title: shelves.length > 1 ? 'Khám phá thêm' : 'Phổ biến trên YouTube',
-        items: discover.slice(0, 12),
+        items: remaining,
       });
     }
     return { heroes, shelves };
