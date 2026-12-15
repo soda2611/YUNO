@@ -139,56 +139,12 @@
         }
       `,
     },
-    {
-      match: 'paper-io-2',
-      title: 'Paper.io 2',
-      css: `
-        ins.adsbygoogle, iframe[src*="doubleclick" i],
-        [id^="ad-" i], [class^="ad-" i], [class*="advertisement" i],
-        [class*="social" i], [class*="promo" i], [class*="share" i],
-        [class*="sidebar" i], [class*="navbar" i],
-        [class*="comment" i], [class*="related" i],
-        [class*="game-info" i], [class*="bottom-bar" i],
-        [class*="gdpr" i], aside, footer, #footer {
-          display: none !important;
-        }
-        html, body {
-          margin: 0 !important;
-          padding: 0 !important;
-          width: 100vw !important;
-          height: 100vh !important;
-          overflow: hidden !important;
-          background: #090a0d !important;
-        }
-        #game-iframe,
-        iframe[id*="game" i],
-        iframe[src*="paper-io" i],
-        iframe[allow*="fullscreen" i] {
-          position: fixed !important;
-          inset: 0 !important;
-          width: 100vw !important;
-          height: 100vh !important;
-          max-width: 100vw !important;
-          max-height: 100vh !important;
-          border: none !important;
-          z-index: 2147483000 !important;
-          display: block !important;
-        }
-        canvas {
-          margin: 0 !important;
-          padding: 0 !important;
-          width: 100vw !important;
-          height: 100vh !important;
-          display: block !important;
-        }
-      `,
-    },
   ];
 
-  const matchedGame = CURATED_GAMES.find((g) => window.location.href.includes(g.match));
+  const matchedGame = CURATED_GAMES.find((g) => window.location.hostname.includes(g.match));
 
   function injectCuratedTvSkin() {
-    if (!matchedGame) return;
+    if (!matchedGame || window.top !== window) return;
     if (!document.getElementById('yuno-game-tv-css')) {
       const style = document.createElement('style');
       style.id = 'yuno-game-tv-css';
@@ -230,29 +186,7 @@
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', injectCuratedTvSkin, { once: true });
     } else {
-      function autoSkipCrazyGamesOfflinePrompt() {
-    if (!window.location.href.includes('paper-io-2')) return;
-    let attempts = 0;
-    const timer = setInterval(() => {
-      attempts += 1;
-      const btns = Array.from(document.querySelectorAll('button, a, [role="button"]'));
-      for (const btn of btns) {
-        const txt = btn.textContent?.trim() || '';
-        if (/play offline|chơi ngoại tuyến|offline|continue anyway/i.test(txt)) {
-          const r = btn.getBoundingClientRect();
-          if (r.width > 20 && r.height > 15) {
-            btn.click();
-            clearInterval(timer);
-            return;
-          }
-        }
-      }
-      if (attempts >= 30) clearInterval(timer);
-    }, 500);
-  }
-
-  injectCuratedTvSkin();
-  autoSkipCrazyGamesOfflinePrompt();
+      injectCuratedTvSkin();
     }
     setTimeout(() => {
       const acceptBtn = Array.from(
@@ -455,13 +389,6 @@
           const canvas = document.querySelector('canvas');
           if (canvas) clickElementClean(canvas);
         }
-        if (
-          window.location.href.includes('paper-io-2') &&
-          (payload.code === 'Space' || payload.key === ' ' || payload.key === 'Enter')
-        ) {
-          performSmartAction();
-          return;
-        }
       } else if (action === 'up') {
         dispatchKey('keyup', payload.key, payload.code);
       } else {
@@ -482,13 +409,6 @@
         ) {
           const canvas = document.querySelector('canvas');
           if (canvas) clickElementClean(canvas);
-        }
-        if (
-          window.location.href.includes('paper-io-2') &&
-          (payload.code === 'Space' || payload.key === ' ' || payload.key === 'Enter')
-        ) {
-          performSmartAction();
-          return;
         }
         setTimeout(() => dispatchKey('keyup', payload.key, payload.code), 60);
       }

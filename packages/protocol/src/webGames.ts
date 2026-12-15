@@ -66,14 +66,6 @@ export const WEB_GAMES: WebGameItem[] = [
     profile: 'trackpad',
     accent: 'from-rose-500/25 to-rose-500/5 border-rose-500/35',
   },
-  {
-    id: 'paper-io-2',
-    title: 'Paper.io 2',
-    subtitle: 'Capture territory arena',
-    url: 'https://games.crazygames.com/en_US/paper-io-2/index.html',
-    profile: 'dpad',
-    accent: 'from-cyan-500/25 to-cyan-500/5 border-cyan-500/35',
-  },
 ];
 
 const TRACKPAD_KEYWORDS = [
