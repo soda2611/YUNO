@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Footprints, RotateCcw } from 'lucide-react';
+import { ArrowLeft, RotateCcw } from 'lucide-react';
 import type { NativeGameProps } from './types';
+
+export function DinoIcon({ className = 'h-5 w-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 22 22" fill="currentColor" className={className} aria-hidden="true">
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M11 1h8v1h1v5h-5v1h3v1h-5v1h2v1h2v2h-1v-1h-1v4h-1v1h-1v3h1v1h-2v-4h-2v4h1v1H7v-4H6v-1H4v-1H3v-1H2v-1H1v-4h1v2h1v1h2v-1h2v-1h2V9h1V2h1V1zm2 2v1h1V3h-1z"
+      />
+    </svg>
+  );
+}
 
 export function GameDino({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -116,7 +128,7 @@ export function GameDino({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
         </button>
 
         <div className="flex items-center gap-2 text-xl font-semibold">
-          <Footprints className="h-5 w-5 text-emerald-400" />
+          <DinoIcon className="h-6 w-6 text-emerald-400" />
           <span>Chrome T-Rex Runner</span>
         </div>
 

@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   Blocks,
   Feather,
-  Footprints,
   Gamepad2,
   Globe,
   Grid2x2,
@@ -12,7 +11,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { Game2048 } from './games/Game2048';
-import { GameDino } from './games/GameDino';
+import { DinoIcon, GameDino } from './games/GameDino';
 import { GameFlappy } from './games/GameFlappy';
 import { GameTetris } from './games/GameTetris';
 import type { GameInputPacket } from './games/types';
@@ -43,7 +42,7 @@ function renderGameIcon(gameId: string, url: string, isNative: boolean, iconUrl?
   if (gameId === '2048') return <Grid2x2 className="h-6 w-6 text-amber-400" />;
   if (gameId === 'tetris') return <Blocks className="h-6 w-6 text-sky-400" />;
   if (gameId === 'flappy') return <Feather className="h-6 w-6 text-violet-400" />;
-  if (gameId === 'dino') return <Footprints className="h-6 w-6 text-emerald-400" />;
+  if (gameId === 'dino') return <DinoIcon className="h-6 w-6 text-emerald-400" />;
   if (!isNative) {
     try {
       const host = new URL(url).hostname;
