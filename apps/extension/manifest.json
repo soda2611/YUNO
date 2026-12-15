@@ -51,7 +51,12 @@
       "matches": ["https://*/*", "http://*/*"],
       "exclude_matches": [
         "https://www.youtube.com/*",
-        "https://music.youtube.com/*"
+        "https://music.youtube.com/*",
+        "http://127.0.0.1:7420/screen/*",
+        "http://localhost:7420/screen/*",
+        "https://*.onrender.com/screen/*",
+        "https://*.up.railway.app/screen/*",
+        "https://*.fly.dev/screen/*"
       ],
       "js": ["game_bridge.js"],
       "all_frames": true,

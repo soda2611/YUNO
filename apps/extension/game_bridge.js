@@ -1,5 +1,9 @@
 (() => {
-  if (window.location.hostname === 'www.youtube.com' || window.location.hostname === 'music.youtube.com') {
+  if (
+    window.location.hostname === 'www.youtube.com' ||
+    window.location.hostname === 'music.youtube.com' ||
+    window.location.pathname.startsWith('/screen')
+  ) {
     return;
   }
 
