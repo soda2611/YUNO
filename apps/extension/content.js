@@ -2714,16 +2714,63 @@
       }
       if (key === 'down') {
         if (homeRowIdx + 1 < shelves.length) {
+          const curEl =
+            homeRowIdx === -1
+              ? null
+              : heroShadow?.querySelector(`.card[data-row="${homeRowIdx}"][data-col="${homeColIdx}"]`);
+          const targetCx = curEl
+            ? curEl.getBoundingClientRect().left + curEl.getBoundingClientRect().width / 2
+            : 288;
           homeRowIdx += 1;
-          homeColIdx = Math.min(homeColIdx, shelves[homeRowIdx].items.length - 1);
+          const nextCards = Array.from(
+            heroShadow?.querySelectorAll(`.card[data-row="${homeRowIdx}"]`) || [],
+          );
+          if (nextCards.length > 0) {
+            let bestCol = 0;
+            let bestDist = Infinity;
+            for (const c of nextCards) {
+              const r = c.getBoundingClientRect();
+              const dist = Math.abs(r.left + r.width / 2 - targetCx);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestCol = Number(c.getAttribute('data-col')) || 0;
+              }
+            }
+            homeColIdx = bestCol;
+          } else {
+            homeColIdx = Math.min(homeColIdx, shelves[homeRowIdx].items.length - 1);
+          }
           updateHomeFocusOnly();
         }
         return;
       }
       if (key === 'up') {
         if (homeRowIdx > 0) {
+          const curEl = heroShadow?.querySelector(
+            `.card[data-row="${homeRowIdx}"][data-col="${homeColIdx}"]`,
+          );
+          const targetCx = curEl
+            ? curEl.getBoundingClientRect().left + curEl.getBoundingClientRect().width / 2
+            : 288;
           homeRowIdx -= 1;
-          homeColIdx = Math.min(homeColIdx, shelves[homeRowIdx].items.length - 1);
+          const prevCards = Array.from(
+            heroShadow?.querySelectorAll(`.card[data-row="${homeRowIdx}"]`) || [],
+          );
+          if (prevCards.length > 0) {
+            let bestCol = 0;
+            let bestDist = Infinity;
+            for (const c of prevCards) {
+              const r = c.getBoundingClientRect();
+              const dist = Math.abs(r.left + r.width / 2 - targetCx);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestCol = Number(c.getAttribute('data-col')) || 0;
+              }
+            }
+            homeColIdx = bestCol;
+          } else {
+            homeColIdx = Math.min(homeColIdx, shelves[homeRowIdx].items.length - 1);
+          }
           updateHomeFocusOnly();
         } else if (homeRowIdx === 0) {
           homeRowIdx = -1;
