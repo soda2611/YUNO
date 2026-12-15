@@ -144,15 +144,41 @@
       title: 'Paper.io 2',
       css: `
         [class*="ad" i], [id*="ad" i], ins.adsbygoogle, iframe[src*="doubleclick" i],
-        [class*="social" i], [class*="promo" i], [class*="share" i], footer, #footer {
+        [class*="social" i], [class*="promo" i], [class*="share" i],
+        [class*="sidebar" i], [class*="header" i], [class*="navbar" i],
+        [class*="footer" i], [class*="comment" i], [class*="related" i],
+        [class*="game-info" i], [class*="bottom-bar" i], [class*="consent" i],
+        [class*="gdpr" i], header, nav, aside, footer, #footer {
           display: none !important;
         }
-        html, body, canvas {
+        html, body {
           margin: 0 !important;
           padding: 0 !important;
           width: 100vw !important;
           height: 100vh !important;
           overflow: hidden !important;
+          background: #090a0d !important;
+        }
+        #game-iframe,
+        iframe[id*="game" i],
+        iframe[src*="paper-io" i],
+        iframe[allow*="fullscreen" i] {
+          position: fixed !important;
+          inset: 0 !important;
+          width: 100vw !important;
+          height: 100vh !important;
+          max-width: 100vw !important;
+          max-height: 100vh !important;
+          border: none !important;
+          z-index: 2147483000 !important;
+          display: block !important;
+        }
+        canvas {
+          margin: 0 !important;
+          padding: 0 !important;
+          width: 100vw !important;
+          height: 100vh !important;
+          display: block !important;
         }
       `,
     },
@@ -405,6 +431,13 @@
         ) {
           const canvas = document.querySelector('canvas');
           if (canvas) clickElementClean(canvas);
+        }
+        if (
+          window.location.href.includes('paper-io-2') &&
+          (payload.code === 'Space' || payload.key === ' ' || payload.key === 'Enter')
+        ) {
+          performSmartAction();
+          return;
         }
       } else if (action === 'up') {
         dispatchKey('keyup', payload.key, payload.code);
