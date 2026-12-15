@@ -7,12 +7,13 @@ import {
   Gamepad2,
   Home,
   MousePointerClick,
+  Play,
   Undo2,
 } from 'lucide-react';
 import type { GamepadProfile } from '@yuno/protocol';
 
 export interface GameInputEvent {
-  kind: 'key' | 'pointer_move' | 'pointer_click';
+  kind: 'key' | 'pointer_move' | 'pointer_click' | 'smart_action';
   action?: 'down' | 'up' | 'tap';
   key?: string;
   code?: string;
@@ -156,6 +157,19 @@ export function AdaptiveGamepad({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                vibrateTap();
+                onGameInput({ kind: 'smart_action' });
+              }}
+              className="yuno-press flex h-7 items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/20 px-2.5 text-[11px] font-semibold text-emerald-300"
+              title="Auto-click Play / Start / Focus game"
+            >
+              <Play className="h-3 w-3 fill-current" />
+              <span>Start</span>
+            </button>
             <button
               type="button"
               onPointerDown={(e) => {

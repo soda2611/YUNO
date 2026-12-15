@@ -158,7 +158,7 @@ export const MobileCommandSchema = z.discriminatedUnion('type', [
   CommandEnvelopeBase.extend({
     type: z.literal('cmd.game_input'),
     payload: z.object({
-      kind: z.enum(['key', 'pointer_move', 'pointer_click']),
+      kind: z.enum(['key', 'pointer_move', 'pointer_click', 'smart_action']),
       action: z.enum(['down', 'up', 'tap']).optional(),
       key: z.string().max(32).optional(),
       code: z.string().max(32).optional(),

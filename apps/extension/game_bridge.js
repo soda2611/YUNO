@@ -107,21 +107,107 @@
       // ignore
     }
     target.dispatchEvent(ev);
-    if (target !== document && target !== window) {
-      document.dispatchEvent(new KeyboardEvent(type, init));
+  }
+
+  function clickElementClean(el) {
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const cx = rect.width > 0 ? rect.left + rect.width / 2 : cursorX;
+    const cy = rect.height > 0 ? rect.top + rect.height / 2 : cursorY;
+    if (typeof el.focus === 'function') {
+      try {
+        el.focus({ preventScroll: true });
+      } catch {
+        // ignore
+      }
     }
+    const opts = {
+      clientX: cx,
+      clientY: cy,
+      button: 0,
+      bubbles: true,
+      cancelable: true,
+    };
+    try {
+      el.dispatchEvent(new PointerEvent('pointerdown', { ...opts, pointerId: 1, pointerType: 'mouse' }));
+      el.dispatchEvent(new MouseEvent('mousedown', opts));
+      el.dispatchEvent(new PointerEvent('pointerup', { ...opts, pointerId: 1, pointerType: 'mouse' }));
+      el.dispatchEvent(new MouseEvent('mouseup', opts));
+      el.dispatchEvent(new MouseEvent('click', opts));
+    } catch {
+      el.click?.();
+    }
+  }
+
+  function performSmartAction() {
+    const startPattern =
+      /^(play|play now|start|start game|new game|try again|play again|restart|continue|ok|got it|accept|accept all|agree|chơi|bắt đầu|chơi lại|tiếp tục)$/i;
+    const candidates = Array.from(
+      document.querySelectorAll(
+        'button, [role="button"], a, input[type="button"], input[type="submit"], .btn, .play-btn, .restart-button, .retry-button, [class*="play" i], [class*="start" i], [id*="play" i], [id*="start" i]',
+      ),
+    );
+    for (const el of candidates) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 12 || rect.height < 12) continue;
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
+        continue;
+      }
+      const label = (
+        el.innerText ||
+        el.getAttribute('aria-label') ||
+        el.getAttribute('title') ||
+        el.getAttribute('value') ||
+        ''
+      )
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (label && startPattern.test(label)) {
+        clickElementClean(el);
+        return;
+      }
+    }
+
+    const canvas = document.querySelector('canvas');
+    if (canvas) {
+      clickElementClean(canvas);
+      return;
+    }
+
+    const target = getGameTarget();
+    clickElementClean(target);
   }
 
   function handleGameInput(payload) {
     if (!payload) return;
+    if (payload.kind === 'smart_action') {
+      performSmartAction();
+      return;
+    }
+
     if (payload.kind === 'key') {
       const action = payload.action || 'tap';
       if (action === 'down') {
         dispatchKey('keydown', payload.key, payload.code);
+        if (
+          window.location.hostname.includes('flappybird') &&
+          (payload.code === 'Space' || payload.key === ' ' || payload.key === 'Enter')
+        ) {
+          const canvas = document.querySelector('canvas');
+          if (canvas) clickElementClean(canvas);
+        }
       } else if (action === 'up') {
         dispatchKey('keyup', payload.key, payload.code);
       } else {
         dispatchKey('keydown', payload.key, payload.code);
+        if (
+          window.location.hostname.includes('flappybird') &&
+          (payload.code === 'Space' || payload.key === ' ' || payload.key === 'Enter')
+        ) {
+          const canvas = document.querySelector('canvas');
+          if (canvas) clickElementClean(canvas);
+        }
         setTimeout(() => dispatchKey('keyup', payload.key, payload.code), 60);
       }
       return;
@@ -134,14 +220,20 @@
       cursorY = Math.max(0, Math.min(window.innerHeight, cursorY + dy));
       showCursorAt(cursorX, cursorY);
       const target = document.elementFromPoint(cursorX, cursorY) || getGameTarget();
-      target.dispatchEvent(
-        new MouseEvent('mousemove', {
-          clientX: cursorX,
-          clientY: cursorY,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
+      const moveOpts = {
+        clientX: cursorX,
+        clientY: cursorY,
+        bubbles: true,
+        cancelable: true,
+      };
+      try {
+        target.dispatchEvent(
+          new PointerEvent('pointermove', { ...moveOpts, pointerId: 1, pointerType: 'mouse' }),
+        );
+      } catch {
+        // ignore
+      }
+      target.dispatchEvent(new MouseEvent('mousemove', moveOpts));
       return;
     }
 
@@ -163,7 +255,21 @@
         bubbles: true,
         cancelable: true,
       };
+      try {
+        target.dispatchEvent(
+          new PointerEvent('pointerdown', { ...opts, pointerId: 1, pointerType: 'mouse' }),
+        );
+      } catch {
+        // ignore
+      }
       target.dispatchEvent(new MouseEvent('mousedown', opts));
+      try {
+        target.dispatchEvent(
+          new PointerEvent('pointerup', { ...opts, pointerId: 1, pointerType: 'mouse' }),
+        );
+      } catch {
+        // ignore
+      }
       target.dispatchEvent(new MouseEvent('mouseup', opts));
       target.dispatchEvent(new MouseEvent('click', opts));
     }

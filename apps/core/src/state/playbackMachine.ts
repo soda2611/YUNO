@@ -55,7 +55,7 @@ export type ScreenDirective =
   | {
       type: 'screen.game_input';
       payload: {
-        kind: 'key' | 'pointer_move' | 'pointer_click';
+        kind: 'key' | 'pointer_move' | 'pointer_click' | 'smart_action';
         action?: 'down' | 'up' | 'tap';
         key?: string;
         code?: string;
