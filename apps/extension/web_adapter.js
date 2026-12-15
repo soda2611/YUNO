@@ -108,7 +108,7 @@
       }
       html.yuno-ytm-tv ytmusic-carousel-shelf-basic-header-renderer .title,
       html.yuno-ytm-tv ytmusic-shelf-renderer .title {
-        font-size: 26px !important;
+        font-size: 32px !important;
         font-weight: 700 !important;
         color: #f5f6f8 !important;
         letter-spacing: -0.02em !important;
@@ -116,20 +116,21 @@
       html.yuno-ytm-tv ytmusic-two-row-item-renderer {
         background: #111318 !important;
         border: 1px solid rgba(255, 255, 255, 0.06) !important;
-        border-radius: 18px !important;
-        padding: 12px !important;
+        border-radius: 20px !important;
+        padding: 14px !important;
+        min-width: 250px !important;
         box-sizing: border-box !important;
         overflow: hidden !important;
         transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease !important;
       }
       html.yuno-ytm-tv ytmusic-two-row-item-renderer ytmusic-thumbnail-renderer {
-        border-radius: 14px !important;
+        border-radius: 16px !important;
         overflow: hidden !important;
       }
       html.yuno-ytm-tv ytmusic-two-row-item-renderer .title,
       html.yuno-ytm-tv ytmusic-two-row-item-renderer .title a,
       html.yuno-ytm-tv ytmusic-responsive-list-item-renderer .title {
-        font-size: 18px !important;
+        font-size: 20px !important;
         font-weight: 600 !important;
         color: #f5f6f8 !important;
         display: block !important;
@@ -139,7 +140,7 @@
       }
       html.yuno-ytm-tv ytmusic-two-row-item-renderer .subtitle,
       html.yuno-ytm-tv ytmusic-responsive-list-item-renderer .secondary-flex-columns {
-        font-size: 14px !important;
+        font-size: 15px !important;
         color: #a5aab4 !important;
       }
       html.yuno-ytm-tv ytmusic-responsive-list-item-renderer {
@@ -1056,7 +1057,7 @@
         }
         .logo-btn img,
         .logo-btn svg {
-          height: 26px !important;
+          height: 30px !important;
           width: auto !important;
           display: block !important;
         }

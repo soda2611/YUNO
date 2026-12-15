@@ -1917,7 +1917,7 @@
           align-items: center;
         }
         .logo-btn svg {
-          height: 26px !important;
+          height: 30px !important;
           width: auto !important;
           display: block !important;
         }
@@ -2111,15 +2111,15 @@
           color: #f5f6f8;
           display: flex;
           flex-direction: column;
-          gap: 34px;
+          gap: 44px;
         }
         .shelf {
           display: flex;
           flex-direction: column;
-          gap: 14px;
+          gap: 18px;
         }
         .shelf-title {
-          font-size: 26px;
+          font-size: 32px;
           font-weight: 700;
           letter-spacing: -0.02em;
           color: #f5f6f8;
@@ -2128,21 +2128,21 @@
         .row {
           display: flex;
           align-items: flex-start;
-          gap: 22px;
+          gap: 28px;
           overflow-x: auto;
-          padding: 8px 6px 14px 6px;
+          padding: 10px 8px 18px 8px;
           scrollbar-width: none;
         }
         .row::-webkit-scrollbar { display: none; }
         .card {
-          flex: 0 0 400px;
-          width: 400px;
-          min-width: 400px;
-          max-width: 400px;
+          flex: 0 0 480px;
+          width: 480px;
+          min-width: 480px;
+          max-width: 480px;
           background: #111318;
           border: 2px solid rgba(255, 255, 255, 0.06);
-          border-radius: 20px;
-          padding: 14px;
+          border-radius: 22px;
+          padding: 16px;
           box-sizing: border-box;
           cursor: pointer;
           transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease, background-color 160ms ease;
@@ -2154,17 +2154,17 @@
         .card.focused {
           background: #191d24;
           border-color: #f5f6f8;
-          box-shadow: 0 0 0 6px rgba(255, 51, 79, 0.45), 0 18px 40px rgba(0, 0, 0, 0.8);
+          box-shadow: 0 0 0 7px rgba(255, 51, 79, 0.48), 0 22px 48px rgba(0, 0, 0, 0.85);
           transform: scale(1.03);
         }
         .thumb-wrap {
           position: relative;
           width: 100%;
-          height: 210px;
-          border-radius: 14px;
+          height: 252px;
+          border-radius: 16px;
           overflow: hidden;
           background: #191d24;
-          margin-bottom: 12px;
+          margin-bottom: 14px;
         }
         .thumb-wrap img {
           width: 100%;
@@ -2174,17 +2174,17 @@
         }
         .dur {
           position: absolute;
-          right: 8px;
-          bottom: 8px;
-          padding: 3px 8px;
-          border-radius: 6px;
-          background: rgba(9, 10, 13, 0.86);
+          right: 10px;
+          bottom: 10px;
+          padding: 4px 10px;
+          border-radius: 8px;
+          background: rgba(9, 10, 13, 0.88);
           color: #f5f6f8;
-          font-size: 13px;
+          font-size: 14px;
           font-weight: 600;
         }
         .card-title {
-          font-size: 20px;
+          font-size: 22px;
           font-weight: 600;
           line-height: 1.35;
           color: #f5f6f8;
@@ -2194,7 +2194,7 @@
         }
         .card-meta {
           margin-top: 6px;
-          font-size: 15px;
+          font-size: 16px;
           color: #a5aab4;
           white-space: nowrap;
           overflow: hidden;
