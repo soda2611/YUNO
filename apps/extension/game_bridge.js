@@ -79,11 +79,19 @@
       match: 'flappybird.io',
       title: 'Flappy Bird',
       css: `
-        header, nav, footer, .ads, .social, .description, [class*="ad" i], [id*="ad" i], ins.adsbygoogle {
+        header, nav, footer, .ads, .social, .description,
+        [class*="ad" i], [id*="ad" i], [class*="promo" i], [id*="promo" i],
+        [class*="island" i], [class*="cross" i], ins.adsbygoogle {
           display: none !important;
         }
         body { display: flex !important; align-items: center !important; justify-content: center !important; min-height: 100vh !important; }
-        canvas { max-height: 92vh !important; width: auto !important; border-radius: 16px; box-shadow: 0 24px 80px rgba(0,0,0,0.85); }
+        canvas {
+          max-height: 90vh !important;
+          width: auto !important;
+          border-radius: 20px !important;
+          border: 1px solid rgba(255,255,255,0.14) !important;
+          box-shadow: 0 32px 96px rgba(0,0,0,0.9) !important;
+        }
       `,
     },
     {
@@ -141,7 +149,7 @@
       style.id = 'yuno-game-tv-css';
       style.textContent = `
         html, body {
-          background: #0A0A0C !important;
+          background: radial-gradient(circle at 50% 45%, rgba(255, 0, 51, 0.1) 0%, #0A0A0C 68%) !important;
           overflow: hidden !important;
           margin: 0 !important;
         }
@@ -158,18 +166,18 @@
       const hud = document.createElement('div');
       hud.id = 'yuno-game-hud';
       hud.style.cssText =
-        'position:fixed;top:18px;left:18px;z-index:2147483646;display:flex;align-items:center;gap:10px;' +
-        'padding:8px 14px;border-radius:9999px;background:rgba(14,14,18,0.88);backdrop-filter:blur(12px);' +
-        'border:1px solid rgba(255,255,255,0.12);color:#fff;font:600 13px/1.2 Inter,system-ui,sans-serif;' +
-        'box-shadow:0 12px 32px rgba(0,0,0,0.6);transition:opacity 300ms ease;pointer-events:none;';
+        'position:fixed;bottom:18px;left:18px;z-index:2147483646;display:flex;align-items:center;gap:10px;' +
+        'padding:8px 14px;border-radius:9999px;background:rgba(14,14,18,0.86);backdrop-filter:blur(12px);' +
+        'border:1px solid rgba(255,255,255,0.12);color:#fff;font:600 12px/1.2 Inter,system-ui,sans-serif;' +
+        'box-shadow:0 12px 32px rgba(0,0,0,0.6);transition:opacity 400ms ease;pointer-events:none;';
       hud.innerHTML =
-        `<span style="width:8px;height:8px;border-radius:9999px;background:#FF0033;display:inline-block"></span>` +
+        `<span style="width:7px;height:7px;border-radius:9999px;background:#FF0033;display:inline-block"></span>` +
         `<span>${matchedGame.title}</span>` +
-        `<span style="font-weight:500;font-size:11px;color:#a1a1aa">Phone Controller Active</span>`;
+        `<span style="font-weight:500;font-size:11px;color:#a1a1aa">Gamepad Active · Home to exit</span>`;
       (document.body || document.documentElement).appendChild(hud);
       setTimeout(() => {
-        hud.style.opacity = '0';
-      }, 4000);
+        hud.style.opacity = '0.28';
+      }, 4500);
     }
   }
 
