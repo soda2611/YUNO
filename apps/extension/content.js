@@ -2021,7 +2021,8 @@
   let homeRowIdx = -1; // -1 = hero, >=0 = shelf index
   let homeColIdx = 0;
   let heroSlideIdx = 0;
-  let heroSubIdx = 0; // 0: play, 1: channel (if present), 2+: thumb pills
+  let heroTier = 'actions'; // 'actions' | 'thumbs'
+  let heroActionIdx = 0; // 0: play, 1: channel
   let heroCarouselTimer = null;
 
   let chHost = null;
@@ -2265,19 +2266,6 @@
     });
   }
 
-  function getHeroControls() {
-    if (!homeShowcaseModel) return [];
-    const hero = homeShowcaseModel.heroes[heroSlideIdx];
-    const controls = ['play'];
-    if (hero?.channelHref) controls.push('channel');
-    if (homeShowcaseModel.heroes.length > 1) {
-      for (let i = 0; i < homeShowcaseModel.heroes.length; i += 1) {
-        controls.push(`thumb-${i}`);
-      }
-    }
-    return controls;
-  }
-
   function updateHomeFocusOnly() {
     if (!heroShadow) return;
     heroShadow
@@ -2290,17 +2278,16 @@
         heroCard.classList.add('focused');
         heroCard.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
       }
-      const controls = getHeroControls();
-      const idx = Math.max(0, Math.min(heroSubIdx, controls.length - 1));
-      heroSubIdx = idx;
-      const ctrl = controls[idx];
-      if (ctrl === 'play') {
-        heroShadow.querySelector('.hero-play')?.classList.add('btn-focused');
-      } else if (ctrl === 'channel') {
-        heroShadow.querySelector('.hero-channel-btn')?.classList.add('btn-focused');
-      } else if (ctrl?.startsWith('thumb-')) {
-        const sIdx = Number(ctrl.split('-')[1]);
-        heroShadow.querySelector(`.hero-thumb-pill[data-slide="${sIdx}"]`)?.classList.add('btn-focused');
+      const hero = homeShowcaseModel?.heroes?.[heroSlideIdx];
+      if (heroTier === 'thumbs' && (homeShowcaseModel?.heroes?.length || 0) > 1) {
+        heroShadow.querySelector(`.hero-thumb-pill[data-slide="${heroSlideIdx}"]`)?.classList.add('btn-focused');
+      } else {
+        if (heroActionIdx === 1 && hero?.channelHref) {
+          heroShadow.querySelector('.hero-channel-btn')?.classList.add('btn-focused');
+        } else {
+          heroActionIdx = 0;
+          heroShadow.querySelector('.hero-play')?.classList.add('btn-focused');
+        }
       }
       return;
     }
@@ -3242,11 +3229,13 @@
 
     if (homeShowcaseModel && window.location.pathname === '/' && !isWatchPage()) {
       const shelves = homeShowcaseModel.shelves;
+      const heroes = homeShowcaseModel.heroes;
       if (!heroFocused) {
         heroFocused = true;
         homeRowIdx = -1;
         homeColIdx = 0;
-        heroSubIdx = 0;
+        heroTier = 'actions';
+        heroActionIdx = 0;
         updateHomeFocusOnly();
         return;
       }
@@ -3258,10 +3247,8 @@
       }
       if (key === 'enter') {
         if (homeRowIdx === -1) {
-          const controls = getHeroControls();
-          const ctrl = controls[heroSubIdx] || 'play';
-          const activeHero = homeShowcaseModel.heroes[heroSlideIdx];
-          if (ctrl === 'channel' && activeHero?.channelHref) {
+          const activeHero = heroes[heroSlideIdx];
+          if (heroTier === 'actions' && heroActionIdx === 1 && activeHero?.channelHref) {
             window.location.assign(activeHero.channelHref);
           } else if (activeHero?.href) {
             window.location.assign(activeHero.href);
@@ -3274,14 +3261,14 @@
       }
       if (key === 'left') {
         if (homeRowIdx === -1) {
-          const controls = getHeroControls();
-          if (heroSubIdx > 0) {
-            heroSubIdx -= 1;
-            const ctrl = controls[heroSubIdx];
-            if (ctrl?.startsWith('thumb-')) {
-              heroSlideIdx = Number(ctrl.split('-')[1]) || 0;
-              updateHeroSlideOnly();
+          if (heroTier === 'actions') {
+            if (heroActionIdx > 0) {
+              heroActionIdx = 0;
+              updateHomeFocusOnly();
             }
+          } else if (heroes.length > 1 && heroSlideIdx > 0) {
+            heroSlideIdx -= 1;
+            updateHeroSlideOnly();
             updateHomeFocusOnly();
           }
         } else if (homeRowIdx >= 0 && homeColIdx > 0) {
@@ -3292,14 +3279,15 @@
       }
       if (key === 'right') {
         if (homeRowIdx === -1) {
-          const controls = getHeroControls();
-          if (heroSubIdx + 1 < controls.length) {
-            heroSubIdx += 1;
-            const ctrl = controls[heroSubIdx];
-            if (ctrl?.startsWith('thumb-')) {
-              heroSlideIdx = Number(ctrl.split('-')[1]) || 0;
-              updateHeroSlideOnly();
+          const activeHero = heroes[heroSlideIdx];
+          if (heroTier === 'actions') {
+            if (heroActionIdx === 0 && activeHero?.channelHref) {
+              heroActionIdx = 1;
+              updateHomeFocusOnly();
             }
+          } else if (heroes.length > 1 && heroSlideIdx + 1 < heroes.length) {
+            heroSlideIdx += 1;
+            updateHeroSlideOnly();
             updateHomeFocusOnly();
           }
         } else if (homeRowIdx >= 0 && homeColIdx + 1 < shelves[homeRowIdx].items.length) {
@@ -3309,6 +3297,11 @@
         return;
       }
       if (key === 'down') {
+        if (homeRowIdx === -1 && heroTier === 'actions' && heroes.length > 1) {
+          heroTier = 'thumbs';
+          updateHomeFocusOnly();
+          return;
+        }
         if (homeRowIdx + 1 < shelves.length) {
           const curEl =
             homeRowIdx === -1
@@ -3321,7 +3314,7 @@
           const nextCards = Array.from(
             heroShadow?.querySelectorAll(`.card[data-row="${homeRowIdx}"]`) || [],
           );
-          if (nextCards.length > 0) {
+          if (nextCards.length > 0 && curEl) {
             let bestCol = 0;
             let bestDist = Infinity;
             for (const c of nextCards) {
@@ -3334,13 +3327,19 @@
             }
             homeColIdx = bestCol;
           } else {
-            homeColIdx = Math.min(homeColIdx, shelves[homeRowIdx].items.length - 1);
+            homeColIdx = 0;
           }
           updateHomeFocusOnly();
         }
         return;
       }
       if (key === 'up') {
+        if (homeRowIdx === -1 && heroTier === 'thumbs') {
+          heroTier = 'actions';
+          heroActionIdx = 0;
+          updateHomeFocusOnly();
+          return;
+        }
         if (homeRowIdx > 0) {
           const curEl = heroShadow?.querySelector(
             `.card[data-row="${homeRowIdx}"][data-col="${homeColIdx}"]`,
@@ -3365,12 +3364,14 @@
             }
             homeColIdx = bestCol;
           } else {
-            homeColIdx = Math.min(homeColIdx, shelves[homeRowIdx].items.length - 1);
+            homeColIdx = 0;
           }
           updateHomeFocusOnly();
         } else if (homeRowIdx === 0) {
           homeRowIdx = -1;
           homeColIdx = 0;
+          heroTier = heroes.length > 1 ? 'thumbs' : 'actions';
+          heroActionIdx = 0;
           updateHomeFocusOnly();
         }
         return;

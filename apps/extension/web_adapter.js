@@ -1170,6 +1170,7 @@
   let ytmHomeRowIdx = -1; // -1 = hero, >= 0 = shelf
   let ytmHomeColIdx = 0;
   let ytmHeroSlideIdx = 0;
+  let ytmHeroTier = 'actions'; // 'actions' | 'thumbs'
   let ytmHeroTimer = null;
   let ytmHomeSyncTimer = null;
   let ytmLinkMap = new Map();
@@ -1307,12 +1308,24 @@
 
   function updateYtmFocusOnly() {
     if (!ytmHomeShadow) return;
-    ytmHomeShadow.querySelectorAll('.card.focused, .hero-card.focused').forEach((el) => el.classList.remove('focused'));
+    ytmHomeShadow
+      .querySelectorAll('.card.focused, .hero-card.focused, .btn-focused')
+      .forEach((el) => el.classList.remove('focused', 'btn-focused'));
     if (!ytmHomeFocused) return;
-    const target =
-      ytmHomeRowIdx === -1
-        ? ytmHomeShadow.querySelector('.hero-card')
-        : ytmHomeShadow.querySelector(`.card[data-row="${ytmHomeRowIdx}"][data-col="${ytmHomeColIdx}"]`);
+    if (ytmHomeRowIdx === -1) {
+      const heroCard = ytmHomeShadow.querySelector('.hero-card');
+      if (heroCard) {
+        heroCard.classList.add('focused');
+        heroCard.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+      }
+      if (ytmHeroTier === 'thumbs' && (ytmHomeModel?.heroes?.length || 0) > 1) {
+        ytmHomeShadow.querySelector(`.hero-thumb-pill[data-slide="${ytmHeroSlideIdx}"]`)?.classList.add('btn-focused');
+      } else {
+        ytmHomeShadow.querySelector('.hero-play')?.classList.add('btn-focused');
+      }
+      return;
+    }
+    const target = ytmHomeShadow.querySelector(`.card[data-row="${ytmHomeRowIdx}"][data-col="${ytmHomeColIdx}"]`);
     if (target) {
       target.classList.add('focused');
       target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
@@ -1431,13 +1444,18 @@
           height: 52px;
           padding: 0 30px;
           border-radius: 14px;
-          border: none;
+          border: 3px solid transparent;
           background: #ffffff;
           color: #090a0d;
           font-size: 17px;
           font-weight: 700;
           cursor: pointer;
           box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+          transition: transform 140ms ease, border-color 140ms ease;
+        }
+        .hero-play.btn-focused {
+          border-color: #a78bfa;
+          transform: scale(1.05);
         }
         .hero-thumbs {
           position: relative;
@@ -1463,6 +1481,11 @@
           opacity: 1;
           border-color: #ffffff;
           transform: scale(1.08);
+        }
+        .hero-thumb-pill.btn-focused {
+          opacity: 1;
+          border-color: #a78bfa;
+          transform: scale(1.14);
         }
         .hero-thumb-pill img {
           width: 100%;
@@ -1706,10 +1729,12 @@
     }
     if (ytmHomeModel && window.location.pathname === '/' && !getVideoIdFromUrl()) {
       const shelves = ytmHomeModel.shelves;
+      const heroes = ytmHomeModel.heroes;
       if (!ytmHomeFocused) {
         ytmHomeFocused = true;
         ytmHomeRowIdx = -1;
         ytmHomeColIdx = 0;
+        ytmHeroTier = 'actions';
         updateYtmFocusOnly();
         return;
       }
@@ -1722,16 +1747,19 @@
       if (key === 'enter') {
         const targetItem =
           ytmHomeRowIdx === -1
-            ? ytmHomeModel.heroes[ytmHeroSlideIdx]
+            ? heroes[ytmHeroSlideIdx]
             : shelves[ytmHomeRowIdx]?.items?.[ytmHomeColIdx];
         const link = targetItem ? ytmLinkMap.get(targetItem.key) : null;
         if (link) link.click();
         return;
       }
       if (key === 'left') {
-        if (ytmHomeRowIdx === -1 && ytmHomeModel.heroes.length > 1) {
-          ytmHeroSlideIdx = (ytmHeroSlideIdx - 1 + ytmHomeModel.heroes.length) % ytmHomeModel.heroes.length;
-          updateYtmHeroSlideOnly();
+        if (ytmHomeRowIdx === -1) {
+          if (ytmHeroTier === 'thumbs' && heroes.length > 1 && ytmHeroSlideIdx > 0) {
+            ytmHeroSlideIdx -= 1;
+            updateYtmHeroSlideOnly();
+            updateYtmFocusOnly();
+          }
         } else if (ytmHomeRowIdx >= 0 && ytmHomeColIdx > 0) {
           ytmHomeColIdx -= 1;
           updateYtmFocusOnly();
@@ -1739,9 +1767,12 @@
         return;
       }
       if (key === 'right') {
-        if (ytmHomeRowIdx === -1 && ytmHomeModel.heroes.length > 1) {
-          ytmHeroSlideIdx = (ytmHeroSlideIdx + 1) % ytmHomeModel.heroes.length;
-          updateYtmHeroSlideOnly();
+        if (ytmHomeRowIdx === -1) {
+          if (ytmHeroTier === 'thumbs' && heroes.length > 1 && ytmHeroSlideIdx + 1 < heroes.length) {
+            ytmHeroSlideIdx += 1;
+            updateYtmHeroSlideOnly();
+            updateYtmFocusOnly();
+          }
         } else if (ytmHomeRowIdx >= 0 && ytmHomeColIdx + 1 < shelves[ytmHomeRowIdx].items.length) {
           ytmHomeColIdx += 1;
           updateYtmFocusOnly();
@@ -1749,6 +1780,11 @@
         return;
       }
       if (key === 'down') {
+        if (ytmHomeRowIdx === -1 && ytmHeroTier === 'actions' && heroes.length > 1) {
+          ytmHeroTier = 'thumbs';
+          updateYtmFocusOnly();
+          return;
+        }
         if (ytmHomeRowIdx + 1 < shelves.length) {
           const curEl =
             ytmHomeRowIdx === -1
@@ -1761,7 +1797,7 @@
           const nextCards = Array.from(
             ytmHomeShadow?.querySelectorAll(`.card[data-row="${ytmHomeRowIdx}"]`) || [],
           );
-          if (nextCards.length > 0) {
+          if (nextCards.length > 0 && curEl) {
             let bestCol = 0;
             let bestDist = Infinity;
             for (const c of nextCards) {
@@ -1781,6 +1817,11 @@
         return;
       }
       if (key === 'up') {
+        if (ytmHomeRowIdx === -1 && ytmHeroTier === 'thumbs') {
+          ytmHeroTier = 'actions';
+          updateYtmFocusOnly();
+          return;
+        }
         if (ytmHomeRowIdx > 0) {
           const curEl = ytmHomeShadow?.querySelector(
             `.card[data-row="${ytmHomeRowIdx}"][data-col="${ytmHomeColIdx}"]`,
@@ -1811,6 +1852,7 @@
         } else if (ytmHomeRowIdx === 0) {
           ytmHomeRowIdx = -1;
           ytmHomeColIdx = 0;
+          ytmHeroTier = heroes.length > 1 ? 'thumbs' : 'actions';
           updateYtmFocusOnly();
         }
         return;
