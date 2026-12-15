@@ -6,92 +6,95 @@ const W = 760;
 const H = 300;
 const GROUND_Y = 244;
 
-// Crisp pixel-art sprites (1 = filled pixel)
+// Slim, authentic Chromium T-Rex proportions (20x22)
 const DINO_IDLE = [
-  '        ########',
-  '       ##########',
-  '       ## #######',
-  '       ##########',
-  '       ##########',
-  '       #####     ',
-  '       ########  ',
-  '#     ######     ',
-  '#    ########    ',
-  '##  ###########  ',
-  '############## # ',
-  '###############  ',
-  ' #############   ',
-  '  ###########    ',
-  '   #########     ',
-  '    ###  ##      ',
-  '    ##    ##     ',
-  '    ###   ###    ',
+  '          ######### ',
+  '         ###########',
+  '         ## ########',
+  '         ###########',
+  '         ###########',
+  '         #####      ',
+  '         ########   ',
+  '        ######      ',
+  '#      #######      ',
+  '#     #########     ',
+  '##   ########## #   ',
+  '### ###########     ',
+  ' #############      ',
+  '  ###########       ',
+  '   #########        ',
+  '    #######         ',
+  '     ##  ##         ',
+  '     ##  ##         ',
+  '     ### ###        ',
 ];
 
 const DINO_RUN_1 = [
-  '        ########',
-  '       ##########',
-  '       ## #######',
-  '       ##########',
-  '       ##########',
-  '       #####     ',
-  '       ########  ',
-  '#     ######     ',
-  '#    ########    ',
-  '##  ###########  ',
-  '############## # ',
-  '###############  ',
-  ' #############   ',
-  '  ###########    ',
-  '   #########     ',
-  '    ###  ##      ',
-  '    ##           ',
-  '    ###          ',
+  '          ######### ',
+  '         ###########',
+  '         ## ########',
+  '         ###########',
+  '         ###########',
+  '         #####      ',
+  '         ########   ',
+  '        ######      ',
+  '#      #######      ',
+  '#     #########     ',
+  '##   ########## #   ',
+  '### ###########     ',
+  ' #############      ',
+  '  ###########       ',
+  '   #########        ',
+  '    #######         ',
+  '     ##  ##         ',
+  '     ##             ',
+  '     ###            ',
 ];
 
 const DINO_RUN_2 = [
-  '        ########',
-  '       ##########',
-  '       ## #######',
-  '       ##########',
-  '       ##########',
-  '       #####     ',
-  '       ########  ',
-  '#     ######     ',
-  '#    ########    ',
-  '##  ###########  ',
-  '############## # ',
-  '###############  ',
-  ' #############   ',
-  '  ###########    ',
-  '   #########     ',
-  '      ##  ###    ',
-  '          ##     ',
-  '          ###    ',
+  '          ######### ',
+  '         ###########',
+  '         ## ########',
+  '         ###########',
+  '         ###########',
+  '         #####      ',
+  '         ########   ',
+  '        ######      ',
+  '#      #######      ',
+  '#     #########     ',
+  '##   ########## #   ',
+  '### ###########     ',
+  ' #############      ',
+  '  ###########       ',
+  '   #########        ',
+  '    #######         ',
+  '       ## ##        ',
+  '          ##        ',
+  '          ###       ',
 ];
 
 const DINO_DUCK_1 = [
-  '                ######## ',
-  '               ##########',
-  '#      ####### ## #######',
+  '               ######### ',
+  '              ###########',
+  '#      ###### ## ########',
   '##   ####################',
-  '#########################',
-  ' ###################     ',
-  '  ################       ',
-  '    #####   ####         ',
-  '    ##       ##          ',
+  '######################## ',
+  ' ##################      ',
+  '  ###############        ',
+  '    ####   ####          ',
+  '    ##      ##           ',
   '    ###                  ',
 ];
 
 const DINO_DUCK_2 = [
-  '                ######## ',
-  '               ##########',
-  '#      ####### ## #######',
+  '               ######### ',
+  '              ###########',
+  '#      ###### ## ########',
   '##   ####################',
-  '#########################',
-  ' ###################     ',
-  '  ################       ',
-  '    #####   ####         ',
+  '######################## ',
+  ' ##################      ',
+  '  ###############        ',
+  '    ####   ####          ',
   '      ##    ##           ',
   '            ###          ',
 ];
@@ -186,7 +189,7 @@ export function GameDino({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
   bestRef.current = best;
 
   const stateRef = useRef({
-    dinoY: GROUND_Y - 18 * 3,
+    dinoY: GROUND_Y - 19 * 2.5,
     velY: 0,
     ducking: false,
     speed: 6.4,
@@ -216,7 +219,7 @@ export function GameDino({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
   const lastInputSeqRef = useRef<number>(lastGameInput?.seq ?? 0);
 
   const resetAndStart = useCallback(() => {
-    stateRef.current.dinoY = GROUND_Y - 18 * 3;
+    stateRef.current.dinoY = GROUND_Y - 19 * 2.5;
     stateRef.current.velY = 0;
     stateRef.current.ducking = false;
     stateRef.current.speed = 6.4;
@@ -235,7 +238,7 @@ export function GameDino({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
       return;
     }
     const st = stateRef.current;
-    const h = st.ducking ? 10 * 3 : 18 * 3;
+    const h = st.ducking ? 10 * 2.5 : 19 * 2.5;
     if (st.dinoY >= GROUND_Y - h - 1) {
       st.velY = -12.8;
     }
@@ -306,13 +309,13 @@ export function GameDino({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
   useEffect(() => {
     let raf = 0;
     const dinoX = 76;
-    const scale = 3;
+    const scale = 2.5;
 
     const loop = () => {
       const ctx = canvasRef.current?.getContext('2d');
       const st = stateRef.current;
-      const dinoH = st.ducking ? 10 * scale : 18 * scale;
-      const dinoW = st.ducking ? 25 * scale : 17 * scale;
+      const dinoH = st.ducking ? 10 * scale : 19 * scale;
+      const dinoW = st.ducking ? 25 * scale : 20 * scale;
 
       if (statusRef.current === 'playing') {
         st.frame += 1;
@@ -452,7 +455,7 @@ export function GameDino({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center bg-[#0A0A0C] px-8 py-6 text-white">
-      <div className="mb-4 flex w-full max-w-[760px] items-center justify-between">
+      <div className="mb-4 flex w-full max-w-[960px] items-center justify-between">
         <button
           type="button"
           onClick={onBack}
@@ -471,7 +474,7 @@ export function GameDino({ lastDpad, lastGameInput, onBack }: NativeGameProps) {
         </div>
       </div>
 
-      <div className="relative w-full max-w-[760px] overflow-hidden rounded-3xl border border-white/15 bg-[#141418] shadow-2xl">
+      <div className="relative w-full max-w-[960px] overflow-hidden rounded-3xl border border-white/15 bg-[#141418] shadow-2xl">
         <canvas
           ref={canvasRef}
           width={W}
