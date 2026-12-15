@@ -28,9 +28,9 @@
 
 <script>
 function updateDinoScale() {
-    var sx = (window.innerWidth * 0.92) / 600;
-    var sy = (window.innerHeight * 0.82) / 170;
-    var scale = Math.max(1, Math.min(sx, sy));
+    var sx = (window.innerWidth * 0.88) / 600;
+    var sy = (window.innerHeight * 0.78) / 150;
+    var scale = Math.max(1, Math.min(sx, sy, 2.4));
     document.documentElement.style.setProperty('--dino-scale', scale.toFixed(3));
 }
 updateDinoScale();
