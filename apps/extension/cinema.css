@@ -83,6 +83,9 @@ html.yuno-tv-browse ytd-thumbnail-overlay-toggle-button-renderer,
 html.yuno-tv-browse ytd-thumbnail-overlay-hover-text-renderer,
 html.yuno-tv-browse #hover-overlays,
 html.yuno-tv-browse #mouseover-overlay,
+html.yuno-tv-browse #frosted-glass,
+html.yuno-tv-browse ytd-app #frosted-glass,
+html.yuno-tv-browse #background.ytd-masthead,
 html.yuno-tv-browse #left-arrow,
 html.yuno-tv-browse #right-arrow,
 html.yuno-tv-browse .gsst_b,
@@ -104,8 +107,9 @@ html.yuno-tv-browse #masthead-container {
   margin-left: 80px !important;
   width: calc(100% - 80px) !important;
   height: 68px !important;
-  background: rgba(9, 10, 13, 0.94) !important;
-  backdrop-filter: blur(12px) !important;
+  background: #090a0d !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
 }
 
