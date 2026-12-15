@@ -192,7 +192,12 @@
   }
 
   function removeTvCss() {
-    document.documentElement.classList.remove('yuno-ytm-tv');
+    document.documentElement.classList.remove(
+      'yuno-ytm-tv',
+      'yuno-ytm-playing',
+      'yuno-ytm-home-showcase',
+    );
+    document.querySelectorAll('.yuno-tv-yt-focus').forEach((el) => el.classList.remove('yuno-tv-yt-focus'));
     if (styleEl) {
       styleEl.remove();
       styleEl = null;

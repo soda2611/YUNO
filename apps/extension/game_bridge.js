@@ -560,8 +560,19 @@
     }
   }
 
+  function deactivateGameBridge() {
+    document.getElementById('yuno-game-tv-css')?.remove();
+    document.getElementById('yuno-game-hud')?.remove();
+    document.getElementById('yuno-game-cursor')?.remove();
+  }
+
   chrome.runtime.onMessage.addListener((message) => {
-    if (!message || message.type !== 'yuno.directive' || !message.msg) return;
+    if (!message) return;
+    if (message.type === 'yuno.deactivate') {
+      deactivateGameBridge();
+      return;
+    }
+    if (message.type !== 'yuno.directive' || !message.msg) return;
     const msg = message.msg;
     if (msg.type === 'screen.game_input') {
       handleGameInput(msg.payload);

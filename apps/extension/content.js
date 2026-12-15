@@ -3687,7 +3687,14 @@
       'yuno-ad-playing',
       'yuno-cursor-hidden',
       'yuno-aspect-cover',
+      'yuno-tv-home-showcase',
+      'yuno-tv-channel-showcase',
     );
+    document.querySelectorAll('.yuno-tv-yt-focus').forEach((el) => el.classList.remove('yuno-tv-yt-focus'));
+    if (domObserver) {
+      domObserver.disconnect();
+      domObserver = null;
+    }
     if (telemetryTimer) {
       clearInterval(telemetryTimer);
       telemetryTimer = null;
