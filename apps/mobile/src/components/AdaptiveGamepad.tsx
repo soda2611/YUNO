@@ -116,7 +116,7 @@ export function AdaptiveGamepad({
   });
 
   return (
-    <div className="fixed inset-0 z-30 overflow-hidden bg-[#0A0A0C] select-none touch-none">
+    <div className="yuno-fade-in fixed inset-0 z-50 overflow-hidden bg-[#0A0A0C] select-none touch-none">
       {/* Rotated 90° clockwise landscape handheld controller inside portrait-locked app */}
       <div
         style={{

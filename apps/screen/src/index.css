@@ -38,10 +38,23 @@ body,
   }
 }
 
+@keyframes yunoKenBurns {
+  0% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1.07);
+  }
+}
+
 .animate-subtle-pulse {
   animation: subtlePulse 2.8s ease-in-out infinite;
 }
 
 .yuno-tv-enter {
   animation: yunoFadeIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.yuno-ken-burns {
+  animation: yunoKenBurns 18s ease-out infinite alternate;
 }

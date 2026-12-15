@@ -17,8 +17,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { GamepadProfile, SessionState, VideoTrack } from '@yuno/protocol';
-import { AdaptiveGamepad, type GameInputEvent } from '../components/AdaptiveGamepad';
+import type { SessionState, VideoTrack } from '@yuno/protocol';
 
 interface TvRemoteViewProps {
   activeApp: string;
@@ -30,8 +29,6 @@ interface TvRemoteViewProps {
   ) => void;
   onPlayTrack: (track: VideoTrack) => void;
   onDpad: (key: 'up' | 'down' | 'left' | 'right' | 'enter' | 'back') => void;
-  onGameInput: (input: GameInputEvent) => void;
-  onChangeGamepadProfile: (profile: GamepadProfile) => void;
   onPlay: () => void;
   onPause: () => void;
   onSetVolume: (vol: number) => void;
@@ -45,8 +42,6 @@ export function TvRemoteView({
   onOpenApp,
   onPlayTrack,
   onDpad,
-  onGameInput,
-  onChangeGamepadProfile,
   onPlay,
   onPause,
   onSetVolume,
@@ -142,25 +137,10 @@ export function TvRemoteView({
     },
   ];
 
-  const isGameMode = activeApp === 'games' || activeApp === 'web';
-  const gamepadProfile: GamepadProfile = session?.gamepadProfile ?? 'dpad';
-
   return (
     <div className="yuno-fade-in flex flex-1 flex-col overflow-y-auto px-4 pb-5 pt-2 md:px-6">
-      {isGameMode && (
-        <div className="mb-3">
-          <AdaptiveGamepad
-            profile={gamepadProfile}
-            onChangeProfile={onChangeGamepadProfile}
-            onGameInput={onGameInput}
-            onDpad={onDpad}
-            onExitHome={() => onOpenApp('home')}
-          />
-        </div>
-      )}
-
       {/* MOBILE: Full-height Vertical Handheld TV Remote */}
-      <div className={`mx-auto flex w-full max-w-[360px] flex-1 flex-col items-center gap-4 rounded-[42px] border border-white/10 bg-gradient-to-b from-[#18181E] to-[#101014] px-5 py-6 shadow-[0_24px_60px_rgba(0,0,0,0.7)] md:hidden ${isGameMode ? 'hidden' : ''}`}>
+      <div className="mx-auto flex w-full max-w-[360px] flex-1 flex-col items-center gap-4 rounded-[42px] border border-white/10 bg-gradient-to-b from-[#18181E] to-[#101014] px-5 py-6 shadow-[0_24px_60px_rgba(0,0,0,0.7)] md:hidden">
         {/* D-Pad Wheel */}
         <div className="relative flex h-[252px] w-[252px] shrink-0 touch-none select-none items-center justify-center rounded-full border border-white/10 bg-[#22222A] shadow-inner">
           <button
@@ -172,7 +152,7 @@ export function TvRemoteView({
             onPointerUp={stopHold}
             onPointerLeave={stopHold}
             onPointerCancel={stopHold}
-            className="yuno-press absolute inset-x-0 top-2.5 mx-auto flex h-14 w-16 touch-none select-none items-center justify-center rounded-full text-zinc-300 hover:text-white active:bg-white/10"
+            className="yuno-dpad-key absolute inset-x-0 top-2.5 mx-auto flex h-14 w-16 touch-none select-none items-center justify-center rounded-full text-zinc-300 hover:text-white"
             aria-label="Up"
           >
             <ChevronUp className="h-8 w-8" />
@@ -187,7 +167,7 @@ export function TvRemoteView({
             onPointerUp={stopHold}
             onPointerLeave={stopHold}
             onPointerCancel={stopHold}
-            className="yuno-press absolute inset-x-0 bottom-2.5 mx-auto flex h-14 w-16 touch-none select-none items-center justify-center rounded-full text-zinc-300 hover:text-white active:bg-white/10"
+            className="yuno-dpad-key absolute inset-x-0 bottom-2.5 mx-auto flex h-14 w-16 touch-none select-none items-center justify-center rounded-full text-zinc-300 hover:text-white"
             aria-label="Down"
           >
             <ChevronDown className="h-8 w-8" />
@@ -202,7 +182,7 @@ export function TvRemoteView({
             onPointerUp={stopHold}
             onPointerLeave={stopHold}
             onPointerCancel={stopHold}
-            className="yuno-press absolute inset-y-0 left-2.5 my-auto flex h-16 w-14 touch-none select-none items-center justify-center rounded-full text-zinc-300 hover:text-white active:bg-white/10"
+            className="yuno-dpad-key absolute inset-y-0 left-2.5 my-auto flex h-16 w-14 touch-none select-none items-center justify-center rounded-full text-zinc-300 hover:text-white"
             aria-label="Left"
           >
             <ChevronLeft className="h-8 w-8" />
@@ -217,7 +197,7 @@ export function TvRemoteView({
             onPointerUp={stopHold}
             onPointerLeave={stopHold}
             onPointerCancel={stopHold}
-            className="yuno-press absolute inset-y-0 right-2.5 my-auto flex h-16 w-14 touch-none select-none items-center justify-center rounded-full text-zinc-300 hover:text-white active:bg-white/10"
+            className="yuno-dpad-key absolute inset-y-0 right-2.5 my-auto flex h-16 w-14 touch-none select-none items-center justify-center rounded-full text-zinc-300 hover:text-white"
             aria-label="Right"
           >
             <ChevronRight className="h-8 w-8" />

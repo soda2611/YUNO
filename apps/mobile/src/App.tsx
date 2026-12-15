@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import type { GamepadProfile } from '@yuno/protocol';
 import { Home, Library, Search, Tv } from 'lucide-react';
+import { AdaptiveGamepad } from './components/AdaptiveGamepad';
 import { ChannelSheet } from './components/ChannelSheet';
 import { MiniPlayerBar } from './components/MiniPlayerBar';
 import {
@@ -177,6 +179,8 @@ export function App() {
   const activeApp = yuno.session?.activeApp ?? 'youtube';
   const isMusicMode = activeApp === 'ytmusic';
   const isYoutubeMode = activeApp === 'youtube' || isMusicMode;
+  const isGameMode = activeApp === 'games' || activeApp === 'web';
+  const gamepadProfile: GamepadProfile = yuno.session?.gamepadProfile ?? 'dpad';
   const currentVideoId =
     yuno.session?.playback.currentItem?.track.videoId ?? null;
 
@@ -198,8 +202,9 @@ export function App() {
 
   return (
     <div className="mx-auto flex h-full w-full max-w-lg flex-col overflow-x-hidden bg-[#0A0A0C] md:max-w-3xl lg:max-w-5xl">
-      {/* Top Minimal Sticky Header */}
-      <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-2 bg-[#0A0A0C]/90 px-3 pb-2.5 pt-3.5 backdrop-blur-md min-[360px]:px-4 min-[360px]:pt-4 md:px-6">
+      {/* Top Minimal Sticky Header (hidden in full-screen Gamepad mode) */}
+      {!isGameMode && (
+        <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-2 bg-[#0A0A0C]/90 px-3 pb-2.5 pt-3.5 backdrop-blur-md min-[360px]:px-4 min-[360px]:pt-4 md:px-6">
         <div className="flex items-center gap-2">
           {isMusicMode ? (
             <>
@@ -282,27 +287,26 @@ export function App() {
                 setSearchOpen(false);
                 yuno.sendCommand('cmd.open_app', { appId: 'home' });
               }}
-              className="yuno-press flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-[#141418] text-zinc-300 hover:border-white/20 hover:text-white sm:w-auto sm:gap-1.5 sm:px-2.5 sm:text-xs sm:font-medium"
+              className="yuno-press flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-[#141418] text-zinc-300 hover:border-white/20 hover:text-white"
               aria-label="Back to Home OS"
               title="Back to Home OS"
             >
               <Home className="h-3.5 w-3.5 text-[#FF0033]" />
-              <span className="hidden sm:inline">Home</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={() => setStatusOpen(true)}
-            className={`yuno-press flex h-8 w-8 items-center justify-center rounded-full border bg-[#141418] text-[11px] font-medium hover:border-white/20 sm:w-auto sm:gap-1.5 sm:px-2.5 ${statusTone}`}
+            className={`yuno-press flex h-8 w-8 items-center justify-center rounded-full border bg-[#141418] hover:border-white/20 ${statusTone}`}
             aria-label={statusLabel}
             title={statusLabel}
           >
             <Tv className="h-3.5 w-3.5 shrink-0" />
-            <span className="hidden truncate sm:inline">{statusLabel}</span>
           </button>
         </div>
       </header>
+      )}
 
       {/* Transient Toast */}
       {toastPresence.mounted && activeToast && (
@@ -322,8 +326,18 @@ export function App() {
         </div>
       )}
 
-      {/* Adaptive Body: Full-screen TV OS / Gamepad / Web Remote OR YouTube UI */}
-      {!isYoutubeMode ? (
+      {/* Adaptive Body: Full-screen Gamepad OR TV OS Remote OR YouTube UI */}
+      {isGameMode ? (
+        <AdaptiveGamepad
+          profile={gamepadProfile}
+          onChangeProfile={(profile) =>
+            yuno.sendCommand('cmd.set_gamepad_profile', { profile })
+          }
+          onGameInput={(input) => yuno.sendCommand('cmd.game_input', input)}
+          onDpad={(key) => yuno.sendCommand('cmd.dpad', { key })}
+          onExitHome={() => yuno.sendCommand('cmd.open_app', { appId: 'home' })}
+        />
+      ) : !isYoutubeMode ? (
         <TvRemoteView
           activeApp={activeApp}
           session={yuno.session}
@@ -333,10 +347,6 @@ export function App() {
           }
           onPlayTrack={(track) => yuno.sendCommand('cmd.play_now', { track })}
           onDpad={(key) => yuno.sendCommand('cmd.dpad', { key })}
-          onGameInput={(input) => yuno.sendCommand('cmd.game_input', input)}
-          onChangeGamepadProfile={(profile) =>
-            yuno.sendCommand('cmd.set_gamepad_profile', { profile })
-          }
           onPlay={() => yuno.sendCommand('cmd.play', {})}
           onPause={() => yuno.sendCommand('cmd.pause', {})}
           onSetVolume={(volume) => yuno.sendCommand('cmd.set_volume', { volume })}

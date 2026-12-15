@@ -399,7 +399,7 @@ export function IdleView({
               alt=""
               className={`absolute inset-0 h-full w-full object-cover transition-all duration-[1800ms] ease-out ${
                 !focusedTrack && idx === wallIdx
-                  ? 'scale-105 opacity-65'
+                  ? 'yuno-ken-burns opacity-65'
                   : 'scale-100 opacity-0'
               }`}
             />
