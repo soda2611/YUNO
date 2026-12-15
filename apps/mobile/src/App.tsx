@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { GamepadProfile } from '@yuno/protocol';
+import { inferWebGameFromUrl, type GamepadProfile } from '@yuno/protocol';
 import { Home, Library, Search, Tv } from 'lucide-react';
 import { AdaptiveGamepad } from './components/AdaptiveGamepad';
 import { ChannelSheet } from './components/ChannelSheet';
@@ -31,6 +31,7 @@ export function App() {
   const [tabDir, setTabDir] = useState<'left' | 'right' | null>(null);
 
   const [searchOpen, setSearchOpen] = useState(false);
+  const [activeGameId, setActiveGameId] = useState<string | null>(null);
 
   const switchTab = (next: Tab) => {
     if (next === tab) return;
@@ -181,6 +182,12 @@ export function App() {
   const isYoutubeMode = activeApp === 'youtube' || isMusicMode;
   const isGameMode = activeApp === 'games' || activeApp === 'web';
   const gamepadProfile: GamepadProfile = yuno.session?.gamepadProfile ?? 'dpad';
+  const resolvedGameId =
+    activeApp === 'games'
+      ? activeGameId ?? 'snake'
+      : activeApp === 'web'
+        ? activeGameId
+        : null;
   const currentVideoId =
     yuno.session?.playback.currentItem?.track.videoId ?? null;
 
@@ -330,22 +337,28 @@ export function App() {
       {isGameMode ? (
         <AdaptiveGamepad
           profile={gamepadProfile}
+          gameId={resolvedGameId}
           onChangeProfile={(profile) =>
             yuno.sendCommand('cmd.set_gamepad_profile', { profile })
           }
           onGameInput={(input) => yuno.sendCommand('cmd.game_input', input)}
           onDpad={(key) => yuno.sendCommand('cmd.dpad', { key })}
-          onExitHome={() => yuno.sendCommand('cmd.open_app', { appId: 'home' })}
+          onExitHome={() => {
+            setActiveGameId(null);
+            yuno.sendCommand('cmd.open_app', { appId: 'home' });
+          }}
         />
       ) : !isYoutubeMode ? (
         <TvRemoteView
           activeApp={activeApp}
           session={yuno.session}
           recentTracks={yuno.library.history.slice(0, 4)}
-          onOpenApp={(appId, url) =>
-            yuno.sendCommand('cmd.open_app', { appId, ...(url ? { url } : {}) })
-          }
+          onOpenApp={(appId, url) => {
+            setActiveGameId(appId === 'games' ? 'snake' : null);
+            yuno.sendCommand('cmd.open_app', { appId, ...(url ? { url } : {}) });
+          }}
           onLaunchWebGame={(url, profile) => {
+            setActiveGameId(inferWebGameFromUrl(url)?.id ?? null);
             yuno.sendCommand('cmd.set_gamepad_profile', { profile });
             yuno.sendCommand('cmd.open_app', { appId: 'web', url });
           }}

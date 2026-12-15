@@ -37,7 +37,143 @@
     s: 83,
     KeyD: 68,
     d: 68,
+    KeyP: 80,
+    p: 80,
   };
+
+  const CURATED_GAMES = [
+    {
+      match: 'play2048.co',
+      title: '2048',
+      css: `
+        .heading .title { color: #fff !important; }
+        .above-game, .game-explanation, footer, .sharing, .twitter-share-button, .fb-like,
+        [class*="ad" i], [id*="ad" i], ins.adsbygoogle, iframe[src*="ads" i], iframe[src*="doubleclick" i] {
+          display: none !important;
+        }
+        body { display: flex !important; align-items: center !important; justify-content: center !important; min-height: 100vh !important; }
+        .container { margin: 0 auto !important; transform: scale(1.12); }
+      `,
+    },
+    {
+      match: 'chvin.github.io',
+      title: 'Tetris',
+      css: `
+        .github-corner, footer, .guide { display: none !important; }
+        body { display: flex !important; align-items: center !important; justify-content: center !important; min-height: 100vh !important; }
+      `,
+    },
+    {
+      match: 'chromedino.com',
+      title: 'Dino Run',
+      css: `
+        header, nav, footer, .nav, .description, .content, .comments, .share,
+        [class*="ad" i], [id*="ad" i], ins.adsbygoogle, iframe[src*="doubleclick" i] {
+          display: none !important;
+        }
+        body { display: flex !important; align-items: center !important; justify-content: center !important; min-height: 100vh !important; }
+        .runner-container, #main-frame-error, main { transform: scale(1.45); transform-origin: center center; }
+      `,
+    },
+    {
+      match: 'flappybird.io',
+      title: 'Flappy Bird',
+      css: `
+        header, nav, footer, .ads, .social, .description, [class*="ad" i], [id*="ad" i], ins.adsbygoogle {
+          display: none !important;
+        }
+        body { display: flex !important; align-items: center !important; justify-content: center !important; min-height: 100vh !important; }
+        canvas { max-height: 92vh !important; width: auto !important; border-radius: 16px; box-shadow: 0 24px 80px rgba(0,0,0,0.85); }
+      `,
+    },
+    {
+      match: 'freepacman.org',
+      title: 'Pac-Man',
+      css: `
+        header, nav, footer, .sidebar, .ads, .social, [class*="ad" i], [id*="ad" i], ins.adsbygoogle {
+          display: none !important;
+        }
+        body { display: flex !important; align-items: center !important; justify-content: center !important; min-height: 100vh !important; }
+        canvas { max-height: 90vh !important; width: auto !important; border-radius: 12px; }
+      `,
+    },
+    {
+      match: 'agar.io',
+      title: 'Agar.io',
+      css: `
+        [class*="ad" i], [id*="ad" i], ins.adsbygoogle, iframe[src*="doubleclick" i], .agario-promo {
+          display: none !important;
+        }
+      `,
+    },
+  ];
+
+  const matchedGame = CURATED_GAMES.find((g) => window.location.hostname.includes(g.match));
+
+  function injectCuratedTvSkin() {
+    if (!matchedGame || window.top !== window) return;
+    if (!document.getElementById('yuno-game-tv-css')) {
+      const style = document.createElement('style');
+      style.id = 'yuno-game-tv-css';
+      style.textContent = `
+        html, body {
+          background: #0A0A0C !important;
+          overflow: hidden !important;
+          margin: 0 !important;
+        }
+        [class*="cookie" i], [id*="cookie" i], [class*="consent" i], [id*="consent" i],
+        [class*="banner" i][class*="ad" i], ins.adsbygoogle {
+          display: none !important;
+        }
+        ${matchedGame.css}
+      `;
+      (document.head || document.documentElement).appendChild(style);
+    }
+
+    if (!document.getElementById('yuno-game-hud')) {
+      const hud = document.createElement('div');
+      hud.id = 'yuno-game-hud';
+      hud.style.cssText =
+        'position:fixed;top:18px;left:18px;z-index:2147483646;display:flex;align-items:center;gap:10px;' +
+        'padding:8px 14px;border-radius:9999px;background:rgba(14,14,18,0.88);backdrop-filter:blur(12px);' +
+        'border:1px solid rgba(255,255,255,0.12);color:#fff;font:600 13px/1.2 Inter,system-ui,sans-serif;' +
+        'box-shadow:0 12px 32px rgba(0,0,0,0.6);transition:opacity 300ms ease;pointer-events:none;';
+      hud.innerHTML =
+        `<span style="width:8px;height:8px;border-radius:9999px;background:#FF0033;display:inline-block"></span>` +
+        `<span>${matchedGame.title}</span>` +
+        `<span style="font-weight:500;font-size:11px;color:#a1a1aa">Phone Controller Active</span>`;
+      (document.body || document.documentElement).appendChild(hud);
+      setTimeout(() => {
+        hud.style.opacity = '0';
+      }, 4000);
+    }
+  }
+
+  if (matchedGame) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', injectCuratedTvSkin, { once: true });
+    } else {
+      injectCuratedTvSkin();
+    }
+    setTimeout(() => {
+      const acceptBtn = Array.from(
+        document.querySelectorAll('button, [role="button"], a'),
+      ).find((el) =>
+        /^(accept|accept all|agree|got it|ok|i agree)$/i.test(
+          (el.textContent || '').replace(/\s+/g, ' ').trim(),
+        ),
+      );
+      if (acceptBtn) acceptBtn.click();
+      const canvas = document.querySelector('canvas');
+      if (canvas) {
+        try {
+          canvas.focus({ preventScroll: true });
+        } catch {
+          // ignore
+        }
+      }
+    }, 900);
+  }
 
   function ensureCursor() {
     if (cursorEl) return cursorEl;

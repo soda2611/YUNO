@@ -102,17 +102,24 @@ const ARCADE_KEYWORDS = [
   'temple',
 ];
 
+export function inferWebGameFromUrl(rawUrl: string): WebGameItem | null {
+  const lower = rawUrl.trim().toLowerCase();
+  return (
+    WEB_GAMES.find((g) => {
+      try {
+        const targetHost = new URL(g.url).hostname.replace(/^www\./, '');
+        const inputHost = new URL(rawUrl).hostname.replace(/^www\./, '');
+        return inputHost === targetHost || lower.includes(g.id);
+      } catch {
+        return lower.includes(g.id);
+      }
+    }) ?? null
+  );
+}
+
 export function inferGamepadProfileForUrl(rawUrl: string): GamepadProfile {
   const lower = rawUrl.trim().toLowerCase();
-  const matched = WEB_GAMES.find((g) => {
-    try {
-      const targetHost = new URL(g.url).hostname.replace(/^www\./, '');
-      const inputHost = new URL(rawUrl).hostname.replace(/^www\./, '');
-      return inputHost === targetHost || lower.includes(g.id);
-    } catch {
-      return lower.includes(g.id);
-    }
-  });
+  const matched = inferWebGameFromUrl(rawUrl);
   if (matched) return matched.profile;
   if (TRACKPAD_KEYWORDS.some((kw) => lower.includes(kw))) return 'trackpad';
   if (ARCADE_KEYWORDS.some((kw) => lower.includes(kw))) return 'arcade';
