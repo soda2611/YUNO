@@ -2021,7 +2021,16 @@
   let homeRowIdx = -1; // -1 = hero, >=0 = shelf index
   let homeColIdx = 0;
   let heroSlideIdx = 0;
+  let heroSubIdx = 0; // 0: play, 1: channel (if present), 2+: thumb pills
   let heroCarouselTimer = null;
+
+  let chHost = null;
+  let chShadow = null;
+  let chModel = null; // { name, meta, avatar, banner, subText, subscribed, shelves }
+  let chFocused = false;
+  let chRowIdx = -1; // -1 = header buttons [0: subscribe, 1: back], >=0 = shelf
+  let chColIdx = 0;
+  let chSubBtnRef = null;
 
   function extractHomeFeedCards() {
     if (window.location.pathname !== '/' || isWatchPage()) return [];
@@ -2225,6 +2234,7 @@
     const titleEl = heroShadow.querySelector('.hero-title');
     const metaEl = heroShadow.querySelector('.hero-meta');
     const cardEl = heroShadow.querySelector('.hero-card');
+    const chBtn = heroShadow.querySelector('.hero-channel-btn');
     if (bgEl) {
       bgEl.dataset.fallback = hero.thumb || '';
       bgEl.src = getHeroHighResThumb(hero);
@@ -2235,19 +2245,59 @@
       metaEl.textContent = [hero.channel, hero.viewsMeta, hero.duration].filter(Boolean).join(' · ');
     }
     if (cardEl) cardEl.setAttribute('data-href', hero.href);
+    if (chBtn) {
+      if (hero.channelHref) {
+        chBtn.style.display = 'inline-flex';
+        chBtn.setAttribute('data-href', hero.channelHref);
+      } else {
+        chBtn.style.display = 'none';
+      }
+    }
     heroShadow.querySelectorAll('.hero-thumb-pill').forEach((pill, idx) => {
       pill.classList.toggle('active', idx === heroSlideIdx);
     });
   }
 
+  function getHeroControls() {
+    if (!homeShowcaseModel) return [];
+    const hero = homeShowcaseModel.heroes[heroSlideIdx];
+    const controls = ['play'];
+    if (hero?.channelHref) controls.push('channel');
+    if (homeShowcaseModel.heroes.length > 1) {
+      for (let i = 0; i < homeShowcaseModel.heroes.length; i += 1) {
+        controls.push(`thumb-${i}`);
+      }
+    }
+    return controls;
+  }
+
   function updateHomeFocusOnly() {
     if (!heroShadow) return;
-    heroShadow.querySelectorAll('.card.focused, .hero-card.focused').forEach((el) => el.classList.remove('focused'));
+    heroShadow
+      .querySelectorAll('.card.focused, .hero-card.focused, .btn-focused')
+      .forEach((el) => el.classList.remove('focused', 'btn-focused'));
     if (!heroFocused) return;
-    const target =
-      homeRowIdx === -1
-        ? heroShadow.querySelector('.hero-card')
-        : heroShadow.querySelector(`.card[data-row="${homeRowIdx}"][data-col="${homeColIdx}"]`);
+    if (homeRowIdx === -1) {
+      const heroCard = heroShadow.querySelector('.hero-card');
+      if (heroCard) {
+        heroCard.classList.add('focused');
+        heroCard.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+      }
+      const controls = getHeroControls();
+      const idx = Math.max(0, Math.min(heroSubIdx, controls.length - 1));
+      heroSubIdx = idx;
+      const ctrl = controls[idx];
+      if (ctrl === 'play') {
+        heroShadow.querySelector('.hero-play')?.classList.add('btn-focused');
+      } else if (ctrl === 'channel') {
+        heroShadow.querySelector('.hero-channel-btn')?.classList.add('btn-focused');
+      } else if (ctrl?.startsWith('thumb-')) {
+        const sIdx = Number(ctrl.split('-')[1]);
+        heroShadow.querySelector(`.hero-thumb-pill[data-slide="${sIdx}"]`)?.classList.add('btn-focused');
+      }
+      return;
+    }
+    const target = heroShadow.querySelector(`.card[data-row="${homeRowIdx}"][data-col="${homeColIdx}"]`);
     if (target) {
       target.classList.add('focused');
       target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
@@ -2372,13 +2422,39 @@
           height: 52px;
           padding: 0 30px;
           border-radius: 14px;
-          border: none;
+          border: 3px solid transparent;
           background: #ffffff;
           color: #090a0d;
           font-size: 17px;
           font-weight: 700;
           cursor: pointer;
           box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+          transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+        }
+        .hero-play.btn-focused {
+          border-color: #ff334f;
+          transform: scale(1.05);
+          box-shadow: 0 12px 32px rgba(255, 51, 79, 0.35);
+        }
+        .hero-channel-btn {
+          display: inline-flex;
+          align-items: center;
+          height: 52px;
+          padding: 0 22px;
+          border-radius: 14px;
+          border: 2px solid rgba(255, 255, 255, 0.22);
+          background: rgba(17, 19, 24, 0.65);
+          backdrop-filter: blur(12px);
+          color: #f5f6f8;
+          font-size: 16px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease;
+        }
+        .hero-channel-btn.btn-focused {
+          border-color: #ff334f;
+          background: #191d24;
+          transform: scale(1.05);
         }
         .hero-thumbs {
           position: relative;
@@ -2404,6 +2480,11 @@
           opacity: 1;
           border-color: #ffffff;
           transform: scale(1.08);
+        }
+        .hero-thumb-pill.btn-focused {
+          opacity: 1;
+          border-color: #ff334f;
+          transform: scale(1.14);
         }
         .hero-thumb-pill img {
           width: 100%;
@@ -2515,6 +2596,9 @@
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
                   Phát ngay
                 </button>
+                <button type="button" class="hero-channel-btn" style="display:${hero.channelHref ? 'inline-flex' : 'none'}" data-href="${esc(hero.channelHref)}">
+                  Xem kênh
+                </button>
               </div>
             </div>
             ${heroes.length > 1 ? `
@@ -2575,6 +2659,14 @@
         if (href) window.location.assign(href);
       });
     }
+    const chBtn = heroShadow.querySelector('.hero-channel-btn');
+    if (chBtn) {
+      chBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const chHref = chBtn.getAttribute('data-href');
+        if (chHref) window.location.assign(chHref);
+      });
+    }
     heroShadow.querySelectorAll('.hero-thumb-pill').forEach((pill) => {
       pill.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -2599,11 +2691,410 @@
     }
   }
 
+  function isChannelPage() {
+    return /^\/(@|channel\/|c\/|user\/)/.test(window.location.pathname) && !isWatchPage();
+  }
+
+  function removeChannelShowcase() {
+    chFocused = false;
+    chModel = null;
+    chRowIdx = -1;
+    chColIdx = 0;
+    chSubBtnRef = null;
+    document.documentElement.classList.remove('yuno-tv-channel-showcase');
+    if (chHost) {
+      chHost.remove();
+      chHost = null;
+      chShadow = null;
+    }
+  }
+
+  function extractChannelShowcase() {
+    if (!isChannelPage()) return null;
+    const browse = document.querySelector('ytd-browse:not([hidden])') || document.querySelector('ytd-browse');
+    if (!browse) return null;
+
+    const name =
+      browse
+        .querySelector(
+          'yt-dynamic-text-view-model h1, #channel-header-container #channel-name #text, ytd-c4-tabbed-header-renderer #channel-name #text, h1',
+        )
+        ?.textContent?.trim() || '';
+    if (!name) return null;
+
+    const metaParts = Array.from(
+      browse.querySelectorAll(
+        'yt-content-metadata-view-model span, #channel-header-container #subscriber-count, #videos-count',
+      ),
+    )
+      .map((el) => el.textContent?.trim())
+      .filter((t) => t && t !== '·');
+    const meta = Array.from(new Set(metaParts)).slice(0, 3).join(' · ');
+
+    const avatar =
+      browse
+        .querySelector(
+          'yt-avatar-shape img, #channel-header-container #avatar img, ytd-c4-tabbed-header-renderer #avatar img',
+        )
+        ?.getAttribute('src') || '';
+    const banner =
+      browse
+        .querySelector(
+          'yt-image-banner-view-model img, #channel-header-container img#img, ytd-c4-tabbed-header-renderer #banner img',
+        )
+        ?.getAttribute('src') || '';
+
+    const subBtn = browse.querySelector(
+      'yt-subscribe-button-view-model button, #subscribe-button button',
+    );
+    chSubBtnRef = subBtn || null;
+    const subText = subBtn?.textContent?.trim() || 'Đăng ký';
+    const subscribed =
+      subBtn?.getAttribute('aria-pressed') === 'true' ||
+      /đã đăng ký|subscribed/i.test(subText);
+
+    const shelves = [];
+    const seen = new Set();
+    const parseItems = (container) => {
+      const cards = Array.from(
+        container.querySelectorAll('ytd-rich-item-renderer, ytd-grid-video-renderer, ytd-video-renderer'),
+      );
+      const out = [];
+      for (const card of cards) {
+        const link = card.querySelector(
+          'a#thumbnail, a#video-title-link, a.yt-lockup-metadata-view-model__title, a[href*="/watch"]',
+        );
+        const href = link?.getAttribute('href');
+        if (!href || !href.includes('/watch') || seen.has(href)) continue;
+        const titleEl = card.querySelector(
+          '#video-title, .yt-lockup-metadata-view-model__title, .yt-lockup-metadata-view-model-wiz__title, h3 a, h3',
+        );
+        const title = titleEl?.textContent?.trim();
+        if (!title) continue;
+        const imgEl = card.querySelector('ytd-thumbnail img, yt-image img, img');
+        const durEl = card.querySelector(
+          'ytd-thumbnail-overlay-time-status-renderer, badge-shape .badge-shape-wiz__text, .yt-badge-shape__text',
+        );
+        const rawThumb = imgEl?.getAttribute('src') || imgEl?.src || '';
+        let thumb = rawThumb.startsWith('data:') ? '' : rawThumb;
+        if (!thumb) {
+          try {
+            const vid = new URL(href, window.location.origin).searchParams.get('v');
+            if (vid) thumb = `https://i.ytimg.com/vi/${encodeURIComponent(vid)}/hqdefault.jpg`;
+          } catch {
+            // ignore
+          }
+        }
+        if (!thumb) continue;
+        seen.add(href);
+        out.push({ href, title, thumb, duration: durEl?.textContent?.trim() || '' });
+      }
+      return out;
+    };
+
+    const shelfEls = Array.from(browse.querySelectorAll('ytd-shelf-renderer, ytd-rich-section-renderer'));
+    for (const s of shelfEls) {
+      const sTitle = s.querySelector('#title, h2')?.textContent?.trim() || 'Video';
+      const items = parseItems(s);
+      if (items.length > 0) shelves.push({ title: sTitle, items });
+    }
+    if (shelves.length === 0) {
+      const all = parseItems(browse);
+      if (all.length > 0) {
+        shelves.push({ title: 'Video mới nhất', items: all.slice(0, 12) });
+        if (all.length > 12) {
+          shelves.push({ title: 'Xem thêm từ kênh', items: all.slice(12) });
+        }
+      }
+    }
+    if (shelves.length === 0 && !name) return null;
+    return { name, meta, avatar, banner, subText, subscribed, shelves };
+  }
+
+  function updateChannelFocusOnly() {
+    if (!chShadow) return;
+    chShadow.querySelectorAll('.focused, .btn-focused').forEach((el) => el.classList.remove('focused', 'btn-focused'));
+    if (!chFocused) return;
+    if (chRowIdx === -1) {
+      const btn = chShadow.querySelector(chColIdx === 0 ? '.ch-sub-btn' : '.ch-back-btn');
+      if (btn) {
+        btn.classList.add('btn-focused');
+        btn.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+      return;
+    }
+    const card = chShadow.querySelector(`.card[data-row="${chRowIdx}"][data-col="${chColIdx}"]`);
+    if (card) {
+      card.classList.add('focused');
+      card.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+    }
+  }
+
+  function renderChannelShowcase() {
+    if (!chShadow || !chModel) return;
+    const esc = (s) =>
+      String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    chShadow.innerHTML = `
+      <style>
+        :host { all: initial; }
+        .wrap {
+          font-family: 'Inter', 'Roboto', -apple-system, sans-serif;
+          color: #f5f6f8;
+          display: flex;
+          flex-direction: column;
+          gap: 40px;
+          padding-bottom: 64px;
+        }
+        .ch-hero {
+          position: relative;
+          border-radius: 24px;
+          overflow: hidden;
+          background: #111318;
+          border: 2px solid rgba(255, 255, 255, 0.08);
+          padding: 40px 48px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 32px;
+        }
+        .ch-banner {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          opacity: 0.34;
+          filter: blur(2px);
+        }
+        .ch-scrim {
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(90deg, rgba(9, 10, 13, 0.94) 0%, rgba(9, 10, 13, 0.72) 60%, rgba(9, 10, 13, 0.85) 100%);
+        }
+        .ch-left {
+          position: relative;
+          z-index: 2;
+          display: flex;
+          align-items: center;
+          gap: 28px;
+          min-width: 0;
+        }
+        .ch-avatar {
+          width: 96px;
+          height: 96px;
+          border-radius: 999px;
+          object-fit: cover;
+          border: 2px solid rgba(255, 255, 255, 0.16);
+          background: #191d24;
+          flex-shrink: 0;
+        }
+        .ch-name {
+          font-size: 38px;
+          font-weight: 700;
+          margin: 0;
+          line-height: 1.15;
+        }
+        .ch-meta {
+          margin-top: 8px;
+          font-size: 16px;
+          color: #a5aab4;
+        }
+        .ch-actions {
+          position: relative;
+          z-index: 2;
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          flex-shrink: 0;
+        }
+        .ch-sub-btn,
+        .ch-back-btn {
+          height: 50px;
+          padding: 0 26px;
+          border-radius: 14px;
+          font-size: 16px;
+          font-weight: 700;
+          cursor: pointer;
+          border: 3px solid transparent;
+          transition: transform 140ms ease, border-color 140ms ease;
+        }
+        .ch-sub-btn {
+          background: ${chModel.subscribed ? '#222731' : '#ffffff'};
+          color: ${chModel.subscribed ? '#f5f6f8' : '#090a0d'};
+        }
+        .ch-back-btn {
+          background: rgba(255, 255, 255, 0.08);
+          color: #f5f6f8;
+        }
+        .btn-focused {
+          border-color: #ff334f !important;
+          transform: scale(1.06);
+        }
+        .shelf {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+        .shelf-title {
+          font-size: 30px;
+          font-weight: 700;
+          margin: 0;
+        }
+        .row {
+          display: flex;
+          align-items: flex-start;
+          gap: 28px;
+          overflow-x: auto;
+          padding: 18px 24px 24px 20px;
+          margin-left: -20px;
+          scrollbar-width: none;
+        }
+        .row::-webkit-scrollbar { display: none; }
+        .card {
+          flex: 0 0 460px;
+          width: 460px;
+          min-width: 460px;
+          background: #111318;
+          border: 3px solid rgba(255, 255, 255, 0.06);
+          border-radius: 22px;
+          padding: 16px;
+          box-sizing: border-box;
+          cursor: pointer;
+          transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease;
+        }
+        .card.focused {
+          background: #191d24;
+          border-color: #ff334f;
+          box-shadow: 0 22px 48px rgba(0, 0, 0, 0.85);
+          transform: scale(1.025);
+        }
+        .thumb-wrap {
+          position: relative;
+          width: 100%;
+          height: 240px;
+          border-radius: 16px;
+          overflow: hidden;
+          background: #191d24;
+          margin-bottom: 12px;
+        }
+        .thumb-wrap img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+        }
+        .dur {
+          position: absolute;
+          right: 10px;
+          bottom: 10px;
+          padding: 4px 10px;
+          border-radius: 8px;
+          background: rgba(9, 10, 13, 0.88);
+          color: #f5f6f8;
+          font-size: 14px;
+          font-weight: 600;
+        }
+        .card-title {
+          font-size: 20px;
+          font-weight: 600;
+          color: #f5f6f8;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+      </style>
+      <div class="wrap">
+        <div class="ch-hero">
+          ${chModel.banner ? `<img class="ch-banner" src="${esc(chModel.banner)}" alt="" />` : ''}
+          <div class="ch-scrim"></div>
+          <div class="ch-left">
+            ${chModel.avatar ? `<img class="ch-avatar" src="${esc(chModel.avatar)}" alt="" />` : ''}
+            <div>
+              <h1 class="ch-name">${esc(chModel.name)}</h1>
+              ${chModel.meta ? `<div class="ch-meta">${esc(chModel.meta)}</div>` : ''}
+            </div>
+          </div>
+          <div class="ch-actions">
+            <button type="button" class="ch-sub-btn">${esc(chModel.subText)}</button>
+            <button type="button" class="ch-back-btn">Quay lại</button>
+          </div>
+        </div>
+        ${chModel.shelves.map((shelf, rIdx) => `
+          <section class="shelf" data-row="${rIdx}">
+            <h2 class="shelf-title">${esc(shelf.title)}</h2>
+            <div class="row">
+              ${shelf.items.map((item, cIdx) => `
+                <div class="card" data-row="${rIdx}" data-col="${cIdx}" data-href="${esc(item.href)}">
+                  <div class="thumb-wrap">
+                    <img src="${esc(item.thumb)}" alt="" loading="lazy" />
+                    ${item.duration ? `<span class="dur">${esc(item.duration)}</span>` : ''}
+                  </div>
+                  <div class="card-title">${esc(item.title)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        `).join('')}
+      </div>
+    `;
+    chShadow.querySelector('.ch-sub-btn')?.addEventListener('click', () => {
+      if (chSubBtnRef) {
+        chSubBtnRef.click();
+        setTimeout(() => ensureChannelShowcase(), 350);
+      }
+    });
+    chShadow.querySelector('.ch-back-btn')?.addEventListener('click', () => window.history.back());
+    chShadow.querySelectorAll('.card').forEach((cardEl) => {
+      cardEl.addEventListener('click', () => {
+        const href = cardEl.getAttribute('data-href');
+        if (href) window.location.assign(href);
+      });
+    });
+    updateChannelFocusOnly();
+  }
+
+  function ensureChannelShowcase() {
+    if (!active || !isChannelPage()) {
+      removeChannelShowcase();
+      return;
+    }
+    const pageMgr = document.querySelector('ytd-page-manager#page-manager');
+    if (!pageMgr) return;
+    const model = extractChannelShowcase();
+    if (!model) return;
+    const prevCount = chModel ? chModel.shelves.reduce((a, s) => a + s.items.length, 0) : 0;
+    const nextCount = model.shelves.reduce((a, s) => a + s.items.length, 0);
+    const changed =
+      !chModel ||
+      chModel.name !== model.name ||
+      chModel.subText !== model.subText ||
+      prevCount !== nextCount;
+    chModel = model;
+    document.documentElement.classList.add('yuno-tv-channel-showcase');
+
+    if (!chHost || !pageMgr.contains(chHost)) {
+      if (chHost) chHost.remove();
+      chHost = document.createElement('div');
+      chHost.id = 'yuno-tv-channel-host';
+      chHost.style.cssText = 'display:block;padding:12px 56px 72px 48px;box-sizing:border-box;';
+      chShadow = chHost.attachShadow({ mode: 'open' });
+      pageMgr.prepend(chHost);
+      renderChannelShowcase();
+    } else if (changed) {
+      renderChannelShowcase();
+    }
+  }
+
   function scheduleHeroSync(delay = 350) {
     if (heroSyncTimer) clearTimeout(heroSyncTimer);
     heroSyncTimer = setTimeout(() => {
       heroSyncTimer = null;
       ensureHeroBanner();
+      ensureChannelShowcase();
     }, delay);
   }
 
@@ -2633,12 +3124,113 @@
       return;
     }
 
+    if (chModel && isChannelPage()) {
+      const shelves = chModel.shelves;
+      if (!chFocused) {
+        chFocused = true;
+        chRowIdx = -1;
+        chColIdx = 0;
+        updateChannelFocusOnly();
+        return;
+      }
+      if (key === 'back') {
+        chFocused = false;
+        updateChannelFocusOnly();
+        window.history.back();
+        return;
+      }
+      if (key === 'enter') {
+        if (chRowIdx === -1) {
+          if (chColIdx === 0 && chSubBtnRef) {
+            chSubBtnRef.click();
+            setTimeout(() => ensureChannelShowcase(), 350);
+          } else {
+            window.history.back();
+          }
+        } else {
+          const item = shelves[chRowIdx]?.items?.[chColIdx];
+          if (item?.href) window.location.assign(item.href);
+        }
+        return;
+      }
+      if (key === 'left') {
+        if (chColIdx > 0) {
+          chColIdx -= 1;
+          updateChannelFocusOnly();
+        }
+        return;
+      }
+      if (key === 'right') {
+        const maxCol = chRowIdx === -1 ? 1 : (shelves[chRowIdx]?.items.length || 1) - 1;
+        if (chColIdx < maxCol) {
+          chColIdx += 1;
+          updateChannelFocusOnly();
+        }
+        return;
+      }
+      if (key === 'down') {
+        if (chRowIdx + 1 < shelves.length) {
+          const curEl =
+            chRowIdx === -1
+              ? null
+              : chShadow?.querySelector(`.card[data-row="${chRowIdx}"][data-col="${chColIdx}"]`);
+          const targetCx = curEl
+            ? curEl.getBoundingClientRect().left + curEl.getBoundingClientRect().width / 2
+            : 288;
+          chRowIdx += 1;
+          const nextCards = Array.from(chShadow?.querySelectorAll(`.card[data-row="${chRowIdx}"]`) || []);
+          let bestCol = 0;
+          let bestDist = Infinity;
+          for (const c of nextCards) {
+            const r = c.getBoundingClientRect();
+            const d = Math.abs(r.left + r.width / 2 - targetCx);
+            if (d < bestDist) {
+              bestDist = d;
+              bestCol = Number(c.getAttribute('data-col')) || 0;
+            }
+          }
+          chColIdx = bestCol;
+          updateChannelFocusOnly();
+        }
+        return;
+      }
+      if (key === 'up') {
+        if (chRowIdx > 0) {
+          const curEl = chShadow?.querySelector(`.card[data-row="${chRowIdx}"][data-col="${chColIdx}"]`);
+          const targetCx = curEl
+            ? curEl.getBoundingClientRect().left + curEl.getBoundingClientRect().width / 2
+            : 288;
+          chRowIdx -= 1;
+          const prevCards = Array.from(chShadow?.querySelectorAll(`.card[data-row="${chRowIdx}"]`) || []);
+          let bestCol = 0;
+          let bestDist = Infinity;
+          for (const c of prevCards) {
+            const r = c.getBoundingClientRect();
+            const d = Math.abs(r.left + r.width / 2 - targetCx);
+            if (d < bestDist) {
+              bestDist = d;
+              bestCol = Number(c.getAttribute('data-col')) || 0;
+            }
+          }
+          chColIdx = bestCol;
+          updateChannelFocusOnly();
+        } else if (chRowIdx === 0) {
+          chRowIdx = -1;
+          chColIdx = 0;
+          updateChannelFocusOnly();
+        }
+        return;
+      }
+      return;
+    }
+
     if (homeShowcaseModel && window.location.pathname === '/' && !isWatchPage()) {
       const shelves = homeShowcaseModel.shelves;
       if (!heroFocused) {
         heroFocused = true;
         homeRowIdx = -1;
         homeColIdx = 0;
+        heroSubIdx = 0;
         updateHomeFocusOnly();
         return;
       }
@@ -2650,8 +3242,14 @@
       }
       if (key === 'enter') {
         if (homeRowIdx === -1) {
+          const controls = getHeroControls();
+          const ctrl = controls[heroSubIdx] || 'play';
           const activeHero = homeShowcaseModel.heroes[heroSlideIdx];
-          if (activeHero?.href) window.location.assign(activeHero.href);
+          if (ctrl === 'channel' && activeHero?.channelHref) {
+            window.location.assign(activeHero.channelHref);
+          } else if (activeHero?.href) {
+            window.location.assign(activeHero.href);
+          }
         } else {
           const item = shelves[homeRowIdx]?.items?.[homeColIdx];
           if (item?.href) window.location.assign(item.href);
@@ -2659,9 +3257,17 @@
         return;
       }
       if (key === 'left') {
-        if (homeRowIdx === -1 && homeShowcaseModel.heroes.length > 1) {
-          heroSlideIdx = (heroSlideIdx - 1 + homeShowcaseModel.heroes.length) % homeShowcaseModel.heroes.length;
-          updateHeroSlideOnly();
+        if (homeRowIdx === -1) {
+          const controls = getHeroControls();
+          if (heroSubIdx > 0) {
+            heroSubIdx -= 1;
+            const ctrl = controls[heroSubIdx];
+            if (ctrl?.startsWith('thumb-')) {
+              heroSlideIdx = Number(ctrl.split('-')[1]) || 0;
+              updateHeroSlideOnly();
+            }
+            updateHomeFocusOnly();
+          }
         } else if (homeRowIdx >= 0 && homeColIdx > 0) {
           homeColIdx -= 1;
           updateHomeFocusOnly();
@@ -2669,9 +3275,17 @@
         return;
       }
       if (key === 'right') {
-        if (homeRowIdx === -1 && homeShowcaseModel.heroes.length > 1) {
-          heroSlideIdx = (heroSlideIdx + 1) % homeShowcaseModel.heroes.length;
-          updateHeroSlideOnly();
+        if (homeRowIdx === -1) {
+          const controls = getHeroControls();
+          if (heroSubIdx + 1 < controls.length) {
+            heroSubIdx += 1;
+            const ctrl = controls[heroSubIdx];
+            if (ctrl?.startsWith('thumb-')) {
+              heroSlideIdx = Number(ctrl.split('-')[1]) || 0;
+              updateHeroSlideOnly();
+            }
+            updateHomeFocusOnly();
+          }
         } else if (homeRowIdx >= 0 && homeColIdx + 1 < shelves[homeRowIdx].items.length) {
           homeColIdx += 1;
           updateHomeFocusOnly();
@@ -2749,7 +3363,7 @@
     }
 
     const selector =
-      'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-playlist-renderer';
+      'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-playlist-renderer, tp-yt-paper-tab, yt-tab-shape, yt-button-shape button, ytd-button-renderer button';
     const items = Array.from(document.querySelectorAll(selector))
       .map((el) => {
         const r = el.getBoundingClientRect();
@@ -2952,6 +3566,7 @@
       removeIdleCanvas();
       removeNavRail();
       removeHeroBanner();
+      removeChannelShowcase();
       document.documentElement.classList.remove('yuno-tv-browse', 'yuno-tv-idle');
       document.documentElement.classList.add('yuno-tv-active');
       currentVideoId = pendingLoad?.videoId || getVideoIdFromUrl();
@@ -3094,6 +3709,7 @@
     removeIdleCanvas();
     removeNavRail();
     removeHeroBanner();
+    removeChannelShowcase();
   }
 
   function handleDirective(msg) {
